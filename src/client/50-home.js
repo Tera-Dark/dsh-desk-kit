@@ -12,6 +12,7 @@
      const [busy, setBusy] = useState(false)
      // 「显示全部 N 条」:搜索结果默认只给 5 条,以前只剩一句「再输入一个字缩小范围」
      const [allFor, setAllFor] = useState('')
+     const [activeIdx, setActiveIdx] = useState(0)
      const found = q.trim() ? searchSnapshot(state, q) : null
      const showAll = !!q.trim() && allFor === q.trim()
      const hits = found ? found.hits.slice(0, showAll ? 100 : 5) : []
@@ -20,6 +21,7 @@
      const known = new Set((found ? found.hits : []).map((h) => h.kind + ':' + h.id))
      const extra = deepHits.filter((h) => !known.has(h.kind + ':' + h.id)).slice(0, showAll ? 100 : 3)
      const rows = hits.concat(extra)
+     const clampedIdx = rows.length ? Math.min(Math.max(0, activeIdx), rows.length - 1) : 0
      const hasSecretHit = found ? found.hits.some((h) => h.kind === 'secret') : false
      const KIND = { note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
      const deepFind = async () => {
@@ -47,18 +49,21 @@
            key: 'q', className: '__dk_qfinput', type: 'search', value: q,
            placeholder: '找账号、便签、网页…',
            'aria-label': '全库快速查找',
-           onChange: (e) => { setQ(e.target.value); setAllFor('') },
+           onChange: (e) => { setQ(e.target.value); setAllFor(''); setActiveIdx(0) },
            onKeyDown: (e) => {
-             if (e.key === 'Escape') { e.stopPropagation(); setQ('') }
-             if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[0]) }
+             if (e.key === 'Escape') { e.stopPropagation(); setQ(''); setActiveIdx(0); return }
+             if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i + 1) % rows.length); return }
+             if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i - 1 + rows.length) % rows.length); return }
+             if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[clampedIdx]) }
            },
          }),
          q ? h('button', { key: 'x', type: 'button', className: '__dk_qfclear', title: '清空', 'aria-label': '清空查找', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 13 })) : null,
        ]),
        found ? h('div', { key: 'res', className: '__dk_qfres' }, [
-         rows.length ? rows.map((hit) => h('button', {
-           key: hit.kind + ':' + hit.id, type: 'button', className: '__dk_qfrow',
-           title: hit.title, onClick: () => openHit(hit),
+         rows.length ? rows.map((hit, idx) => h('button', {
+           key: hit.kind + ':' + hit.id, type: 'button',
+           className: '__dk_qfrow' + (idx === clampedIdx ? ' __dk_qfrow--act' : ''),
+           title: hit.title, onMouseEnter: () => setActiveIdx(idx), onClick: () => openHit(hit),
          }, [
            h('span', { key: 'k', className: '__dk_qfkind' }, KIND[hit.kind] || hit.kind),
            h('span', { key: 'm', className: '__dk_qfmain' }, [
@@ -136,7 +141,10 @@
          ? todays.slice(0, 6).map((r) => row(r, true))
          : h('div', { key: 'e', className: '__dk_empty' }, [
            h('div', { key: 't', className: '__dk_emptytitle' }, '今天没有要处理的'),
-           h('div', { key: 'h', className: '__dk_note' }, '在上面的输入框说一句「10分钟后提醒我关火」,或者点下方「提醒」手动加一条。'),
+           h('div', { key: 'h', className: '__dk_note' }, '在上面的输入框说一句「10分钟后提醒我关火」，或手动加一条。'),
+           onGo ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'b', className: '__dk_btn', onClick: () => onGo('reminders') }, '新建提醒'),
+           ]) : null,
          ]),
 
        quick.length

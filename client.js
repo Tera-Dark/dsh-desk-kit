@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
    const LS_FAB = 'desk-kit.fab'
    const WEEK = ['日', '一', '二', '三', '四', '五', '六']
    // 构建时由 scripts/build-client.mjs 用 package.json 的版本号替换,不在源码里手写
-   const VERSION = '1.33.0'
+   const VERSION = '1.34.0'
    // 和底部导航同序:提醒 便签 [首页] 网页 保险库,设置在最右(滑动可到)
    const ORDER = ['reminders', 'notes', 'home', 'links', 'vault', 'settings']
    // 侧栏页面顶部分类条用(和浮标里的底部导航是同一批页面,只是横排)
@@ -91,12 +91,14 @@ window.__ModuleLoader__.load({
      globe: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18', 'M3.6 9h16.8', 'M3.6 15h16.8', 'M12 3c2.5 2.4 3.8 5.4 3.8 9S14.5 18.6 12 21c-2.5-2.4-3.8-5.4-3.8-9S9.5 5.4 12 3'],
      image: ['M4 5h16v14H4z', 'M4 15l4.5-4.5 4 4 3-3L20 15', 'M8.5 9.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2'],
      search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16', 'M21 21l-4.3-4.3'],
+     chevronRight: ['M9 5l7 7-7 7'],
+     alertCircle: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18', 'M12 8v5', 'M12 16.2h.01'],
    }
    function Ico({ name, size, className }) {
      const paths = PATHS[name] || []
      return h('svg', {
        className, width: size || 20, height: size || 20, viewBox: '0 0 24 24', fill: 'none',
-       stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+       stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round',
        'aria-hidden': 'true',
      }, paths.map((d, i) => h('path', { key: i, d })))
    }
@@ -165,830 +167,479 @@ window.__ModuleLoader__.load({
      }, [settings, alerts])
    }
 
+   // ------------------------------------------------ 4.0 Apple「玻璃与留白」(Cupertino Craft)
+   // 唯一真身:从宿主 --dsw-alias-bg-layer-1 (paper) 与 --dsw-alias-label-primary (ink) 推导全部语义角色。
+   //   · 模式:Utility(效率随手台),60-30-10 中性画布预算(画布 60 / 实体面 30 / 系统蓝 ≤10,红只报失败);
+   //   · 材质:四档 Vibrancy(blur + saturate(180%) + 1px 高光边)只给浮层(面板/浮标/提醒坞/回执/底栏);
+   //          列表与分组表单使用实体面 + Grouped Inset List(1px 左侧缩进发丝线),禁止卡片套卡片;
+   //   · 形状:同心圆角六档(面板 24 / 卡片 18 / 控件 12 / 分段内格 9 / 微件 6 / 胶囊 999);
+   //   · 排版:Apple 系统光学字体栈,Display/Title 收紧字距 + text-wrap: balance,数字全量 tabular-nums。
    const CSS = [
-     '@keyframes __dkSlideL{from{transform:translateX(26px);opacity:0}to{transform:translateX(0);opacity:1}}',
-     '@keyframes __dkSlideR{from{transform:translateX(-26px);opacity:0}to{transform:translateX(0);opacity:1}}',
-     '@keyframes __dkAlertIn{from{opacity:0;transform:translate3d(20px,12px,0) scale(.97)}to{opacity:1;transform:none}}',
-     '@keyframes __dkAlertOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(26px,-8px,0) scale(.96)}}',
-     '.__dk_sp{display:flex;flex-direction:column;height:100%;min-height:0;font:15px/1.6 system-ui,"Segoe UI",sans-serif;background:var(--dsw-alias-bg-layer-1,#1c1f24);color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_sphead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 6px;flex:none}',
-     '.__dk_sptitle{font-size:17px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:8px}',
-     '.__dk_spnav{display:flex;gap:6px;padding:4px 14px 8px;flex:none;overflow-x:auto;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 16px 18px;position:relative}',
-     '.__dk_stab{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);border-radius:9px;padding:5px 10px;font-size:15px;line-height:1.4;font-family:inherit;cursor:pointer;flex:none}',
-     '.__dk_stab:hover{background:var(--dsw-alias-bg-layer-2,#24282e);color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_stab.on{background:var(--dsw-alias-bg-layer-2,#24282e);color:var(--dsw-alias-brand-primary,#4d7cf3);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 45%,transparent)}',
-     '.__dk_note{font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8b949e);line-height:1.6}',
-     '.__dk_spdot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:12.5px;line-height:18px;text-align:center;font-weight:600}',
-     '.__dk_spbody .__dk_page{max-width:960px;margin:0 auto}',
-     '.__dk_spacer{flex:1}',
-     '.__dk_area{resize:vertical;font-family:inherit;line-height:1.6}',
-     '.__dk_lockrow{display:flex;gap:7px;align-items:center}',
-     '.__dk_root{position:fixed;z-index:2147482000;width:46px;height:46px;font:13px/1.55 system-ui,"Segoe UI",sans-serif}',
-     '.__dk_fab{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.18));background:var(--dsw-alias-bg-layer-1,#1c1f24);color:var(--dsw-alias-label-primary,#e6edf3);box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:grab;display:flex;align-items:center;justify-content:center;transition:transform .14s;touch-action:none;user-select:none;-webkit-user-select:none}',
-     '.__dk_fab:hover{transform:scale(1.06)}',
-     '.__dk_fab.__dk_dragging{cursor:grabbing;transform:none}',
-     '.__dk_badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11.5px;line-height:18px;text-align:center;font-weight:600}',
-     '.__dk_panel{position:fixed;box-sizing:border-box;max-width:calc(100vw - 16px);display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1,#1c1f24);color:var(--dsw-alias-label-primary,#e6edf3);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.18));border-radius:16px;box-shadow:0 20px 56px rgba(0,0,0,.42);overflow:hidden}',
-     '.__dk_head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;flex:none}',
-     '.__dk_title{font-size:15px;font-weight:600;letter-spacing:.02em}',
-     '.__dk_icobtn{border:none;background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);cursor:pointer;padding:4px;border-radius:7px;display:flex}',
-     '.__dk_icobtn:hover{background:var(--dsw-alias-bg-layer-2,#24282e);color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_body{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 14px 8px;position:relative}',
-     '.__dk_page{animation-duration:.2s;animation-timing-function:cubic-bezier(.22,.6,.36,1);animation-fill-mode:both}',
-     '.__dk_page--left{animation-name:__dkSlideL}',
-     '.__dk_page--right{animation-name:__dkSlideR}',
-     '.__dk_capture{display:flex;gap:6px;align-items:flex-end;padding:2px 0 10px}',
-     '.__dk_input{width:100%;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 85%,transparent);color:var(--dsw-alias-label-primary,#e6edf3);border:1px solid transparent;border-radius:9px;padding:8px 11px;font-size:15px;line-height:1.55;font-family:inherit;outline:none;transition:border-color .15s,background .15s}',
-     '.__dk_input:focus{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 65%,transparent);background:var(--dsw-alias-bg-layer-1,#1c1f24)}',
-     '.__dk_capture .__dk_input{flex:1}',
-     '.__dk_grow{resize:none;overflow-y:hidden;min-height:34px;max-height:168px;line-height:1.5;padding:8px 10px;font-family:inherit}',
-     '.__dk_send{flex:none;width:34px;height:34px;border-radius:9px;border:none;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 88%,#000);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}',
-     '.__dk_send:disabled{opacity:.4;cursor:default}',
-     '.__dk_reply{margin:0 auto 10px;padding:8px 12px;border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 11%,transparent);color:var(--dsw-alias-brand-primary,#4d7cf3);font-size:13px;max-width:960px}',
-     '.__dk_sec{display:flex;align-items:center;justify-content:space-between;margin:16px auto 8px;font-size:13px;color:var(--dsw-alias-label-secondary,#9aa4b2);letter-spacing:.06em;gap:7px;max-width:960px;font-weight:600;text-transform:none}',
-     '.__dk_row{display:flex;align-items:center;gap:9px;padding:9px 10px;border-bottom:none;border-radius:11px;transition:background .15s}',
-     '.__dk_row:last-child{border-bottom:none}',
-     '.__dk_check{flex:none;width:19px;height:19px;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l2,rgba(255,255,255,.18));background:transparent;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}',
-     '.__dk_check.on{background:#3fb950;border-color:#3fb950}',
-     '.__dk_check:not(.on):hover{border-color:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_rowmain{flex:1;min-width:0}',
-     '.__dk_rt{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_rm{font-size:12.5px;color:var(--dsw-alias-label-secondary,#9aa4b2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_done .__dk_rt{text-decoration:line-through;opacity:.5}',
-     '.__dk_go{flex:none;font-size:12.5px;color:var(--dsw-alias-brand-primary,#4d7cf3);text-decoration:none;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 45%,transparent);border-radius:7px;padding:3px 8px;white-space:nowrap}',
-     '.__dk_mini{flex:none;border:none;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;padding:0;display:inline-flex;border-radius:8px;width:26px;height:26px;align-items:center;justify-content:center;transition:color .15s,background .15s}',
-     '.__dk_mini:hover{color:var(--dsw-alias-label-primary,#e6edf3);background:var(--dsw-alias-bg-layer-2,#24282e)}',
-     '.__dk_empty{color:var(--dsw-alias-label-secondary,#9aa4b2);font-size:13px;padding:26px 12px;text-align:center;border:1px dashed var(--dsw-alias-border-l1,rgba(255,255,255,.10));border-radius:12px;margin:10px 0;line-height:1.7}',
-     '.__dk_item{padding:10px 10px 9px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));border:1px solid transparent;border-radius:11px;transition:background .15s,border-color .15s}',
-     '.__dk_item:last-child{border-bottom:none}',
-     '.__dk_itop{display:flex;align-items:flex-start;gap:8px}',
-     '.__dk_itext{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-size:15px}',
-     '.__dk_imeta{font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8b949e);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}',
-     '.__dk_tag{font-size:11.5px;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));border-radius:999px;padding:0 6px;color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_fields{display:flex;flex-direction:column;gap:3px;margin-top:6px}',
-     '.__dk_field{display:flex;align-items:baseline;gap:8px;justify-content:space-between;background:var(--dsw-alias-bg-layer-2,#24282e);border-radius:7px;padding:4px 8px}',
-     '.__dk_field .k{color:var(--dsw-alias-label-secondary,#9aa4b2);font-size:12.5px;flex:none}',
-     '.__dk_field .v{font-family:ui-monospace,Consolas,monospace;font-size:13px;word-break:break-all;text-align:right}',
-     '.__dk_form{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 70%,transparent);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px;margin:0 auto 12px;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));max-width:960px}',
-     '.__dk_form .__dk_input{background:var(--dsw-alias-bg-layer-1,#1c1f24)}',
-     '.__dk_frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
-     '.__dk_frow .__dk_input{flex:1;min-width:92px;width:auto}',
-     '.__dk_btn{border:1px solid color-mix(in srgb,var(--dsw-alias-border-l2,rgba(255,255,255,.18)) 80%,transparent);background:transparent;color:var(--dsw-alias-label-primary,#e6edf3);border-radius:9px;padding:0 11px;font-size:13px;cursor:pointer;font-size:13px;line-height:1;font-family:inherit;height:28px;display:inline-flex;align-items:center;gap:5px;transition:background .15s,border-color .15s,color .15s}',
-     '.__dk_btn:hover{border-color:var(--dsw-alias-border-l2,rgba(255,255,255,.18));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 80%,transparent)}',
-     '.__dk_btn.p{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 88%,#000);border-color:transparent;color:#fff;font-weight:600}',
-     '.__dk_btn:disabled{opacity:.42;cursor:default}',
-     '.__dk_days{display:flex;gap:4px;flex-wrap:wrap}',
-     '.__dk_day{border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);border-radius:6px;width:24px;height:24px;font-size:12.5px;cursor:pointer;font-family:inherit;padding:0}',
-     '.__dk_day.on{background:var(--dsw-alias-brand-primary,#4d7cf3);border-color:var(--dsw-alias-brand-primary,#4d7cf3);color:#fff}',
-     '.__dk_hint{font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8b949e);line-height:1.6;word-break:break-word}',
-     '.__dk_setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));font-size:15px;margin-bottom:6px;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));border-radius:11px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 45%,transparent)}',
-     '.__dk_setrow:last-child{border-bottom:none}',
-     '.__dk_switch{width:36px;height:20px;border-radius:999px;border:none;background:var(--dsw-alias-border-l1,rgba(255,255,255,.10));cursor:pointer;position:relative;transition:background .15s;flex:none}',
-     '.__dk_switch.on{background:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}',
-     '.__dk_switch.on::after{transform:translateX(16px)}',
-     '.__dk_err{color:#e5484d;font-size:13px;padding:8px 12px;border-radius:9px;margin:0 auto 10px;max-width:960px;background:color-mix(in srgb,#e5484d 11%,transparent)}',
-     '.__dk_errbar{display:flex;align-items:center;justify-content:space-between;gap:10px}',
-     '.__dk_errbar .__dk_errt{flex:1;min-width:0;overflow-wrap:anywhere}',
-     '.__dk_errbar .__dk_btn{flex:none;height:24px;padding:0 9px;font-size:12.5px}',
-     '.__dk_tabbar{flex:none;display:flex;align-items:flex-end;justify-content:space-around;border-top:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));padding:4px 2px 6px;background:var(--dsw-alias-bg-layer-1,#1c1f24)}',
-     '.__dk_tab{display:flex;flex-direction:column;align-items:center;gap:1px;border:none;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px;line-height:1.4;font-family:inherit;cursor:pointer;width:58px;padding:4px 0;border-radius:9px}',
-     '.__dk_tab:hover{color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_tab.on{color:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_tabhome{width:46px;height:46px;border-radius:50%;border:none;background:var(--dsw-alias-brand-primary,#4d7cf3);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:-20px;box-shadow:0 6px 18px rgba(0,0,0,.3);position:relative;transition:transform .14s}',
-     '.__dk_tabhome:hover{transform:translateY(-1px)}',
-     '.__dk_tabhome .__dk_dot{position:absolute;top:-1px;right:-1px;min-width:14px;height:14px;border-radius:7px;background:#e5484d;color:#fff;font-size:10.5px;line-height:14px;text-align:center;padding:0 3px}',
-     '.__dk_sec--act::before{content:"";width:5px;height:5px;border-radius:50%;background:#e5484d;display:inline-block;margin-right:6px;vertical-align:middle}',
-     '.__dk_row--act .__dk_rt{font-weight:600}',
-     '.__dk_row--act .__dk_check{border-color:#e5484d}',
-     '.__dk_sec--ref{color:var(--dsw-alias-label-tertiary,#8b949e);font-weight:400}',
-     '.__dk_item--ref .__dk_itext{opacity:.82}',
-     '.__dk_item--dim .__dk_itext,.__dk_item--dim .__dk_imeta{opacity:.55}',
-     // 网页格子(手机桌面那种)
-     '.__dk_grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:14px 6px;padding:6px 2px 14px}',
-     '.__dk_tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}',
-     '.__dk_app{position:relative;width:54px;height:54px;border-radius:15px;border:none;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.28);transition:transform .12s,box-shadow .12s;overflow:hidden}',
-     '.__dk_app:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.32)}',
-     '.__dk_app:active{transform:scale(.96)}',
-     '.__dk_appchar{font-size:20.5px;font-weight:600;letter-spacing:.5px}',
-     '.__dk_appimg{width:26px;height:26px;border-radius:5px;object-fit:contain;background:transparent}',
-     '.__dk_apppin{position:absolute;top:3px;right:4px;font-size:10.5px;opacity:.9}',
-     '.__dk_appname{max-width:78px;font-size:13px;line-height:1.32;text-align:center;color:var(--dsw-alias-label-primary,#e6edf3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}',
-     '.__dk_appact{position:absolute;top:-7px;right:-4px;display:flex;gap:2px;opacity:0;transition:opacity .12s}',
-     '.__dk_tile:hover .__dk_appact,.__dk_tile:focus-within .__dk_appact{opacity:1}',
-     '.__dk_appact .__dk_mini{width:20px;height:20px;border-radius:6px;background:var(--dsw-alias-bg-layer-2,#24282e);box-shadow:0 1px 4px rgba(0,0,0,.3)}',
-     '.__dk_groupchips{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 6px}',
-     '.__dk_movechips{align-items:center;padding:4px 2px 6px}',
-     '.__dk_card{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.02));font-size:14.5px;line-height:1.6}',
-     '.__dk_cardtop{display:flex;align-items:baseline;gap:8px}',
-     '.__dk_cardtitle{font-weight:600;font-size:15px}',
-     '.__dk_cardcounts{display:flex;gap:16px;flex-wrap:wrap}',
-     '.__dk_cardcount{display:flex;align-items:baseline;gap:4px;color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_cardcount b{font-size:17px;font-weight:600;color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_cardcount span{font-size:13px}',
-     '.__dk_cardrows{display:flex;flex-direction:column;gap:6px}',
-     '.__dk_cardrow{display:flex;align-items:center;justify-content:space-between;gap:10px}',
-     '.__dk_cardkbd{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-tertiary,#8b949e)}',
-     // 附件格子:图片 64px 方块,非图片显示扩展名
-     '.__dk_fgrid{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 2px}',
-     '.__dk_fchip{position:relative;width:64px;height:64px;border-radius:9px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.04));cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none}',
-     '.__dk_fchip img{width:100%;height:100%;object-fit:cover;display:block}',
-     '.__dk_fext{font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_fname{font-size:10.5px;line-height:1.2;padding:0 3px;color:var(--dsw-alias-label-tertiary,#8b949e);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_fdel{position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:8px;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);color:#fff;cursor:pointer}',
-     '.__dk_draftfiles{padding:2px 0 6px}',
-     // 存储与清理卡片
-     '.__dk_usewrap{display:flex;flex-direction:column;gap:5px}',
-     '.__dk_use{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_uselabel{width:58px;flex:none}',
-     '.__dk_usebar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}',
-     '.__dk_usebar i{display:block;height:100%;border-radius:3px;background:var(--dsw-alias-brand-primary,#4d7cf3);opacity:.75}',
-     '.__dk_usenum{width:56px;flex:none;text-align:right;font-variant-numeric:tabular-nums}',
-     '.__dk_trashtop{display:flex;flex-direction:column;gap:3px;border-top:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.08));padding-top:8px}',
-     '.__dk_trashrow{display:flex;align-items:baseline;gap:6px;font-size:13px;line-height:1.5}',
-     '.__dk_trashkind{flex:none;font-size:11.5px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.07);color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_trashtitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_okmsg{color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_expire{color:var(--dsw-alias-label-tertiary,#8b949e)}',
-     // 看大图
-     '.__dk_light{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px}',
-     '.__dk_lightimg{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5)}',
-     '.__dk_lightfile{display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff}',
-     '.__dk_lightbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}',
-     '.__dk_lighthint{font-size:13px;color:rgba(255,255,255,.72);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_appnote{max-width:78px;font-size:12.5px;line-height:1.3;color:var(--dsw-alias-label-tertiary,#8b949e);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-     '.__dk_grid--home{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:10px 4px;padding:2px 0 10px}',
-     '.__dk_grid--home .__dk_app{width:48px;height:48px;border-radius:14px}',
-     '.__dk_grid--home .__dk_appname{max-width:68px;font-size:12.5px}',
-     '.__dk_linkbtn{border:none;background:transparent;color:var(--dsw-alias-brand-primary,#4d7cf3);font:inherit;font-size:13px;cursor:pointer;padding:0}',
-     '.__dk_headact{display:flex;align-items:center;gap:2px}',
-     '.__dk_icobtn.on{color:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_dotsep{display:inline-block;width:8px;height:8px;margin:0 12px 0 8px;border-radius:50%;background:var(--dsw-alias-border-l1,rgba(255,255,255,.25));flex:none}',
-     '.__dk_row--act .__dk_rt{font-weight:600}',
-     '.__dk_row--act .__dk_dotsep{background:#e5484d}',
-     '.__dk_row--dim .__dk_rt,.__dk_row--dim .__dk_rm{opacity:.6}',
-     '.__dk_row--dim .__dk_dotsep{background:var(--dsw-alias-border-l1,rgba(255,255,255,.2))}',
-     '.__dk_lvl{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:0 6px;height:16px;border-radius:8px;font-size:11px;font-weight:600;letter-spacing:.04em;border:1px solid currentColor;opacity:.85;vertical-align:1px}',
-     '.__dk_lvl i{width:5px;height:5px;border-radius:50%;background:currentColor;display:block}',
-     '.__dk_hbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:none;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);cursor:pointer}',
-     '.__dk_hbtn:hover{background:var(--dsw-alias-bg-layer-2,#24282e);color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_hdot{position:absolute;top:-1px;right:-1px;min-width:14px;height:14px;border-radius:7px;background:#e5484d;color:#fff;font:600 9px/14px system-ui,sans-serif;text-align:center;padding:0 3px}',
-     '.__dk_dock{position:fixed;right:20px;bottom:22px;z-index:2147483001;display:flex;flex-direction:column;gap:10px;width:322px;max-width:calc(100vw - 32px);pointer-events:none}',
-     '.__dk_alert{pointer-events:auto;position:relative;display:flex;flex-direction:column;gap:9px;padding:12px 13px 11px 15px;border-radius:14px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l2,rgba(255,255,255,.18)) 75%,transparent);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1f24) 94%,transparent);backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 16px 40px rgba(0,0,0,.32),0 2px 8px rgba(0,0,0,.14);color:var(--dsw-alias-label-primary,#e6edf3);font:12px/1.55 system-ui,"Segoe UI",sans-serif;overflow:hidden;animation:__dkAlertIn .34s cubic-bezier(.22,.68,.36,1) both}',
-     '.__dk_alert::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#f2727a,#e5484d 50%,#c8373d)}',
-     '.__dk_alert--calm::before{background:linear-gradient(180deg,#7fb0ff,#4d7cf3 50%,#3a63d0)}',
-     '.__dk_alert--out{animation:__dkAlertOut .3s ease forwards}',
-     '.__dk_ahead{display:flex;align-items:flex-start;gap:9px}',
-     '.__dk_aicon{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,#e5484d 14%,transparent);color:#e5484d;margin-top:1px}',
-     '.__dk_alert--calm .__dk_aicon{background:color-mix(in srgb,#4d7cf3 14%,transparent);color:#4d7cf3}',
-     '.__dk_amain{flex:1;min-width:0}',
-     '.__dk_atitle{font-weight:600;font-size:15px;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_ameta{color:var(--dsw-alias-label-secondary,#9aa4b2);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_ax{flex:none;border:none;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;padding:2px;border-radius:6px;display:flex;transition:color .15s,background .15s}',
-     '.__dk_ax:hover{color:var(--dsw-alias-label-primary,#e6edf3);background:var(--dsw-alias-bg-layer-2,#24282e)}',
-     '.__dk_trow{display:flex;gap:6px}',
-     '.__dk_tbtn{flex:1;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l2,rgba(255,255,255,.18)) 70%,transparent);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 60%,transparent);color:var(--dsw-alias-label-primary,#e6edf3);border-radius:9px;padding:6px 8px;font-size:13px;line-height:1.35;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s,color .15s}',
-     '.__dk_tbtn:hover{background:var(--dsw-alias-bg-layer-2,#24282e);border-color:var(--dsw-alias-border-l2,rgba(255,255,255,.18))}',
-     '.__dk_tbtn.p{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 86%,#000);border-color:transparent;color:#fff;font-weight:600}',
-     '.__dk_tbtn.p:hover{filter:brightness(1.06)}',
-     '.__dk_dockmore{pointer-events:auto;align-self:flex-end;border:none;background:transparent;cursor:pointer;font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8b949e);padding:2px 4px;border-radius:6px}',
-     '.__dk_dockmore:hover{color:var(--dsw-alias-label-primary,#e6edf3);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 70%,transparent)}',
-     '.__dk_inline{display:flex;align-items:center;gap:9px;padding:9px 11px;margin:0 auto 8px;max-width:960px;border-radius:11px;border:1px solid color-mix(in srgb,#e5484d 26%,transparent);background:color-mix(in srgb,#e5484d 7%,transparent)}',
-     '.__dk_inline .__dk_ameta{max-width:none}',
-     '.__dk_chips{display:flex;gap:5px;flex-wrap:wrap}',
-     '.__dk_chip{border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);border-radius:999px;padding:3px 10px;font-size:13px;line-height:1.5;font-family:inherit;cursor:pointer;transition:color .15s,border-color .15s,background .15s}',
-     '.__dk_chip:hover{color:var(--dsw-alias-label-primary,#e6edf3);border-color:var(--dsw-alias-border-l2,rgba(255,255,255,.18))}',
-     '.__dk_chip.on{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 14%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 55%,transparent);color:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_list{display:flex;flex-direction:column;gap:2px}',
-     '.__dk_item:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 55%,transparent);border-color:var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_row:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 55%,transparent)}',
-     '.__dk_toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 auto 10px;max-width:960px}',
-     '.__dk_foot{display:flex;align-items:center;gap:8px;margin:14px auto 0;padding-top:10px;max-width:960px;border-top:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_foot .__dk_sp{display:none}',
-     '.__dk_sec::after{content:"";order:1;flex:1;height:1px;background:var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_sec > span{order:0}',
-     '.__dk_sec > span:last-child{order:2;font-weight:500;letter-spacing:0;color:var(--dsw-alias-label-tertiary,#8b949e)}',
-     '.__dk_sec--act{color:#e5484d}',
-     '.__dk_num{flex:none;width:64px}',
-     '.__dk_num--wide{width:96px}',
-     '.__dk_setrow--col{flex-direction:column;align-items:flex-start;gap:5px}',
-     '.__dk_setrow > span:first-child{flex:none;font-weight:500}',
-     '.__dk_btn.p:hover{filter:brightness(1.06);background:var(--dsw-alias-brand-primary,#4d7cf3)}',
-     '.__dk_input:hover{border-color:var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_input::placeholder{color:var(--dsw-alias-label-tertiary,#8b949e)}',
-     '.__dk_search{max-width:960px;margin:0 auto 10px;position:relative}',
-
-     // ------------------------------------------------ 1.6.0 排版尺度 + 交互细节
-     // 一套尺度管住全部:间距 4/8/12/16/24,正文 13.5,次要 11.5,行高 1.7。
-     // 先用 token 再写规则 —— 后面每条都只引用变量,不再各处即兴写 9px/11px。
-     '.__dk_sp,.__dk_panel{--dk-1:4px;--dk-2:8px;--dk-3:12px;--dk-4:16px;--dk-5:24px;--dk-fs:15px;--dk-fs-sm:12.5px}',
-     // 正文容器:上下留白对称,右侧留出滚动条位置,页面统一 820 宽(侧栏再宽也不摊成一条线)
-     '.__dk_spbody{padding:var(--dk-4) var(--dk-4) var(--dk-5)}',
-     '.__dk_spbody .__dk_page{max-width:820px}',
-     '.__dk_page .__dk_search,.__dk_page .__dk_sec,.__dk_page .__dk_form,.__dk_page .__dk_reply,.__dk_page .__dk_err,.__dk_page .__dk_toolbar,.__dk_page .__dk_foot,.__dk_page .__dk_inline{max-width:100%}',
-     // 顶部:标题和日期同基线,日期不再孤零零贴在角落
-     '.__dk_sphead{padding:var(--dk-4) var(--dk-4) var(--dk-1);align-items:baseline}',
-     '.__dk_sptitle{font-size:15.5px;font-weight:650;gap:var(--dk-2)}',
-     '.__dk_spnav{gap:var(--dk-1);padding:var(--dk-2) var(--dk-3) var(--dk-3);position:relative}',
-     '.__dk_stab{height:30px;padding:0 11px;border-radius:9px;font-size:15px;gap:6px}',
-     '.__dk_stab.on{box-shadow:inset 0 -2px 0 0 color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 70%,transparent)}',
-     // 分区头:与上一组拉开 24,与自己的列表只差 8 —— 组间＞组内的比例才看得出层次
-     '.__dk_page > .__dk_sec:first-child,.__dk_sec:first-of-type{margin-top:0}',
-     '.__dk_sec{margin:var(--dk-5) auto var(--dk-2);font-size:var(--dk-fs-sm);letter-spacing:.04em;font-weight:600;color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-     '.__dk_sec > span:last-child{font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}',
-     // 列表行:指过去才亮 —— 之前全无 hover,看着像纯文本
-     '.__dk_row{padding:10px var(--dk-3);gap:var(--dk-2);border-radius:9px}',
-     '.__dk_row:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 65%,transparent)}',
-     '.__dk_row--act{box-shadow:inset 2px 0 0 #e5484d}',
-     '.__dk_rt{font-size:var(--dk-fs)}',
-     '.__dk_rm{font-size:var(--dk-fs-sm);margin-top:2px}',
-     // 卡片:圆角 12,悬停描边,内外都留一口气
-     '.__dk_item{padding:var(--dk-3);border-radius:12px;border:1px solid transparent}',
-     '.__dk_item:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 50%,transparent);border-color:var(--dsw-alias-border-l1,rgba(255,255,255,.10))}',
-     '.__dk_itext{font-size:var(--dk-fs);line-height:1.7}',
-     '.__dk_imeta{gap:var(--dk-2);margin-top:6px;font-size:12.5px;align-items:center;flex-wrap:wrap}',
-     // 每行的动作按钮:平时藏起来,悬停/聚焦才显(触屏没有 hover 就常显)。
-     // 一条便签原本常驻 6 个图标 + 时间 + 标签,挤成一团谁也点不准。
-     '.__dk_iact{display:flex;align-items:center;gap:2px;flex:none;opacity:.35;transition:opacity .13s}',
-     '.__dk_item:hover .__dk_iact,.__dk_item:focus-within .__dk_iact,.__dk_row:hover .__dk_iact{opacity:1}',
-     '.__dk_mini{width:28px;height:28px}',
-     '@media (hover:none){.__dk_iact{opacity:1}}',
-     // 表单改成三块分组:先看清「什么时候 / 提前多少 / 链接」再填,不再一坨输入框
-     '.__dk_form{gap:0;padding:0;border:none;background:transparent;margin:0 auto var(--dk-4)}',
-     '.__dk_group{border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.10));border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 55%,transparent);padding:var(--dk-3);display:flex;flex-direction:column;gap:var(--dk-2)}',
-     '.__dk_group + .__dk_group{margin-top:var(--dk-2)}',
-     '.__dk_grouph{display:flex;align-items:center;justify-content:space-between;gap:var(--dk-2);font-size:12.5px;letter-spacing:.05em;color:var(--dsw-alias-label-tertiary,#8b949e);font-weight:600;margin-bottom:2px}',
-     '.__dk_group .__dk_input{background:var(--dsw-alias-bg-layer-1,#1c1f24)}',
-     '.__dk_gtip{font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-tertiary,#8b949e)}',
-     '.__dk_btn{height:30px;border-radius:9px;padding:0 var(--dk-3);font-size:13px}',
-     // 搜索:右侧清空键 + 命中数
-     '.__dk_qwrap{position:relative;display:flex;align-items:center}',
-     '.__dk_qwrap .__dk_input{padding-right:34px}',
-     '.__dk_qclear{position:absolute;right:3px;width:26px;height:26px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;display:flex;align-items:center;justify-content:center}',
-     '.__dk_qclear:hover{background:var(--dsw-alias-bg-layer-2,#24282e);color:var(--dsw-alias-label-primary,#e6edf3)}',
-     '.__dk_qhint{font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8b949e);margin:-4px 0 var(--dk-2);padding-left:2px}',
-     // 空态:给一个能直接动手的出口,不只是看一行灰字
-     '.__dk_empty{padding:28px var(--dk-4);border-radius:12px;line-height:1.75}',
-     '.__dk_emptytitle{font-size:var(--dk-fs);color:var(--dsw-alias-label-secondary,#9aa4b2);margin-bottom:var(--dk-2)}',
-     '.__dk_emptyact{margin-top:var(--dk-2)}',
-     '.__dk_more{display:flex;justify-content:center;padding:var(--dk-2) 0 var(--dk-1)}',
-     '.__dk_morebtn{border:1px dashed var(--dsw-alias-border-l1,rgba(255,255,255,.10));background:transparent;color:var(--dsw-alias-label-secondary,#9aa4b2);border-radius:9px;padding:6px 12px;font-size:13px;font-family:inherit;cursor:pointer;transition:color .15s,border-color .15s,background .15s}',
-     '.__dk_morebtn:hover{color:var(--dsw-alias-label-primary,#e6edf3);border-color:var(--dsw-alias-border-l2,rgba(255,255,255,.18));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#24282e) 60%,transparent)}',
-     // 撤销条:写完就后悔的那 6 秒
-     '.__dk_reply{display:flex;align-items:center;gap:var(--dk-2);padding:8px 10px 8px 12px}',
-     '.__dk_replytext{flex:1;min-width:0}',
-     '.__dk_replybtn{flex:none;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 45%,transparent);background:transparent;color:var(--dsw-alias-brand-primary,#4d7cf3);border-radius:8px;height:24px;padding:0 9px;font-size:13px;font-family:inherit;cursor:pointer}',
-     '.__dk_replybtn:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 16%,transparent)}',
-     // 「去看看」是主行动:存完留在原地,想去那类里看就点它
-     '.__dk_replybtn--go{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d7cf3) 16%,transparent);font-weight:650}',
-     // 提醒坞:轮播时鼠标一放上去就停,别把人正在读的那条切走
-     '.__dk_dock{padding-bottom:2px}',
-     '.__dk_dock--paused .__dk_alert{transition:none}',
-     '.__dk_alert{transition:box-shadow .15s,border-color .15s}',
-     '.__dk_alert:hover{box-shadow:0 18px 46px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.16)}',
-     // 长文本折叠:两行预览(原来一行,等于没预览)
-     '.__dk_clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}',
-
-     // ------------------------------------------------ 2.0 视觉刷新
-     // 统一 token:表面层级、描边、圆角、阴影、字号节奏。
-     // 只覆盖视觉,不动布局算法和 class 契约。
-     '@keyframes __dkFadeIn{from{opacity:0}to{opacity:1}}',
-     '@media (prefers-reduced-motion: reduce){.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome{animation:none!important;transition:none!important}}',
-     '.__dk_sp,.__dk_panel,.__dk_root,.__dk_dock,.__dk_page,.__dk_card{--dk-bg:var(--dsw-alias-bg-layer-1,#171a20);--dk-surface:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#20242c) 62%,transparent);--dk-surface-strong:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#20242c) 92%,transparent);--dk-line:color-mix(in srgb,var(--dsw-alias-border-l1,rgba(255,255,255,.08)) 86%,transparent);--dk-line-2:color-mix(in srgb,var(--dsw-alias-border-l2,rgba(255,255,255,.14)) 70%,transparent);--dk-text:var(--dsw-alias-label-primary,#e9eef6);--dk-muted:var(--dsw-alias-label-secondary,#a6b0c0);--dk-faint:var(--dsw-alias-label-tertiary,#7f8a9b);--dk-brand:var(--dsw-alias-brand-primary,#5b8cff);--dk-danger:#f26870;--dk-ok:#3ecf8e;--dk-r-sm:10px;--dk-r-md:14px;--dk-r-lg:18px;--dk-r-xl:22px;--dk-shadow-sm:0 1px 2px rgba(0,0,0,.16),0 4px 14px rgba(0,0,0,.10);--dk-shadow-md:0 10px 30px rgba(0,0,0,.20),0 2px 8px rgba(0,0,0,.10);--dk-shadow-lg:0 24px 64px rgba(0,0,0,.40),0 4px 16px rgba(0,0,0,.16);--dk-fs:13.5px;--dk-fs-sm:12px;--dk-fs-xs:11px;--dk-ease:cubic-bezier(.22,.68,.36,1)}',
-     '.__dk_sp,.__dk_panel,.__dk_dock,.__dk_fab{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}',
-     // 画布:极轻的品牌光晕 + 柔和表面
-     '.__dk_sp{background:radial-gradient(120% 70% at 100% 0%,color-mix(in srgb,var(--dk-brand) 7%,transparent),transparent 62%),var(--dk-bg)}',
-     '.__dk_panel{background:color-mix(in srgb,var(--dk-bg) 97%,transparent);border:1px solid var(--dk-line-2);border-radius:var(--dk-r-xl);box-shadow:var(--dk-shadow-lg);animation:__dkFadeIn .16s ease both}',
-     // 头部:标题 + 日期/待办副标题,右侧动作收成 30px 方形按钮
-     '.__dk_head{padding:14px 16px 12px;border-bottom:1px solid var(--dk-line);align-items:flex-start;gap:10px}',
-     '.__dk_titlewrap{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
-     '.__dk_title{font-size:17px;font-weight:650;letter-spacing:-.01em;line-height:1.3}',
-     '.__dk_subtitle{font-size:12.5px;color:var(--dk-faint);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-     '.__dk_headact{gap:4px}',
-     '.__dk_icobtn{width:30px;height:30px;align-items:center;justify-content:center;border-radius:9px;color:var(--dk-muted)}',
-     '.__dk_icobtn:hover{background:var(--dk-surface-strong);color:var(--dk-text)}',
-     '.__dk_sphead{padding:18px 16px 8px}',
-     '.__dk_sptitle{font-size:18.5px;font-weight:650;letter-spacing:-.01em}',
-     '.__dk_spnav{gap:4px;padding:12px 16px;border-bottom:1px solid var(--dk-line)}',
-     '.__dk_stab{height:32px;border-radius:999px;padding:0 12px;font-size:13px;font-weight:500;border:1px solid transparent;background:transparent}',
-     '.__dk_stab:hover{background:var(--dk-surface);color:var(--dk-text)}',
-     '.__dk_stab.on{background:color-mix(in srgb,var(--dk-brand) 13%,transparent);border-color:color-mix(in srgb,var(--dk-brand) 28%,transparent);color:var(--dk-brand);box-shadow:none;font-weight:600}',
-     // 正文:更松的留白,滚动条收细
-     '.__dk_spbody{padding:16px 16px 28px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-faint) 30%,transparent) transparent}',
-     '.__dk_body{padding:0 16px 12px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-faint) 30%,transparent) transparent}',
-     '.__dk_spbody::-webkit-scrollbar,.__dk_body::-webkit-scrollbar{width:10px}',
-     '.__dk_spbody::-webkit-scrollbar-thumb,.__dk_body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-faint) 26%,transparent);border:3px solid transparent;border-radius:8px;background-clip:content-box}',
-     '.__dk_spbody .__dk_page{max-width:760px}',
-     // 输入:内凹表面 + 聚焦光环
-     '.__dk_input{background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.6;color:var(--dk-text);box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}',
-     '.__dk_input:hover{border-color:var(--dk-line-2);background:var(--dk-surface-strong)}',
-     '.__dk_input:focus{border-color:color-mix(in srgb,var(--dk-brand) 55%,transparent);background:var(--dk-surface-strong);box-shadow:0 0 0 3px color-mix(in srgb,var(--dk-brand) 16%,transparent)}',
-     '.__dk_input::placeholder{color:var(--dk-faint)}',
-     '.__dk_capture{gap:8px;padding:10px;margin:0 0 8px;background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:16px;box-shadow:var(--dk-shadow-sm)}',
-     '.__dk_capture .__dk_input{background:transparent;border:none;box-shadow:none;padding:4px 2px;font-size:15px}',
-     '.__dk_capture .__dk_input:focus{background:transparent;box-shadow:none}',
-     '.__dk_send{width:36px;height:36px;border-radius:12px;background:linear-gradient(180deg,#6f9bff,var(--dk-brand));box-shadow:0 6px 16px color-mix(in srgb,var(--dk-brand) 34%,transparent);transition:transform .14s var(--dk-ease),filter .14s}',
-     '.__dk_send:hover{filter:brightness(1.06);transform:translateY(-1px)}',
-     '.__dk_send:active{transform:scale(.96)}',
-     // 分区头:细线 + 胶囊计数,分组更像现代列表
-     '.__dk_sec{margin:22px auto 8px;font-size:12.5px;letter-spacing:.08em;color:var(--dk-faint);font-weight:600}',
-     '.__dk_sec::after{background:var(--dk-line);opacity:.7}',
-     '.__dk_sec > span:last-child{font-size:12.5px;font-weight:500;letter-spacing:.02em;color:var(--dk-faint);background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:999px;padding:1px 8px;opacity:1}',
-     // 列表行 / 卡片
-     '.__dk_row{padding:10px 12px;border-radius:12px;gap:10px;transition:background .16s,transform .16s var(--dk-ease)}',
-     '.__dk_row:hover{background:var(--dk-surface)}',
-     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:var(--dk-r-md);padding:12px 13px;margin-bottom:8px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:background .16s,border-color .16s,transform .16s var(--dk-ease)}',
-     '.__dk_item:hover{background:var(--dk-surface-strong);border-color:var(--dk-line-2);transform:translateY(-1px)}',
-     '.__dk_item:last-child{margin-bottom:0}',
-     '.__dk_itext{font-size:var(--dk-fs);line-height:1.7}',
-     // 按钮 / 胶囊
-     '.__dk_btn{height:32px;border-radius:9px;padding:0 12px;font-size:13px;font-weight:500;border:1px solid var(--dk-line-2);background:var(--dk-surface);color:var(--dk-text);box-shadow:0 1px 0 rgba(255,255,255,.03)}',
-     '.__dk_btn:hover{background:var(--dk-surface-strong);border-color:var(--dk-line-2)}',
-     '.__dk_btn.p{background:linear-gradient(180deg,#6f9bff,var(--dk-brand));border-color:transparent;color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--dk-brand) 28%,transparent)}',
-     '.__dk_btn.p:hover{filter:brightness(1.06);background:linear-gradient(180deg,#7aa4ff,var(--dk-brand))}',
-     '.__dk_mini{width:30px;height:30px;border-radius:9px}',
-     '.__dk_chip{height:26px;padding:0 10px;border-radius:999px;font-size:13px;border-color:var(--dk-line);background:transparent}',
-     '.__dk_chip:hover{border-color:var(--dk-line-2);background:var(--dk-surface);color:var(--dk-text)}',
-     '.__dk_chip.on{background:color-mix(in srgb,var(--dk-brand) 15%,transparent);border-color:color-mix(in srgb,var(--dk-brand) 40%,transparent);color:var(--dk-brand);font-weight:600}',
-     // 表单分组
-     '.__dk_form{margin:0 auto 16px}',
-     '.__dk_group{background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:16px;padding:14px;gap:10px}',
-     '.__dk_group + .__dk_group{margin-top:8px}',
-     '.__dk_grouph{font-size:12.5px;letter-spacing:.08em;color:var(--dk-faint)}',
-     '.__dk_gtip{font-size:12.5px;color:var(--dk-faint)}',
-     '.__dk_group .__dk_input{background:var(--dk-surface-strong)}',
-     // 搜索:滚动时吸顶,输入时像一块浮起的工具条
-     '.__dk_search{position:sticky;top:0;z-index:3;padding:4px 0 6px;background:var(--dk-bg);box-shadow:0 8px 16px -14px rgba(0,0,0,.6)}',
-     // 底栏:半透明玻璃 + 中间首页键的柔和光晕
-     '.__dk_tabbar{border-top:1px solid var(--dk-line);background:color-mix(in srgb,var(--dk-bg) 96%,transparent);padding:6px 8px max(8px,env(safe-area-inset-bottom));gap:2px;align-items:flex-end}',
-     '.__dk_tab{flex:1 1 0;width:auto;min-width:0;max-width:74px;border-radius:12px;padding:6px 0;font-size:12.5px;gap:3px;transition:color .15s,background .15s}',
-     '.__dk_tab:hover{background:var(--dk-surface);color:var(--dk-text)}',
-     '.__dk_tab.on{color:var(--dk-brand);background:color-mix(in srgb,var(--dk-brand) 10%,transparent)}',
-     '.__dk_tabhome{width:50px;height:50px;border-radius:18px;background:linear-gradient(180deg,#6f9bff,var(--dk-brand));box-shadow:0 10px 24px color-mix(in srgb,var(--dk-brand) 42%,transparent),0 0 0 5px color-mix(in srgb,var(--dk-bg) 86%,transparent);margin-top:-24px}',
-     '.__dk_tabhome:hover{transform:translateY(-2px)}',
-     // 浮标:圆角方形,和面板同一套表面
-     '.__dk_fab{border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1,#171a20) 92%,#fff 8%),var(--dsw-alias-bg-layer-1,#171a20));border:1px solid var(--dk-line-2);box-shadow:var(--dk-shadow-md);transition:transform .16s var(--dk-ease),box-shadow .16s}',
-     '.__dk_fab:hover{transform:translateY(-1px) scale(1.04);box-shadow:var(--dk-shadow-lg)}',
-     '.__dk_badge{top:-4px;right:-4px;min-width:19px;height:19px;line-height:19px;border-radius:9px;border:2px solid var(--dk-bg);font-size:11.5px}',
-     // 空态 / 网页格子 / 附件 / 设置
-     '.__dk_empty{background:color-mix(in srgb,var(--dk-surface) 55%,transparent);border:1px dashed var(--dk-line-2);border-radius:16px;padding:30px 18px;color:var(--dk-muted);font-size:13px}',
-     '.__dk_emptytitle{font-size:15px;font-weight:600;color:var(--dk-muted);margin-bottom:6px}',
-     '.__dk_grid{gap:16px 8px}',
-     '.__dk_app{width:56px;height:56px;border-radius:17px;box-shadow:0 6px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.14)}',
-     '.__dk_app:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(0,0,0,.28)}',
-     '.__dk_appname{font-size:12.5px;font-weight:500;color:var(--dk-muted)}',
-     '.__dk_fchip{width:68px;height:68px;border-radius:12px;border-color:var(--dk-line)}',
-     '.__dk_fchip:hover{border-color:var(--dk-line-2)}',
-     '.__dk_setrow{background:var(--dk-surface);border:1px solid var(--dk-line);border-radius:14px;padding:12px 14px;margin-bottom:8px}',
-     '.__dk_switch{width:40px;height:22px;background:var(--dk-line-2)}',
-     '.__dk_switch::after{width:18px;height:18px;top:2px;left:2px}',
-     '.__dk_switch.on::after{transform:translateX(18px)}',
-     '.__dk_card{background:var(--dk-surface);border-color:var(--dk-line);border-radius:16px}',
-     '.__dk_cardcount b{font-variant-numeric:tabular-nums}',
-     '.__dk_alert{border-radius:16px;border-color:var(--dk-line-2);box-shadow:var(--dk-shadow-md);background:color-mix(in srgb,var(--dk-bg) 90%,transparent)}',
-     '.__dk_tbtn{height:32px;border-radius:9px}',
-     '.__dk_light{background:rgba(8,10,14,.9)}',
-     '.__dk_lightimg{border-radius:12px}',
-     // 快搜:首页最上面的一条,结果贴着输入框出现
-     '.__dk_qf{margin:0 0 14px}',
-     '.__dk_qfbar{display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border:1px solid var(--dk-line);border-radius:12px;background:var(--dk-surface);transition:border-color .16s,background .16s,box-shadow .16s}',
-     '.__dk_qfbar:focus-within{border-color:color-mix(in srgb,var(--dk-brand) 55%,transparent);background:var(--dk-surface-strong);box-shadow:0 0 0 3px color-mix(in srgb,var(--dk-brand) 16%,transparent)}',
-     '.__dk_qfico{flex:none;color:var(--dk-faint)}',
-     '.__dk_qfinput{flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--dk-text);font:13.5px/1.4 inherit;padding:0}',
-     '.__dk_qfinput::placeholder{color:var(--dk-faint)}',
-     '.__dk_qfinput::-webkit-search-cancel-button{display:none}',
-     '.__dk_qfclear{flex:none;width:22px;height:22px;border:none;border-radius:7px;background:transparent;color:var(--dk-faint);display:grid;place-items:center;cursor:pointer}',
-     '.__dk_qfclear:hover{background:var(--dk-line);color:var(--dk-text)}',
-     '.__dk_qfres{margin-top:6px;border:1px solid var(--dk-line);border-radius:14px;background:var(--dk-surface);overflow:hidden}',
-     '.__dk_qfrow{display:flex;align-items:center;gap:9px;width:100%;padding:10px 11px;border:none;border-top:1px solid var(--dk-line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
-     '.__dk_qfrow:first-child{border-top:none}',
-     '.__dk_qfrow:hover{background:var(--dk-surface-strong)}',
-     '.__dk_qfkind{flex:none;font-size:11.5px;font-weight:600;padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--dk-brand) 12%,transparent);color:var(--dk-brand)}',
-     '.__dk_qfmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
-     '.__dk_qft{font-size:15px;line-height:1.45;color:var(--dk-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
-     '.__dk_qfm{font-size:12.5px;color:var(--dk-faint)}',
-     '.__dk_qfgo{flex:none;font-size:12.5px;font-weight:600;color:var(--dk-brand)}',
-     '.__dk_qfempty{padding:11px 12px;font-size:13px;color:var(--dk-muted);border-top:1px solid var(--dk-line)}',
-     '.__dk_qfdeep{display:block;width:100%;padding:11px 12px;border:none;border-top:1px solid var(--dk-line);background:transparent;color:var(--dk-brand);font:11.5px/1.4 inherit;text-align:left;cursor:pointer}',
-     '.__dk_qfdeep:hover{background:var(--dk-surface-strong)}',
-     '.__dk_qfdeep:disabled{color:var(--dk-faint);cursor:default}',
-     '.__dk_qfempty:first-child{border-top:none}',
-     '.__dk_rowbtn{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
-     // 存完的提示:顶部浮层,先让人看清进了哪个栏位,再自己淡出
-     '@keyframes __dkToastIn{from{opacity:0;transform:translate(-50%,-12px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}',
+     '@keyframes __dkSlideL{from{transform:translateX(22px);opacity:0}to{transform:translateX(0);opacity:1}}',
+     '@keyframes __dkSlideR{from{transform:translateX(-22px);opacity:0}to{transform:translateX(0);opacity:1}}',
+     '@keyframes __dkRise{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}',
+     '@keyframes __dkAlertIn{from{opacity:0;transform:translate3d(16px,10px,0) scale(.97)}to{opacity:1;transform:none}}',
+     '@keyframes __dkAlertOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(20px,-6px,0) scale(.96)}}',
+     '@keyframes __dkToastIn{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}',
      '@keyframes __dkToastLife{from{transform:scaleX(1)}to{transform:scaleX(0)}}',
-     '.__dk_toast{--dk-toast-accent:var(--dk-brand);position:fixed;z-index:2147483000;top:max(12px,env(safe-area-inset-top));left:50%;width:min(92vw,430px);box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;padding:11px 34px 14px 12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--dk-toast-accent) 38%,var(--dk-line-2));background:linear-gradient(180deg,color-mix(in srgb,var(--dk-toast-accent) 10%,var(--dk-bg)),var(--dk-bg));color:var(--dk-text);box-shadow:var(--dk-shadow-lg);animation:__dkToastIn .22s var(--dk-ease) both;overflow:hidden}',
-     '.__dk_toast--note{--dk-toast-accent:var(--dk-brand)}',
-     '.__dk_toast--reminder{--dk-toast-accent:#f26870}',
-     '.__dk_toast--link{--dk-toast-accent:#3ecf8e}',
-     '.__dk_toast--secret{--dk-toast-accent:#b58cff}',
-     '.__dk_toast--err{--dk-toast-accent:#f26870}',
-     '.__dk_toast--out{opacity:0!important;transform:translate(-50%,-8px) scale(.98)!important;transition:opacity .24s ease,transform .24s ease;pointer-events:none}',
-     '.__dk_toasticon{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:17px;font-weight:700;color:var(--dk-toast-accent);background:color-mix(in srgb,var(--dk-toast-accent) 15%,transparent);border:1px solid color-mix(in srgb,var(--dk-toast-accent) 26%,transparent)}',
-     '.__dk_toastmain{flex:1;min-width:0}',
-     '.__dk_toasthead{display:flex;align-items:center;gap:7px;min-height:18px}',
-     '.__dk_toastbadge{font-size:11.5px;font-weight:700;letter-spacing:.02em;padding:2px 7px;border-radius:999px;color:var(--dk-toast-accent);background:color-mix(in srgb,var(--dk-toast-accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--dk-toast-accent) 24%,transparent)}',
-     '.__dk_toaststatus{font-size:12.5px;color:var(--dk-muted)}',
-     '.__dk_toasttitle{font-size:15px;font-weight:650;line-height:1.4;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-     '.__dk_toasttext{font-size:13px;line-height:1.55;color:var(--dk-muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
-     '.__dk_toastacts{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}',
-     '.__dk_toastmove{margin-top:7px}',
-     '.__dk_toast .__dk_movechips{gap:5px;margin:0}',
-     '.__dk_toast .__dk_chip{height:24px;font-size:12.5px;padding:0 8px}',
-     '.__dk_toast .__dk_hint{font-size:12.5px}',
-     '.__dk_toastx{position:absolute;top:7px;right:7px;width:24px;height:24px;border:none;border-radius:8px;background:transparent;color:var(--dk-faint);font:16px/1 system-ui,sans-serif;cursor:pointer}',
-     '.__dk_toastx:hover{background:color-mix(in srgb,var(--dk-toast-accent) 12%,transparent);color:var(--dk-text)}',
-     '.__dk_toastlife{position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--dk-toast-accent);opacity:.45;transform-origin:left;animation:__dkToastLife var(--dk-toast-life,4.2s) linear forwards}',
-     '.__dk_toast--out .__dk_toastlife{animation:none}',
-     '@media (prefers-reduced-motion: reduce){.__dk_toast{animation:none!important}.__dk_toastlife{animation:none!important}}',
-     // 保险库合集:拖动排序与合集筛选
-     '.__dk_vaultsort{max-width:960px;margin:-2px auto 8px}',
-     '.__dk_drag{flex:none;display:grid;place-items:center;width:16px;height:20px;margin-top:1px;border-radius:6px;color:var(--dk-faint);cursor:grab;touch-action:none}',
-     '.__dk_drag:hover{background:var(--dk-surface);color:var(--dk-muted)}',
-     '.__dk_drag:active{cursor:grabbing}',
-     '.__dk_item--drag{opacity:.45;border-style:dashed}',
-     '.__dk_item--over{box-shadow:inset 0 2px 0 var(--dk-brand)}',
-     '.__dk_move{opacity:.7}',
-     '.__dk_move:disabled{opacity:.2;cursor:default}',
-     // 保险库页头:统计在左、动作在右,不再和按钮挤成一行
-     '.__dk_vaulthead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;max-width:960px;margin:2px auto 8px}',
-     '.__dk_vaultstats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:13px;color:var(--dk-faint)}',
-     '.__dk_vaultstats strong{font-size:15px;font-weight:650;color:var(--dk-text);font-variant-numeric:tabular-nums}',
-     '.__dk_statdot{opacity:.45}',
-     '.__dk_vaultlock{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border:1px solid var(--dk-line);border-radius:999px;font-size:11.5px;letter-spacing:.02em;color:var(--dk-muted)}',
-     '.__dk_vaultacts{display:flex;gap:7px;flex:none}',
-     '.__dk_vaultacts .__dk_btn{height:30px}',
-     // 合集:多了先收起,点「更多」再展开
-     '.__dk_groupchips{align-items:center;gap:6px;padding:2px 0 4px}',
-     '.__dk_chipmore{display:inline-flex;align-items:center;gap:2px;border-style:dashed;color:var(--dk-muted)}',
-     '.__dk_chipmore:hover{color:var(--dk-text)}',
-     // 合集输入:用快捷胶囊代替原生 datalist,不再盖住正文
-     '.__dk_collpick{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:-1px}',
-     '.__dk_collpicklabel{flex:none;font-size:12.5px;color:var(--dk-faint)}',
-     '.__dk_collbtn{height:24px;max-width:140px;padding:0 8px;border:1px solid var(--dk-line);border-radius:999px;background:transparent;color:var(--dk-muted);font:11px/1 inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background .15s,border-color .15s,color .15s}',
-     '.__dk_collbtn:hover{border-color:var(--dk-line-2);color:var(--dk-text);background:var(--dk-surface)}',
-     '.__dk_collbtn.on{border-color:color-mix(in srgb,var(--dk-brand) 45%,transparent);background:color-mix(in srgb,var(--dk-brand) 12%,transparent);color:var(--dk-brand)}',
-     '.__dk_collclear{height:24px;padding:0 4px;border:none;background:transparent;color:var(--dk-faint);font:10.5px/1 inherit;cursor:pointer}',
-     '.__dk_collclear:hover{color:var(--dk-text)}',
-     // 保险库条目:标题自己占一行,动作单独一行,长邮箱/网址不再被按钮挤到断行
-     '.__dk_item .__dk_itop{align-items:center;gap:7px}',
-     '.__dk_itext.__dk_lockrow{display:flex;align-items:flex-start;gap:6px;flex:1 1 0;min-width:0;white-space:normal;word-break:break-word;line-height:1.45}',
-     '.__dk_lockrow > svg{flex:none;margin-top:2px;opacity:.55}',
-     '.__dk_ititle{min-width:0;overflow-wrap:anywhere;word-break:break-word}',
-     '.__dk_showbtn{flex:none;height:26px;padding:0 9px;border:1px solid var(--dk-line);border-radius:8px;background:transparent;color:var(--dk-muted);font:11px/1 inherit;cursor:pointer;transition:background .15s,border-color .15s,color .15s}',
-     '.__dk_showbtn:hover{border-color:var(--dk-line-2);background:var(--dk-surface);color:var(--dk-text)}',
-     '.__dk_iact--bar{display:flex;align-items:center;justify-content:flex-end;gap:1px;opacity:1;margin-top:4px;padding-top:4px;border-top:1px solid var(--dk-line)}',
-     '.__dk_iact--bar .__dk_mini{width:28px;height:26px}',
-     '@media (max-width:420px){.__dk_field{align-items:flex-start;flex-direction:column;gap:2px}.__dk_field .v{text-align:left}.__dk_vaulthead{align-items:flex-start}.__dk_vaultacts{margin-left:auto}}',
-     // 便签:卡片和编辑区都必须能收缩,动作单独一行,别把按钮顶出边框
-     '.__dk_item{max-width:100%;min-width:0;box-sizing:border-box}',
-     '.__dk_item .__dk_fgrid{gap:8px}',
-     '.__dk_item .__dk_fchip{width:82px;height:82px;border-radius:12px}',
-     '.__dk_iact{max-width:100%;flex-wrap:wrap}',
-     '.__dk_item .__dk_form{width:100%;max-width:100%;margin:0;box-sizing:border-box}',
-     '.__dk_editform{padding:11px;border:1px solid var(--dk-line);border-radius:12px;background:color-mix(in srgb,var(--dk-surface-strong) 70%,transparent)}',
-     '.__dk_editform .__dk_grouph{margin-bottom:0}',
-     '.__dk_editsection{border:1px solid var(--dk-line);border-radius:9px;padding:7px 8px 8px;background:color-mix(in srgb,var(--dk-surface) 70%,transparent)}',
-     '.__dk_editsectionh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dk-faint);margin-bottom:2px}',
-     '.__dk_editsectionh span:last-child{font-variant-numeric:tabular-nums}',
-     '.__dk_editsection .__dk_fgrid{padding:2px 0 0}',
-     '.__dk_edittools{margin-top:-1px}',
-     '.__dk_edittools .__dk_hint{margin-left:auto;font-size:12.5px}',
-     '.__dk_editacts{justify-content:flex-end;margin-top:1px}',
-     '.__dk_editacts .__dk_btn{flex:none}',
-     '@media (max-width:420px){.__dk_edittools .__dk_hint{display:none}.__dk_editacts{justify-content:stretch}.__dk_editacts .__dk_btn{flex:1 1 0}}',
-     // 键盘可达性:只在键盘聚焦时出现描边,不干扰鼠标
-     '.__dk_sp button:focus-visible,.__dk_panel button:focus-visible,.__dk_dock button:focus-visible,.__dk_sp input:focus-visible,.__dk_panel input:focus-visible,.__dk_sp textarea:focus-visible,.__dk_panel textarea:focus-visible,.__dk_sp a:focus-visible,.__dk_panel a:focus-visible{outline:2px solid color-mix(in srgb,var(--dk-brand) 70%,transparent);outline-offset:2px}',
-     // ------------------------------------------------ 4.0 Apple「玻璃与留白」
-     // 换的是世界,不是布局:从「纸与仪器」到 macOS/iOS 的柔和玻璃白。
-     //   · 材质:半透明玻璃 + 高饱和模糊,只给浮层(面板/浮标/提醒坞/回执);平面内容用白色实体面 + 发丝线;
-     //   · 形状:大圆角(面板 24 / 卡片 16 / 控件 12)+ 药丸(搜索框、胶囊、分段控件);
-     //   · 字体:Apple 系统字体栈,标题 22/17、正文 15、脚注 13、导航 12;
-     //   · 颜色:石墨是主动作,系统蓝只做选中与焦点,红只报失败(随纸墨自适应);
-     //   · 深度:柔和多层阴影 + 顶部 1px 高光,没有硬边、彩色光晕和渐变按钮。
-     // 只覆盖视觉,不动布局算法与 class 契约。
+
+     // 语义 Token(仅依赖宿主 paper / ink / brand 三支基础变量)
      '.__dk_sp,.__dk_panel,.__dk_root,.__dk_dock,.__dk_page,.__dk_card,.__dk_toast,.__dk_alert,.__dk_qf{'
        + '--dk-paper:var(--dsw-alias-bg-layer-1,#fbfbfd);'
        + '--dk-ink:var(--dsw-alias-label-primary,#1d1d1f);'
        + '--dk-ink-2:color-mix(in srgb,var(--dk-ink) 66%,var(--dk-paper));'
        + '--dk-ink-3:color-mix(in srgb,var(--dk-ink) 42%,var(--dk-paper));'
-       // 60-30-10:画布比纸暗一档(亮暗宿主都成立),表面比纸亮一档,强调色 ≤10%
-       + '--dk-canvas:color-mix(in srgb,var(--dk-paper) 96%,#000);'
-       + '--dk-surface:color-mix(in srgb,var(--dk-paper) 93%,#fff);'
-       + '--dk-grouped:color-mix(in srgb,var(--dk-ink) 6%,var(--dk-canvas));'
+       + '--dk-canvas:color-mix(in srgb,var(--dk-paper) 94%,#000);'
+       + '--dk-surface:color-mix(in srgb,var(--dk-paper) 88%,#fff);'
+       + '--dk-grouped:color-mix(in srgb,var(--dk-ink) 5.5%,var(--dk-canvas));'
        + '--dk-rule:color-mix(in srgb,var(--dk-ink) 8%,transparent);'
        + '--dk-rule-2:color-mix(in srgb,var(--dk-ink) 14%,transparent);'
        + '--dk-wash:color-mix(in srgb,var(--dk-ink) 5%,transparent);'
        + '--dk-wash-2:color-mix(in srgb,var(--dk-ink) 9%,transparent);'
        + '--dk-fill:color-mix(in srgb,var(--dk-ink) 6%,transparent);'
-       // 四档 Vibrancy:百分比是纸的不透明度,模糊逐档加深,边框统一 8% 墨
        + '--dk-mat-ultrathin:color-mix(in srgb,var(--dk-paper) 46%,transparent);'
        + '--dk-mat-thin:color-mix(in srgb,var(--dk-paper) 66%,transparent);'
        + '--dk-mat-regular:color-mix(in srgb,var(--dk-paper) 78%,transparent);'
        + '--dk-mat-thick:color-mix(in srgb,var(--dk-paper) 90%,transparent);'
-       + '--dk-mat-border:color-mix(in srgb,var(--dk-ink) 8%,transparent);'
+       + '--dk-mat-border:color-mix(in srgb,var(--dk-ink) 9%,transparent);'
        + '--dk-blur-thin:20px;--dk-blur-regular:26px;--dk-blur-thick:24px;'
-       + '--dk-sheen:color-mix(in srgb,#fff 45%,transparent);'
+       + '--dk-sheen:color-mix(in srgb,#fff 36%,transparent);'
        + '--dsw-alias-label-tertiary:var(--dk-ink-2);'
        + '--dk-accent:var(--dsw-alias-brand-primary,#0a84ff);'
        + '--dk-accent-ink:color-mix(in srgb,var(--dk-accent) 70%,var(--dk-ink));'
        + '--dk-danger:color-mix(in srgb,#ff3b30 58%,var(--dk-ink));'
-       + '--dk-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",ui-sans-serif,system-ui,sans-serif;'
-       + '--dk-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;'
-       // 同心圆角:面板 24 → 卡片 18 → 控件 12 → 分段内格 9 → 微件 6
+       + '--dk-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",ui-sans-serif,system-ui,sans-serif;'
+       + '--dk-mono:"SF Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;'
        + '--dk-r-panel:24px;--dk-r-card:18px;--dk-r-control:12px;--dk-r-segment:9px;--dk-r-micro:6px;--dk-r-pill:999px;'
-       + '--dk-r-1:var(--dk-r-segment);--dk-r-2:var(--dk-r-control);--dk-r-3:var(--dk-r-card);'
-       // 阴影只给浮层与滑块;卡片靠发丝线
        + '--dk-shadow-control:0 1px 2px rgba(0,0,0,.06),0 .5px 1px rgba(0,0,0,.04);'
-       + '--dk-shadow-sheet:0 16px 40px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.05);'
-       + '--dk-shadow-sm:var(--dk-shadow-control);--dk-shadow-md:var(--dk-shadow-sheet);--dk-shadow-lg:var(--dk-shadow-sheet);'
+       + '--dk-shadow-sheet:0 16px 40px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.06);'
+       + '--dk-shadow-md:var(--dk-shadow-sheet);--dk-shadow-lg:var(--dk-shadow-sheet);'
        + '--dk-ease-snappy:cubic-bezier(.2,0,0,1);--dk-ease-smooth:cubic-bezier(.22,1,.36,1);'
-       + '--dk-ease:var(--dk-ease-snappy);--dk-dur-hover:150ms;--dk-dur-press:100ms;--dk-dur-panel:200ms;'
+       + '--dk-dur-hover:150ms;--dk-dur-press:100ms;--dk-dur-panel:200ms;'
        + '--dk-focus-ring:0 0 0 3px color-mix(in srgb,var(--dk-accent) 38%,transparent);'
-       + '--dk-fs:15px;--dk-fs-sm:13px;--dk-fs-xs:12px;'
        + '--dk-1:4px;--dk-2:8px;--dk-3:12px;--dk-4:16px;--dk-5:24px;'
-       // 旧别名指回新角色,历史规则自动跟着变
-       + '--dk-bg:var(--dk-canvas);--dk-glass:var(--dk-mat-regular);--dk-surface-strong:var(--dk-wash-2);'
+       + '--dk-bg:var(--dk-canvas);--dk-surface-strong:var(--dk-wash-2);'
        + '--dk-line:var(--dk-rule);--dk-line-2:var(--dk-rule-2);'
        + '--dk-text:var(--dk-ink);--dk-muted:var(--dk-ink-2);--dk-faint:var(--dk-ink-2);'
-       + '--dk-brand:var(--dk-accent);--dk-ok:var(--dk-ink-2);'
-       + '--dk-r-sm:var(--dk-r-control);--dk-r-md:var(--dk-r-card);--dk-r-lg:var(--dk-r-panel);--dk-r-xl:var(--dk-r-panel)}',
+       + '--dk-brand:var(--dk-accent)}',
+
      '.__dk_sp,.__dk_panel,.__dk_dock,.__dk_fab,.__dk_toast,.__dk_alert{font-family:var(--dk-font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}',
-     // 画布:纸色 + 两团极淡的环境光,靠 ink 自适应,亮暗宿主都成立
-     '.__dk_sp{font:400 15px/1.6 var(--dk-font);color:var(--dk-ink);letter-spacing:.005em;background:radial-gradient(120% 70% at 100% -10%,color-mix(in srgb,var(--dk-ink) 4%,transparent),transparent 62%),var(--dk-canvas)}',
-     // 面板里的纸要透出来,否则毛玻璃只作用在 1px 边缘,等于白花 GPU
+     '.__dk_spacer{flex:1}',
+     '.__dk_area{resize:vertical;font-family:inherit;line-height:1.65}',
+     '.__dk_lockrow{display:flex;gap:8px;align-items:center}',
+     '.__dk_note,.__dk_hint,.__dk_gtip,.__dk_qhint,.__dk_cardkbd{font-size:13px;color:var(--dk-ink-2);line-height:1.5;word-break:break-word}',
+     '.__dk_qhint{margin:-4px 0 var(--dk-2);padding-left:2px;font-variant-numeric:tabular-nums}',
+
+     // 侧栏整页容器 & 浮层容器
+     '.__dk_sp{display:flex;flex-direction:column;height:100%;min-height:0;font:400 15px/1.65 var(--dk-font);color:var(--dk-ink);letter-spacing:.005em;background:radial-gradient(120% 70% at 100% -10%,color-mix(in srgb,var(--dk-ink) 3%,transparent),transparent 62%),var(--dk-canvas)}',
      '.__dk_panel .__dk_sp{background:transparent}',
-     // 面板:毛玻璃。边框只要 1px,顶边加一道纸色高光,像一块真的玻璃压在宿主上
-     '.__dk_panel{background:var(--dk-mat-thick);backdrop-filter:saturate(180%) blur(var(--dk-blur-thick));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-thick));border:1px solid var(--dk-mat-border);border-radius:var(--dk-r-panel);box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);animation:__dkRise var(--dk-dur-panel) var(--dk-ease-smooth) both}',
-     '@keyframes __dkRise{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}',
-     '.__dk_head{padding:16px 18px 12px;border-bottom:1px solid var(--dk-rule);gap:10px}',
-     '.__dk_title{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3}',
-     '.__dk_subtitle{font-family:var(--dk-font);font-size:13px;letter-spacing:0;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
-     '.__dk_sphead{padding:20px 20px 6px;align-items:baseline}',
-     '.__dk_sptitle{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}',
-     '.__dk_icobtn{width:32px;height:32px;border-radius:50%;color:var(--dk-ink-2)}',
-     '.__dk_icobtn:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     '.__dk_icobtn.on{color:var(--dk-accent-ink)}',
-     // 分区导航:分段控件(iOS segmented)。容器一圈浅灰,选中的那格是浮起的白药丸
-     '.__dk_spnav{gap:2px;margin:10px 20px 0;padding:3px;border-bottom:none;border-radius:12px;background:var(--dk-fill);overflow-x:auto;scrollbar-width:none}',
+     '.__dk_sphead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:20px 20px 6px;flex:none}',
+     '.__dk_sptitle{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance;display:flex;align-items:center;gap:8px}',
+     '.__dk_spnav{display:flex;align-items:center;gap:2px;flex:none;margin:8px 16px 0;padding:3px;border-radius:var(--dk-r-control);background:var(--dk-fill);overflow-x:auto;scrollbar-width:none}',
      '.__dk_spnav::-webkit-scrollbar{display:none}',
-     // 分段控件是 iOS 的文本控件:图标留给底栏,顶栏只留文字,320px 也放得下 5 段
      '.__dk_spnav .__dk_stab svg{display:none}',
-     '.__dk_stab{height:32px;padding:0 12px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;white-space:nowrap;flex:none;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_stab:hover{background:transparent;color:var(--dk-ink)}',
-     '.__dk_stab.on{background:color-mix(in srgb,var(--dk-paper) 86%,#fff);border:none;color:var(--dk-ink);font-weight:600;box-shadow:var(--dk-shadow-control),0 0 0 .5px rgba(0,0,0,.04)}',
-     '.__dk_lvl{margin-left:8px;padding:0;height:auto;border:none;border-radius:0;background:none;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:400;letter-spacing:.005em;opacity:1}',
-     // 输入:不是玻璃,是一块浅灰的「系统填充」,聚焦才有蓝环
-     '.__dk_input{background:var(--dk-grouped);border:1px solid transparent;border-radius:var(--dk-r-control);padding:10px 12px;font-family:var(--dk-font);font-size:15px;line-height:1.5;color:var(--dk-ink);box-shadow:none}',
+     '.__dk_stab{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 8px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;flex:1 0 auto;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_stab:hover{color:var(--dk-ink)}',
+     '.__dk_stab.on{background:color-mix(in srgb,var(--dk-paper) 86%,#fff);color:var(--dk-ink);font-weight:600;box-shadow:var(--dk-shadow-control),0 0 0 .5px rgba(0,0,0,.04)}',
+     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 20px 24px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 18%,transparent) transparent}',
+     '.__dk_spbody .__dk_page{max-width:760px;margin:0 auto}',
+     '.__dk_page{background:var(--dk-canvas);color:var(--dk-ink);font-family:var(--dk-font);animation-duration:.24s;animation-timing-function:var(--dk-ease-smooth);animation-fill-mode:both}',
+     '.__dk_sp .__dk_page,.__dk_panel .__dk_page{background:transparent}',
+     '.__dk_page--left{animation-name:__dkSlideL}',
+     '.__dk_page--right{animation-name:__dkSlideR}',
+     '.__dk_page .__dk_search,.__dk_page .__dk_sec,.__dk_page .__dk_form,.__dk_page .__dk_reply,.__dk_page .__dk_err,.__dk_page .__dk_toolbar,.__dk_page .__dk_foot,.__dk_page .__dk_inline{max-width:100%}',
+
+     // 浮标与浮层面板(保持 position:fixed 起始以兼容定位契约)
+     '.__dk_root{position:fixed;z-index:2147482000;width:46px;height:46px;font:400 13px/1.5 var(--dk-font)}',
+     '.__dk_fab{position:relative;width:46px;height:46px;border-radius:50%;background:var(--dk-paper);border:4px solid var(--dk-ink);color:var(--dk-ink);box-shadow:0 0 0 1.5px var(--dk-paper),var(--dk-shadow-sheet);cursor:grab;display:flex;align-items:center;justify-content:center;transition:transform 260ms var(--dk-ease-smooth),opacity 200ms var(--dk-ease-snappy),border-radius 220ms var(--dk-ease-smooth),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy);touch-action:none;user-select:none;-webkit-user-select:none}',
+     '.__dk_fab:hover{transform:scale(1.05);box-shadow:0 0 0 1.5px var(--dk-paper),var(--dk-shadow-sheet)}',
+     '.__dk_fab:active{transform:scale(.94)}',
+     '.__dk_fab.__dk_dragging{cursor:grabbing;transform:scale(.92)}',
+     '.__dk_fab--tucked.__dk_fab--right{transform:translateX(26px);opacity:.92;border-radius:var(--dk-r-pill)}',
+     '.__dk_fab--tucked.__dk_fab--left{transform:translateX(-26px);opacity:.92;border-radius:var(--dk-r-pill)}',
+     '.__dk_fab--tucked:hover,.__dk_fab--tucked:focus-visible{transform:translateX(0);opacity:1;border-radius:50%}',
+     '.__dk_fab--tucked.__dk_fab--right .__dk_badge{left:-4px;right:auto}',
+     '.__dk_fab--tucked.__dk_fab--left .__dk_badge{right:-4px;left:auto}',
+     '.__dk_badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:var(--dk-r-pill);background:var(--dk-danger);color:var(--dk-paper);border:2px solid var(--dk-paper);font-family:var(--dk-font);font-size:10.5px;line-height:14px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}',
+     '.__dk_panel{position:fixed;box-sizing:border-box;max-width:calc(100vw - 16px);display:flex;flex-direction:column;background:var(--dk-mat-thick);backdrop-filter:saturate(180%) blur(var(--dk-blur-thick));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-thick));color:var(--dk-ink);border:1px solid var(--dk-mat-border);border-radius:var(--dk-r-panel);box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);overflow:hidden;animation:__dkRise var(--dk-dur-panel) var(--dk-ease-smooth) both}',
+     '.__dk_head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--dk-rule);flex:none}',
+     '.__dk_titlewrap{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
+     '.__dk_title{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3;text-wrap:balance;display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}',
+     '.__dk_subtitle{font-family:var(--dk-font);font-size:13px;letter-spacing:0;color:var(--dk-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+     '.__dk_lvl{margin-left:4px;padding:0;border:none;background:none;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:400;letter-spacing:.005em}',
+     '.__dk_lvl i{display:none}',
+     '.__dk_headact{display:flex;align-items:center;gap:4px;flex:none}',
+     '.__dk_icobtn{position:relative;border:none;background:transparent;width:32px;height:32px;border-radius:var(--dk-r-pill);color:var(--dk-ink-2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_icobtn:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_icobtn.on{color:var(--dk-accent-ink);background:var(--dk-fill)}',
+     '.__dk_body{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 16px 12px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 18%,transparent) transparent}',
+     '.__dk_spbody::-webkit-scrollbar,.__dk_body::-webkit-scrollbar{width:10px}',
+     '.__dk_spbody::-webkit-scrollbar-thumb,.__dk_body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-ink) 16%,transparent);border:3px solid transparent;border-radius:var(--dk-r-micro);background-clip:content-box}',
+
+     // 一句话捕获条(药丸输入 + 石墨圆发送键)
+     '.__dk_capwrap{margin:0 0 12px}',
+     '.__dk_capture{display:flex;gap:8px;padding:6px 8px 6px 16px;margin:0;align-items:center;background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_capture:focus-within{background:var(--dk-surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--dk-accent) 20%,transparent)}',
+     '.__dk_capture .__dk_input{flex:1;border:none;background:transparent;box-shadow:none;padding:6px 0;font-size:15px;line-height:1.5}',
+     '.__dk_capture .__dk_input:hover,.__dk_capture .__dk_input:focus{background:transparent;border:none;box-shadow:none}',
+     '.__dk_grow{resize:none;overflow-y:hidden;min-height:32px;max-height:168px;line-height:1.5;font-family:inherit}',
+     '.__dk_send{flex:none;width:34px;height:34px;border-radius:50%;border:none;background:var(--dk-ink);color:var(--dk-paper);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_send:hover:not(:disabled){opacity:.86}',
+     '.__dk_send:active:not(:disabled){transform:scale(.94)}',
+     '.__dk_send:disabled{opacity:.28;cursor:default}',
+     '.__dk_cap_attach{flex:none;width:30px;height:30px;border-radius:50%;border:none;background:transparent;color:var(--dk-ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_cap_attach:hover:not(:disabled){background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_cap_attach:disabled{opacity:.38;cursor:default}',
+     '.__dk_cap_files{padding:6px 6px 0}',
+     '.__dk_cap_bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px 0}',
+     '.__dk_cap_intent{font-size:12px;color:var(--dk-ink-2);line-height:1.4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_cap_modes{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none}',
+     '.__dk_cap_mode{height:22px;padding:0 8px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:11.5px;font-weight:500;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_cap_mode:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_cap_mode.on{background:color-mix(in srgb,var(--dk-accent) 12%,transparent);border-color:color-mix(in srgb,var(--dk-accent) 32%,transparent);color:var(--dk-accent-ink);font-weight:600}',
+     '.__dk_drop_on{border-color:color-mix(in srgb,var(--dk-accent) 55%,transparent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--dk-accent) 18%,transparent)!important}',
+     '.__dk_cap_hint{padding:5px 14px 0;font-size:12px;color:var(--dk-ink-2);line-height:1.4}',
+
+     // 输入控件(内凹 6% 墨填充,聚焦抬升至实体面 + 3px 蓝环)
+     '.__dk_input{width:100%;box-sizing:border-box;background:var(--dk-grouped);color:var(--dk-ink);border:1px solid transparent;border-radius:var(--dk-r-control);padding:10px 12px;font-family:var(--dk-font);font-size:15px;line-height:1.5;outline:none;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_input:hover{background:var(--dk-wash-2)}',
      '.__dk_input:focus{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);background:var(--dk-surface);box-shadow:var(--dk-focus-ring)}',
      '.__dk_input::placeholder{color:var(--dk-ink-2)}',
-     // 捕获条:药丸输入 + 圆形发送键
-     '.__dk_capture{gap:8px;padding:6px 8px 6px 16px;margin:0 0 10px;align-items:center;background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);box-shadow:none;transition:background .18s var(--dk-ease),box-shadow .18s var(--dk-ease)}',
-     '.__dk_capture:focus-within{background:var(--dk-surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--dk-accent) 16%,transparent)}',
-     '.__dk_capture .__dk_input{border:none;background:transparent;box-shadow:none;padding:7px 0;font-size:15px}',
-     '.__dk_capture .__dk_input:focus{background:transparent;box-shadow:none}',
-     '.__dk_send{width:34px;height:34px;border-radius:50%;background:var(--dk-ink);color:var(--dk-paper);box-shadow:none;transition:opacity .18s var(--dk-ease),transform .18s var(--dk-ease)}',
-     '.__dk_send:hover{filter:none;transform:none;opacity:.86}',
-     '.__dk_send:active{transform:scale(.94)}',
-     '.__dk_send:disabled{opacity:.3}',
-     // 分区标题:iOS 分组列表的大字距小标签,不要等宽、不要分隔线
-     '.__dk_sec{margin:24px auto 8px;display:flex;align-items:center;justify-content:flex-start;gap:8px;font-family:var(--dk-font);font-size:13px;font-weight:500;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_sec > *:last-child{margin-left:auto}',
-     '.__dk_sec::after{display:none}',
-     '.__dk_sec > span:last-child{background:transparent;border:none;padding:0;font-family:var(--dk-font);font-size:13px;font-weight:400;letter-spacing:.005em;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
-     '.__dk_sec--act{color:var(--dk-ink)}',
-     '.__dk_sec--act::before{display:none}',
+     '.__dk_textarea{min-height:76px;resize:vertical;line-height:1.65;font-family:inherit;padding:10px 12px}',
+
+     // 快搜(药丸框 + 浮起结果卡片)
+     '.__dk_qf{margin:0 0 16px}',
+     '.__dk_qfbar{display:flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 14px;background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_qfbar:focus-within{background:var(--dk-surface);box-shadow:var(--dk-focus-ring)}',
+     '.__dk_qfico{flex:none;color:var(--dk-ink-2)}',
+     '.__dk_qfinput{flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--dk-ink);font-family:var(--dk-font);font-size:15px;line-height:1.4;padding:0}',
+     '.__dk_qfinput::placeholder{color:var(--dk-ink-2)}',
+     '.__dk_qfinput::-webkit-search-cancel-button{display:none}',
+     '.__dk_qfclear{flex:none;width:26px;height:26px;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);display:grid;place-items:center;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_qfclear:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_qfres{margin-top:8px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-sheet);overflow:hidden}',
+     '.__dk_qfrow{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:none;border-top:1px solid var(--dk-rule);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_qfrow:first-child{border-top:none}',
+     '.__dk_qfrow:hover,.__dk_qfrow--act{background:var(--dk-fill)}',
+     '.__dk_qfkind{flex:none;min-width:40px;font-family:var(--dk-font);font-size:13px;font-weight:500;letter-spacing:.005em;color:var(--dk-ink-2)}',
+     '.__dk_qfmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
+     '.__dk_qft{font-size:15px;line-height:1.45;color:var(--dk-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
+     '.__dk_qfm{font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_qfgo{flex:none;font-family:var(--dk-font);font-size:13px;font-weight:600;color:var(--dk-accent-ink);white-space:nowrap}',
+     '.__dk_qfempty{padding:12px 14px;font-size:13px;color:var(--dk-ink-2);border-top:1px solid var(--dk-rule)}',
+     '.__dk_qfempty:first-child{border-top:none}',
+     '.__dk_qfdeep{display:block;width:100%;padding:11px 14px;border:none;border-top:1px solid var(--dk-rule);background:transparent;color:var(--dk-accent-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;text-align:left;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_qfdeep:hover:not(:disabled){background:var(--dk-fill)}',
+     '.__dk_qfdeep:disabled{color:var(--dk-ink-2);opacity:.6;cursor:default}',
+     '.__dk_rowbtn{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+
+     // 分区标题(iOS 分组标签:13px, 组间 24px / 组内 8px)
+     '.__dk_sec{margin:24px auto 8px;display:flex;align-items:center;justify-content:flex-start;gap:8px;max-width:960px;font-family:var(--dk-font);font-size:13px;font-weight:500;letter-spacing:.005em;color:var(--dk-ink-2)}',
+     '.__dk_page > .__dk_sec:first-child,.__dk_sec:first-of-type{margin-top:4px}',
+     '.__dk_sec > *:not(:first-child):last-child{margin-left:auto}',
+     '.__dk_sec > span:last-child{font-weight:400;font-variant-numeric:tabular-nums;color:var(--dk-ink-2)}',
+     '.__dk_sec--act{color:var(--dk-ink);font-weight:600}',
      '.__dk_sec--ref{color:var(--dk-ink-2);font-weight:500}',
-     // 列表行
-     '.__dk_row{padding:11px 12px;border-radius:12px;gap:10px;transition:background .16s var(--dk-ease)}',
+
+     // 列表行(今天提醒 / 最近记的 / 搜索命中)
+     '.__dk_row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--dk-r-control);transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_row:hover{background:var(--dk-fill)}',
-     '.__dk_row--act{box-shadow:none}',
      '.__dk_row--act .__dk_rt{font-weight:600}',
      '.__dk_row--act .__dk_check{border-color:var(--dk-accent)}',
      '.__dk_row--act .__dk_dotsep{background:var(--dk-ink)}',
-     '.__dk_rt{font-size:15px;letter-spacing:-.005em}',
-     '.__dk_rm{font-family:var(--dk-font);font-size:13px;letter-spacing:0;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
-     '.__dk_dotsep{width:4px;height:4px;margin:0 10px 0 6px;background:var(--dk-rule-2)}',
      '.__dk_row--dim .__dk_rt,.__dk_row--dim .__dk_rm{opacity:.55}',
-     '.__dk_check{position:relative;width:22px;height:22px;border:1.5px solid var(--dk-rule-2);border-radius:50%;color:var(--dk-paper);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_row--dim .__dk_dotsep{background:var(--dk-rule-2)}',
+     '.__dk_rowmain{flex:1;min-width:0}',
+     '.__dk_rt{font-size:15px;line-height:1.45;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_rm{font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_done .__dk_rt{text-decoration:line-through;opacity:.5}',
+     '.__dk_check{position:relative;flex:none;width:22px;height:22px;border:1.5px solid var(--dk-rule-2);border-radius:50%;background:transparent;color:var(--dk-paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_check::after{content:"";position:absolute;inset:-6px;border-radius:50%}',
      '.__dk_check.on{background:var(--dk-accent);border-color:transparent}',
      '.__dk_check:not(.on):hover{border-color:var(--dk-accent)}',
-     '.__dk_go{font-family:var(--dk-font);font-size:13px;letter-spacing:0;color:var(--dk-accent-ink);border:none;border-radius:0;padding:0}',
-     '.__dk_go:hover{border:none;text-decoration:underline;text-underline-offset:3px}',
-     '.__dk_mini{position:relative;width:30px;height:30px;border-radius:var(--dk-r-segment);color:var(--dk-ink-2);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_dotsep{display:inline-block;width:4px;height:4px;margin:0 10px 0 6px;border-radius:50%;background:var(--dk-rule-2);flex:none}',
+     '.__dk_go{flex:none;font-family:var(--dk-font);font-size:13px;font-weight:500;color:var(--dk-accent-ink);text-decoration:none;white-space:nowrap}',
+     '.__dk_go:hover{text-decoration:underline;text-underline-offset:3px}',
+     '.__dk_mini{position:relative;flex:none;border:none;background:transparent;color:var(--dk-ink-2);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:var(--dk-r-segment);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_mini::after,.__dk_icobtn::after,.__dk_hbtn::after,.__dk_ax::after{content:"";position:absolute;inset:-2px;border-radius:inherit}',
      '.__dk_mini:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     // 条目:一张轻浮起的白卡,没有悬停位移
-     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:13px 14px;margin:0 0 8px;box-shadow:none;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_item:last-child{margin-bottom:0}',
-     '.__dk_item:hover{background:var(--dk-surface);border-color:var(--dk-rule-2);transform:none;box-shadow:none}',
-     // 长文本条目的勾选框贴第一行,不要吊在卡片中间
-     '.__dk_item .__dk_itop{align-items:flex-start;gap:7px}',
-     '.__dk_item .__dk_itop .__dk_check{margin-top:1px}',
+     '.__dk_iact{display:flex;align-items:center;gap:2px;flex:none;max-width:100%;flex-wrap:wrap;opacity:.45;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_item:hover .__dk_iact,.__dk_item:focus-within .__dk_iact,.__dk_row:hover .__dk_iact,.__dk_row:focus-within .__dk_iact{opacity:1}',
+     '.__dk_iact--bar{display:flex;align-items:center;justify-content:flex-end;gap:2px;opacity:.48;margin-top:6px;padding-top:6px;border-top:1px solid var(--dk-rule);transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_item:hover .__dk_iact--bar,.__dk_item:focus-within .__dk_iact--bar{opacity:1}',
-     '@media (hover:none){.__dk_iact--bar{opacity:1}}',
-     '.__dk_itext{font-size:15px;line-height:1.65}',
-     '.__dk_imeta{font-family:var(--dk-font);font-size:13px;letter-spacing:0;gap:8px;margin-top:5px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
-     '.__dk_tag{border:none;background:none;border-radius:0;padding:0;font-family:var(--dk-font);font-size:13px;font-weight:400;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_field{background:var(--dk-fill);border-radius:6px;padding:4px 8px}',
-     '.__dk_field .k{font-family:var(--dk-font);font-size:12px;letter-spacing:.01em;color:var(--dk-ink-2)}',
-     '.__dk_field .v{font-size:13px}',
-     '.__dk_showbtn{height:28px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:var(--dk-fill);font-family:var(--dk-font);font-size:12.5px;font-weight:500;letter-spacing:0;color:var(--dk-ink);transition:background .16s}',
-     '.__dk_showbtn:hover{background:var(--dk-wash-2);border:none;color:var(--dk-ink)}',
-     '.__dk_iact{opacity:.4}',
-     '.__dk_iact--bar{border-top:1px solid var(--dk-rule);padding-top:6px;margin-top:6px;opacity:0;transition:opacity .16s var(--dk-ease)}',
-     // 按钮:次级是浅灰填充,主按钮是石墨实心;iOS 里没有描边按钮
-     '.__dk_btn{height:32px;padding:0 14px;border:1px solid transparent;border-radius:12px;background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13.5px;font-weight:500;box-shadow:none;transition:background .16s var(--dk-ease),opacity .16s}',
-     '.__dk_btn:hover{background:var(--dk-wash-2);border-color:transparent}',
-     '.__dk_btn.p{background:var(--dk-ink);border-color:transparent;color:var(--dk-paper);font-weight:600;box-shadow:var(--dk-shadow-sm)}',
-     '.__dk_btn.p:hover{background:var(--dk-ink);filter:none;opacity:.86}',
-     '.__dk_chip{height:28px;padding:0 12px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500}',
+     '.__dk_iact--bar .__dk_mini{width:30px;height:28px}',
+     '@media (hover:none){.__dk_iact,.__dk_iact--bar,.__dk_tile--card .__dk_appact,.__dk_tile .__dk_appact{opacity:1}.__dk_mini{min-width:34px;min-height:34px}.__dk_showbtn{min-height:32px}}',
+
+     // 条目卡片(实体面 + 1px 发丝线,无投影无位移)
+     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:13px 14px;margin:0 0 8px;max-width:100%;min-width:0;box-sizing:border-box;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_item:last-child{margin-bottom:0}',
+     '.__dk_item:hover{border-color:var(--dk-rule-2)}',
+     '.__dk_item--ref .__dk_itext{opacity:.85}',
+     '.__dk_item--dim .__dk_itext,.__dk_item--dim .__dk_imeta{opacity:.55}',
+     '.__dk_item--drag{opacity:.45;border-style:dashed}',
+     '.__dk_item--over{box-shadow:inset 0 0 0 2px var(--dk-accent)}',
+     '.__dk_itop{display:flex;align-items:flex-start;gap:8px}',
+     '.__dk_item .__dk_itop .__dk_check{margin-top:2px}',
+     '.__dk_itext{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.65}',
+     '.__dk_itext.__dk_lockrow{display:flex;align-items:flex-start;gap:7px;flex:1 1 0;min-width:0;white-space:normal;word-break:break-word;line-height:1.45}',
+     '.__dk_lockrow > svg{flex:none;margin-top:3px;color:var(--dk-ink-2)}',
+     '.__dk_ititle{min-width:0;overflow-wrap:anywhere;word-break:break-word}',
+     '.__dk_pinico{display:inline-flex;align-items:center;margin-right:4px;color:var(--dk-ink-2);vertical-align:-2px}',
+     '.__dk_clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}',
+     '.__dk_imeta{font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums}',
+     '.__dk_tag{font-family:var(--dk-font);font-size:13px;font-weight:400;color:var(--dk-ink-2)}',
+
+     // 保险库字段(Grouped Inset List,零嵌套描边)
+     '.__dk_fields{display:flex;flex-direction:column;margin-top:8px;background:var(--dk-grouped);border-radius:var(--dk-r-control);overflow:hidden}',
+     '.__dk_field{position:relative;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px 8px 12px}',
+     '.__dk_field + .__dk_field::before{content:"";position:absolute;top:0;left:12px;right:0;height:1px;background:var(--dk-rule)}',
+     '.__dk_field .k{font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);flex:none}',
+     '.__dk_field .v{font-family:var(--dk-mono);font-size:13px;word-break:break-all;text-align:right;flex:1;min-width:0}',
+     '.__dk_showbtn{flex:none;height:30px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_showbtn:hover{background:var(--dk-wash-2)}',
+     '.__dk_drag{flex:none;display:grid;place-items:center;width:18px;height:22px;margin-top:1px;border-radius:var(--dk-r-micro);color:var(--dk-ink-2);cursor:grab;touch-action:none}',
+     '.__dk_drag:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_drag:active{cursor:grabbing}',
+     '.__dk_move{opacity:.75}',
+     '.__dk_move:disabled{opacity:.2;cursor:default}',
+     '.__dk_vaultsort{max-width:960px;margin:0 auto 8px}',
+     '.__dk_vaulthead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;max-width:960px;margin:2px auto 8px}',
+     '.__dk_vaultstats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_vaultstats strong{font-size:15px;font-weight:600;color:var(--dk-ink);font-variant-numeric:tabular-nums}',
+     '.__dk_statdot{opacity:.5}',
+     '.__dk_vaultlock{font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);display:inline-flex;align-items:center;gap:4px}',
+     '.__dk_vaultacts{display:flex;gap:8px;flex:none}',
+     '.__dk_collpick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+     '.__dk_collpicklabel{flex:none;font-size:13px;color:var(--dk-ink-2)}',
+     '.__dk_collbtn{height:28px;max-width:150px;padding:0 10px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_collbtn:hover{background:var(--dk-fill);border-color:var(--dk-rule-2);color:var(--dk-ink)}',
+     '.__dk_collbtn.on{border-color:color-mix(in srgb,var(--dk-accent) 28%,transparent);background:color-mix(in srgb,var(--dk-accent) 12%,transparent);color:var(--dk-accent-ink);font-weight:600}',
+     '.__dk_collclear{height:28px;padding:0 6px;border:none;background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;cursor:pointer}',
+     '.__dk_collclear:hover{color:var(--dk-ink)}',
+
+     // 表单分组
+     '.__dk_form{margin:0 auto 16px;display:flex;flex-direction:column;gap:0;max-width:960px}',
+     '.__dk_group{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:14px 16px;display:flex;flex-direction:column;gap:10px}',
+     '.__dk_group + .__dk_group{margin-top:8px}',
+     '.__dk_grouph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--dk-font);font-size:13px;font-weight:500;letter-spacing:.005em;color:var(--dk-ink-2)}',
+     '.__dk_group .__dk_input{background:var(--dk-fill)}',
+     '.__dk_group .__dk_input:focus{background:var(--dk-surface)}',
+     '.__dk_frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}',
+     '.__dk_group > .__dk_frow{margin-top:0}',
+     '.__dk_frow .__dk_input{flex:1;min-width:92px;width:auto}',
+     '.__dk_num{flex:none;width:68px;font-variant-numeric:tabular-nums}',
+     '.__dk_num--wide{width:104px}',
+     '.__dk_days{display:flex;gap:4px;flex-wrap:wrap}',
+     '.__dk_day{border:1px solid var(--dk-rule);border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);width:30px;height:30px;font-family:var(--dk-font);font-size:13px;cursor:pointer;padding:0;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_day:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_day.on{background:var(--dk-accent-ink);border-color:transparent;color:var(--dk-paper);font-weight:600}',
+     '.__dk_item .__dk_form{width:100%;max-width:100%;margin:0;box-sizing:border-box}',
+     '.__dk_editform{background:transparent;border:none;border-top:1px solid var(--dk-rule);border-radius:0;padding:12px 0 0;gap:10px}',
+     '.__dk_editsection{background:transparent;border:none;border-top:1px solid var(--dk-rule);border-radius:0;padding:10px 0 0}',
+     '.__dk_editsectionh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);margin-bottom:4px;font-variant-numeric:tabular-nums}',
+     '.__dk_edittools{margin-top:0}',
+     '.__dk_edittools .__dk_hint{margin-left:auto}',
+     '.__dk_editacts{justify-content:flex-end;margin-top:4px}',
+     '.__dk_editacts .__dk_btn{flex:none}',
+
+     // 按钮(石墨主行动 / 6% 填充次级)
+     '.__dk_btn{height:32px;padding:0 14px;border:1px solid transparent;border-radius:var(--dk-r-control);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_btn:hover:not(:disabled){background:var(--dk-wash-2)}',
+     '.__dk_btn.p{background:var(--dk-ink);color:var(--dk-paper);font-weight:600;box-shadow:var(--dk-shadow-control)}',
+     '.__dk_btn.p:hover:not(:disabled){opacity:.86}',
+     '.__dk_btn:disabled{opacity:.38;cursor:default}',
+     '.__dk_btn:active:not(:disabled),.__dk_tbtn:active:not(:disabled),.__dk_chip:active:not(:disabled),.__dk_replybtn:active:not(:disabled){transform:scale(.98)}',
+
+     // 筛选胶囊(仅用于交互筛选 / 分段选择)
+     '.__dk_groupchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:2px 0 6px}',
+     '.__dk_movechips{align-items:center;padding:6px 0 2px}',
+     '.__dk_chips{display:flex;gap:6px;flex-wrap:wrap}',
+     '.__dk_chip{height:28px;padding:0 12px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_chip:hover{border-color:var(--dk-rule-2);background:var(--dk-fill);color:var(--dk-ink)}',
      '.__dk_chip.on{background:color-mix(in srgb,var(--dk-accent) 12%,transparent);border-color:color-mix(in srgb,var(--dk-accent) 28%,transparent);color:var(--dk-accent-ink);font-weight:600}',
      '.__dk_chipmore{border-style:dashed;color:var(--dk-ink-2)}',
-     '.__dk_collbtn{height:26px;max-width:150px;padding:0 10px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12.5px}',
-     '.__dk_collbtn:hover{background:var(--dk-fill);border-color:var(--dk-rule-2);color:var(--dk-ink)}',
-     '.__dk_collbtn.on{background:color-mix(in srgb,var(--dk-accent) 12%,transparent);border-color:color-mix(in srgb,var(--dk-accent) 28%,transparent);color:var(--dk-accent-ink);font-weight:600}',
-     '.__dk_collclear{font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2)}',
-     '.__dk_reply{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);color:var(--dk-ink);box-shadow:none}',
-     '.__dk_replybtn{height:28px;border-radius:var(--dk-r-pill);border:none;background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_replybtn:hover{background:var(--dk-wash-2)}',
-     '.__dk_replybtn--go{background:var(--dk-ink);border-color:transparent;color:var(--dk-paper);font-weight:600}',
-     '.__dk_replybtn--go:hover{background:var(--dk-ink);opacity:.86}',
-     // 表单:白卡分组,组标题是小号灰字
-     '.__dk_group{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:14px;gap:10px;box-shadow:none}',
-     '.__dk_group + .__dk_group{margin-top:8px}',
-     '.__dk_grouph{font-family:var(--dk-font);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dk-ink-2);font-weight:600}',
-     '.__dk_group .__dk_input{background:var(--dk-fill)}',
-     '.__dk_editform{background:transparent;border:none;border-top:1px solid var(--dk-rule);border-radius:0;padding:12px 0 0}',
-     '.__dk_editsection{background:transparent;border:none;border-top:1px solid var(--dk-rule);border-radius:0;padding:10px 0 0}',
-     '.__dk_editsectionh{font-family:var(--dk-font);font-size:13px;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_day{border:1px solid var(--dk-rule);border-radius:var(--dk-r-segment);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px}',
-     '.__dk_day.on{background:var(--dk-accent-ink);border-color:transparent;color:var(--dk-paper)}',
-     // 快搜:一条药丸搜索框,结果是一张浮起的白卡
-     '.__dk_qf{margin:0 0 16px}',
-     '.__dk_qfbar{height:42px;padding:0 8px 0 14px;background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);box-shadow:none;transition:background .18s var(--dk-ease),box-shadow .18s var(--dk-ease)}',
-     '.__dk_qfbar:focus-within{background:var(--dk-surface);border-color:transparent;box-shadow:0 0 0 4px color-mix(in srgb,var(--dk-accent) 16%,transparent)}',
-     '.__dk_qfinput{font-family:var(--dk-font);font-size:15px}',
-     '.__dk_qfinput::placeholder{color:var(--dk-ink-2)}',
-     '.__dk_qfclear{width:26px;height:26px;border-radius:50%;color:var(--dk-ink-2)}',
-     '.__dk_qfclear:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
-     '.__dk_qfres{margin-top:8px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-sheet)}',
-     '.__dk_qfrow{padding:11px 13px;border-top:1px solid var(--dk-rule)}',
-     '.__dk_qfrow:hover{background:var(--dk-fill)}',
-     '.__dk_qfkind{background:none;border:none;border-radius:0;padding:0;min-width:36px;font-family:var(--dk-font);font-size:13px;font-weight:400;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_qft{font-size:15px;line-height:1.45}',
-     '.__dk_qfm{font-family:var(--dk-font);font-size:12.5px;letter-spacing:0;color:var(--dk-ink-2)}',
-     '.__dk_qfgo{font-family:var(--dk-font);font-size:12.5px;font-weight:600;letter-spacing:0;color:var(--dk-accent-ink)}',
-     '.__dk_qfempty{font-size:13px;color:var(--dk-ink-2)}',
-     '.__dk_qfdeep{color:var(--dk-accent-ink);font-family:var(--dk-font);font-size:12.5px}',
-     '.__dk_qfdeep:hover{background:var(--dk-fill)}',
-     // 空态 / 更多 / 提示
-     '.__dk_empty{background:color-mix(in srgb,var(--dk-surface) 60%,transparent);border:1px dashed var(--dk-rule-2);border-radius:18px;padding:30px 18px;color:var(--dk-ink-2);font-size:13.5px}',
-     '.__dk_emptytitle{color:var(--dk-ink);font-size:15px;font-weight:600}',
-     '.__dk_morebtn{background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;letter-spacing:0;padding:7px 14px}',
-     '.__dk_morebtn:hover{background:var(--dk-wash-2);border-color:transparent;color:var(--dk-ink)}',
-     '.__dk_hint,.__dk_gtip,.__dk_qhint,.__dk_cardkbd{color:var(--dk-ink-2)}',
-     '.__dk_linkbtn{color:var(--dk-accent-ink);font-family:var(--dk-font);font-size:13px;letter-spacing:0}',
-     // 网页格子:iOS 主屏的圆角方块,同形不同名
-     '.__dk_app{width:56px;height:56px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);color:var(--dk-ink);box-shadow:none;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy),background var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_appimg{width:30px;height:30px;border-radius:var(--dk-r-micro);background:transparent}',
-     '.__dk_app:hover{transform:none;box-shadow:none;border-color:var(--dk-rule-2);background:var(--dk-surface)}',
-     '.__dk_app:active{transform:none}',
+
+     // 工具条 / 页脚 / 空态 / 分页 / 搜索包装
+     '.__dk_toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 auto 10px;max-width:960px}',
+     '.__dk_foot{display:flex;align-items:center;gap:8px;margin:16px auto 0;padding-top:12px;max-width:960px;border-top:1px solid var(--dk-rule)}',
+     '.__dk_foot .__dk_sp{display:none}',
+     '.__dk_search{max-width:960px;margin:0 auto 10px;position:relative}',
+     '.__dk_qwrap{position:relative;display:flex;align-items:center}',
+     '.__dk_qwrap .__dk_input{padding-right:36px;border-radius:var(--dk-r-pill)}',
+     '.__dk_qclear{position:absolute;right:5px;width:28px;height:28px;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_qclear:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_empty{background:color-mix(in srgb,var(--dk-surface) 60%,transparent);border:1px dashed var(--dk-rule-2);border-radius:var(--dk-r-card);padding:28px 18px;text-align:center;color:var(--dk-ink-2);font-size:13px;line-height:1.65;margin:10px 0}',
+     '.__dk_emptytitle{color:var(--dk-ink);font-size:15px;font-weight:600;margin-bottom:6px;text-wrap:balance}',
+     '.__dk_emptyact{margin-top:12px;display:flex;justify-content:center;gap:8px}',
+     '.__dk_more{display:flex;justify-content:center;padding:8px 0 4px}',
+     '.__dk_morebtn{background:var(--dk-fill);border:1px solid transparent;border-radius:var(--dk-r-pill);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;padding:7px 14px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_morebtn:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_linkbtn{border:none;background:transparent;color:var(--dk-accent-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;padding:0;white-space:nowrap}',
+     '.__dk_linkbtn:hover{text-decoration:underline;text-underline-offset:3px}',
+
+     // 网页格子(首页紧凑方块 + 网页页大卡片)
+     '.__dk_grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:16px 8px;padding:6px 2px 14px}',
+     '.__dk_grid--home{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:12px 4px;padding:2px 0 10px}',
+     '.__dk_tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}',
+     '.__dk_appbtn{position:relative;display:inline-flex}',
+     '.__dk_app{position:relative;width:56px;height:56px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);color:var(--dk-ink);display:grid;place-items:center;cursor:pointer;overflow:hidden;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy),background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_grid--home .__dk_app{width:52px;height:52px;border-radius:var(--dk-r-control)}',
+     '.__dk_app:hover{border-color:var(--dk-rule-2)}',
      '.__dk_appchar{font-size:20px;font-weight:600;letter-spacing:-.01em}',
-     '.__dk_appname{color:var(--dk-ink-2);font-size:13px;font-weight:500}',
-     '.__dk_appnote{color:var(--dk-ink-2)}',
-     '.__dk_apppin{color:var(--dk-ink-2)}',
-     '.__dk_appact .__dk_mini{width:22px;height:22px;background:var(--dk-surface);border:none;border-radius:6px;box-shadow:var(--dk-shadow-sm)}',
-     '.__dk_grid--home .__dk_app{width:52px;height:52px;border-radius:12px}',
-     '.__dk_fchip{width:72px;height:72px;border-radius:12px;border:1px solid var(--dk-rule);background:var(--dk-fill)}',
-     '.__dk_fchip:hover{border-color:var(--dk-rule-2)}',
-     '.__dk_item .__dk_fchip{width:82px;height:82px;border-radius:12px}',
-     '.__dk_fext{font-family:var(--dk-font);font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--dk-ink-2)}',
-     '.__dk_fname{font-family:var(--dk-font);font-size:12px}',
-     '.__dk_fdel{width:20px;height:20px;background:color-mix(in srgb,var(--dk-ink) 62%,transparent);color:var(--dk-paper);border-radius:50%}',
-     // 设置:iOS 开关(蓝轨道 + 白色滑块)
-     '.__dk_setrow{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);padding:13px 15px;margin:0 0 8px;box-shadow:none}',
-     '.__dk_setrow:last-child{margin-bottom:0}',
-     '.__dk_switch{width:44px;height:27px;border-radius:var(--dk-r-pill);background:var(--dk-wash-2);box-shadow:none;transition:background .22s var(--dk-ease)}',
-     '.__dk_switch::after{width:23px;height:23px;top:2px;left:2px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.04);transition:transform .22s var(--dk-ease)}',
-     '.__dk_switch.on{background:var(--dk-accent)}',
-     '.__dk_switch.on::after{transform:translateX(17px)}',
-     '.__dk_card{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:16px;box-shadow:none}',
-     '.__dk_cardtitle{font-size:15px;font-weight:600}',
-     '.__dk_cardcount b{font-family:var(--dk-font);font-weight:600;font-variant-numeric:tabular-nums}',
-     '.__dk_cardcount span{font-size:13px;color:var(--dk-ink-2)}',
-     '.__dk_usebar{background:var(--dk-wash-2);border-radius:var(--dk-r-pill)}',
-     '.__dk_usebar i{background:var(--dk-accent);opacity:1;border-radius:var(--dk-r-pill)}',
-     '.__dk_usenum{font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2)}',
-     '.__dk_trashtop{border-top-color:var(--dk-rule)}',
-     '.__dk_trashkind{background:none;border-radius:0;font-family:var(--dk-font);font-size:13px;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_trashrow{font-size:13px}',
-     '.__dk_vaultstats{font-family:var(--dk-font);font-size:13px;letter-spacing:0;color:var(--dk-ink-2)}',
-     '.__dk_vaultstats strong{font-size:15px;font-weight:600;color:var(--dk-ink)}',
-     '.__dk_vaultlock{border:none;border-radius:0;background:none;padding:0;font-family:var(--dk-font);font-size:13px;letter-spacing:.005em;color:var(--dk-ink-2)}',
-     '.__dk_vaultacts .__dk_btn{height:32px}',
-     '.__dk_expire,.__dk_okmsg{color:var(--dk-ink-2)}',
-     // 底栏:玻璃条 + 石墨首页键
-     '.__dk_tabbar{border-top:1px solid var(--dk-rule);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));padding:6px 10px max(8px,env(safe-area-inset-bottom))}',
-     '.__dk_tab{border-radius:var(--dk-r-control);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:500;gap:3px;transition:color .16s,background .16s}',
-     '.__dk_tab:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     '.__dk_tab.on{background:transparent;color:var(--dk-accent-ink);font-weight:600}',
-     '.__dk_tabhome{width:50px;height:50px;border-radius:18px;background:var(--dk-ink);color:var(--dk-paper);box-shadow:var(--dk-shadow-md);margin-top:-22px;transition:transform .18s var(--dk-ease),box-shadow .18s var(--dk-ease)}',
-     '.__dk_tabhome:hover{transform:none;box-shadow:var(--dk-shadow-lg)}',
-     '.__dk_tabhome .__dk_dot{background:var(--dk-paper);color:var(--dk-ink);font-family:var(--dk-font)}',
-     // 浮标:一块小玻璃,和面板同一套材质
-     '.__dk_fab{border-radius:var(--dk-r-card);background:var(--dk-mat-thin);backdrop-filter:saturate(180%) blur(var(--dk-blur-thin));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-thin));border:1px solid var(--dk-mat-border);box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_fab:hover{transform:none;box-shadow:var(--dk-shadow-md),inset 0 1px 0 var(--dk-sheen);border-color:var(--dk-rule-2)}',
-     '.__dk_badge{background:var(--dk-danger);color:var(--dk-paper);border:2px solid var(--dk-paper);font-family:var(--dk-font);font-size:10.5px;font-weight:600}',
-     '.__dk_spdot{background:var(--dk-surface);border:1px solid var(--dk-rule);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:600;min-width:17px;height:17px;line-height:15px;border-radius:var(--dk-r-pill)}',
-     '.__dk_hdot{background:var(--dk-danger);color:var(--dk-paper);font-family:var(--dk-font);font-weight:600}',
-     '.__dk_hbtn{border-radius:50%;color:var(--dk-ink-2)}',
-     '.__dk_hbtn:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     // 提醒坞:玻璃卡,没有色条
-     '.__dk_alert{border-radius:var(--dk-r-card);border:1px solid var(--dk-mat-border);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen)}',
-     '.__dk_alert::before,.__dk_alert--calm::before{display:none}',
-     '.__dk_alert:hover{box-shadow:var(--dk-shadow-lg),inset 0 1px 0 var(--dk-sheen);border-color:var(--dk-rule-2)}',
-     '.__dk_aicon{width:28px;height:28px;border-radius:var(--dk-r-segment);background:var(--dk-fill);border:none;color:var(--dk-ink)}',
-     '.__dk_alert--calm .__dk_aicon{background:var(--dk-fill);border:none;color:var(--dk-ink-2)}',
-     '.__dk_atitle{font-size:15px;font-weight:600;letter-spacing:-.005em}',
-     '.__dk_ameta{font-family:var(--dk-font);font-size:12.5px;letter-spacing:0;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
-     '.__dk_ax{border-radius:50%;color:var(--dk-ink-2)}',
-     '.__dk_ax:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
-     '.__dk_tbtn{height:32px;border:1px solid transparent;border-radius:12px;background:var(--dk-fill);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500}',
-     '.__dk_tbtn:hover{background:var(--dk-wash-2);border-color:transparent;color:var(--dk-ink)}',
-     '.__dk_tbtn.p{background:var(--dk-ink);border-color:transparent;color:var(--dk-paper);font-weight:600}',
-     '.__dk_tbtn.p:hover{background:var(--dk-ink);filter:none;opacity:.86}',
-     '.__dk_dockmore{color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px}',
-     '.__dk_dockmore:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     '.__dk_inline{border:none;border-radius:12px;background:var(--dk-fill);padding:10px 12px;margin:0 0 8px}',
-     // 回执:一块玻璃卡片,分类靠文字标签,不靠四种颜色
-     '.__dk_toast{--dk-toast-accent:var(--dk-ink);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));border:1px solid var(--dk-mat-border);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);animation-duration:.3s;animation-timing-function:var(--dk-ease-smooth)}',
-     '.__dk_toast--note,.__dk_toast--reminder,.__dk_toast--link,.__dk_toast--secret{--dk-toast-accent:var(--dk-ink)}',
-     '.__dk_toast--err{--dk-toast-accent:var(--dk-danger);border-color:color-mix(in srgb,var(--dk-danger) 32%,transparent)}',
-     '.__dk_toasticon{width:30px;height:30px;border-radius:var(--dk-r-segment);background:var(--dk-fill);border:none;font-size:15px;color:var(--dk-ink)}',
-     '.__dk_toast--err .__dk_toasticon{border:none;background:color-mix(in srgb,var(--dk-danger) 12%,transparent);color:var(--dk-danger)}',
-     '.__dk_toastbadge{background:none;border:none;border-radius:0;padding:0;font-family:var(--dk-font);font-size:13px;letter-spacing:.005em;font-weight:500;color:var(--dk-ink-2)}',
-     '.__dk_toast--err .__dk_toastbadge{border:none;background:none;color:var(--dk-danger)}',
-     '.__dk_toaststatus{font-family:var(--dk-font);font-size:12px;letter-spacing:.01em;color:var(--dk-ink-2)}',
-     '.__dk_toasttitle{font-size:15px;font-weight:600;letter-spacing:-.005em}',
-     '.__dk_toasttext{font-size:13px;color:var(--dk-ink-2)}',
-     '.__dk_toastx{border-radius:50%;color:var(--dk-ink-2);font-family:var(--dk-font)}',
-     '.__dk_toastx:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
-     '.__dk_toastlife{background:var(--dk-ink);opacity:.22;border-radius:var(--dk-r-pill)}',
-     // 大图:压暗 + 模糊
-     '.__dk_light{background:color-mix(in srgb,var(--dk-ink) 78%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}',
-     '.__dk_lightimg{border-radius:18px;box-shadow:var(--dk-shadow-lg);border:none}',
-     // 失败:唯一允许出现彩色文本的地方
-     '.__dk_err{background:color-mix(in srgb,var(--dk-danger) 8%,transparent);border:1px solid color-mix(in srgb,var(--dk-danger) 24%,transparent);border-radius:12px;color:var(--dk-danger);font-size:13.5px;padding:10px 12px}',
-     '.__dk_errbar .__dk_btn{height:26px;padding:0 10px;font-size:12.5px}',
-     // 拖动排序
-     '.__dk_item--over{box-shadow:inset 0 0 0 2px var(--dk-accent)}',
-     '.__dk_drag{border-radius:6px;color:var(--dk-ink-2)}',
-     '.__dk_drag:hover{background:var(--dk-fill);color:var(--dk-ink)}',
-     // 浏览器留下的表面:选区、焦点环、滚动条
-     '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
-     '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
-     '.__dk_capture .__dk_input:focus-visible,.__dk_qfbar .__dk_qfinput:focus-visible{outline:none}',
-     '.__dk_spbody,.__dk_body{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 18%,transparent) transparent}',
-     '.__dk_spbody::-webkit-scrollbar-thumb,.__dk_body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-ink) 16%,transparent);border:3px solid transparent;border-radius:6px;background-clip:content-box}',
-     // 玻璃兜底:宿主浏览器不支持 backdrop-filter 时退回实体面,不能让人看不透字
-     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar{background:var(--dk-surface)}}',
-     '.__dk_page{animation-duration:.28s;animation-timing-function:var(--dk-ease-smooth)}',
-     '.__dk_btn:active,.__dk_tbtn:active,.__dk_chip:active,.__dk_replybtn:active{transform:scale(.98)}',
-     '.__dk_sptitle,.__dk_title,.__dk_atitle,.__dk_toasttitle,.__dk_emptytitle,.__dk_cardtitle{text-wrap:balance}',
-     '.__dk_btn,.__dk_tbtn,.__dk_chip,.__dk_tab,.__dk_day,.__dk_collbtn,.__dk_showbtn,.__dk_morebtn{white-space:nowrap}',
-     '.__dk_btn,.__dk_tbtn,.__dk_chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}',
-     // 动效:只报状态。iOS 的减速曲线,进出都不拖沓
-     // 侧栏整页模式:宿主把页面拉到 520+ 时,内容收成 640 的一列;底色交还宿主,避免出现一条 640 的色块
-     '.__dk_foot{border-top-color:var(--dk-rule)}',
-     // 面板里的 344 永远是面板自己的口径:上面那条整页规则一条都不许漏进来
-     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *{animation:none!important;transition:none!important}}',
-     '.__dk_note,.__dk_hint,.__dk_gtip,.__dk_qhint,.__dk_cardkbd,.__dk_ameta,.__dk_qfm,.__dk_showbtn{font-size:13px}',
-     '.__dk_vaultlock,.__dk_trashkind,.__dk_fname{font-size:12px}',
-     // 网页页:大卡片。图标 + 标题一行,下面固定留出三行简介的版面 ——
-     // 收藏网页是为了记住「它是干嘛的」,排一墙小方块反而想不起来;
-     // 宁可卡片大一点、留白多一点,也不要把简介压成一个字。
-     '.__dk_grid--links{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px;padding:10px 2px 20px;align-items:stretch}',
-     '.__dk_tile--card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px;border:1px solid var(--dk-line);border-radius:var(--dk-r-card);background:var(--dk-surface);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
-     '.__dk_tile--card:hover{background:var(--dk-surface-strong);border-color:var(--dk-line-2)}',
+     '.__dk_appimg{width:28px;height:28px;border-radius:var(--dk-r-micro);object-fit:contain;background:transparent}',
+     '.__dk_apppin{position:absolute;top:4px;right:4px;color:var(--dk-ink-2);display:inline-flex;align-items:center}',
+     '.__dk_appname{max-width:78px;font-size:13px;font-weight:500;line-height:1.35;text-align:center;color:var(--dk-ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}',
+     '.__dk_grid--home .__dk_appname{max-width:68px;font-size:13px}',
+     '.__dk_appnote{max-width:78px;font-size:12px;line-height:1.35;color:var(--dk-ink-2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+     '.__dk_appact{position:absolute;top:-6px;right:-4px;display:flex;gap:2px;opacity:0;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_tile:hover .__dk_appact,.__dk_tile:focus-within .__dk_appact{opacity:1}',
+     '.__dk_appact .__dk_mini{width:22px;height:22px;border-radius:var(--dk-r-micro);background:var(--dk-surface);border:1px solid var(--dk-rule);box-shadow:var(--dk-shadow-control)}',
+     '.__dk_grid--links{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px;padding:8px 0 20px;align-items:stretch}',
+     '.__dk_tile--card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);background:var(--dk-surface);transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_tile--card:hover{border-color:var(--dk-rule-2)}',
      '.__dk_cardtop{display:flex;align-items:center;gap:12px;min-width:0}',
      '.__dk_tile--card .__dk_app{flex:none;width:48px;height:48px;border-radius:var(--dk-r-control)}',
-     '.__dk_cardtext{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}',
-     '.__dk_tile--card .__dk_appname{display:block;max-width:none;text-align:left;font-size:14.5px;font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;cursor:pointer}',
-     '.__dk_tile--card .__dk_appname:hover{color:var(--dk-accent)}',
-     '.__dk_cardhost{font-size:11.5px;line-height:1.4;color:var(--dk-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-     '.__dk_tile--card .__dk_appnote{max-width:none;text-align:left;font-size:12.5px;line-height:1.62;white-space:normal;overflow:hidden;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;min-height:calc(1.62em * 3);margin:0}',
-     '.__dk_appnote--empty{opacity:.45}',
-     '.__dk_tile--card .__dk_appact{position:static;display:flex;justify-content:flex-end;gap:4px;opacity:.5;margin-top:-4px}',
+     '.__dk_cardtext{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+     '.__dk_tile--card .__dk_appname{display:block;max-width:none;text-align:left;font-size:15px;font-weight:600;line-height:1.35;color:var(--dk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;cursor:pointer}',
+     '.__dk_tile--card .__dk_appname:hover{color:var(--dk-accent-ink)}',
+     '.__dk_cardhost{font-size:12px;line-height:1.4;color:var(--dk-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+     '.__dk_tile--card .__dk_appnote{max-width:none;text-align:left;font-size:13px;line-height:1.6;white-space:normal;overflow:hidden;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;min-height:calc(1.6em * 3);margin:0}',
+     '.__dk_appnote--empty{opacity:.55}',
+     '.__dk_tile--card .__dk_appact{position:static;display:flex;justify-content:flex-end;gap:4px;opacity:.45;margin-top:-2px;padding-top:6px;border-top:1px solid var(--dk-rule)}',
      '.__dk_tile--card:hover .__dk_appact,.__dk_tile--card:focus-within .__dk_appact{opacity:1}',
-     '.__dk_textarea{min-height:76px;resize:vertical;line-height:1.6;font-family:inherit;padding:9px 11px}',
+     '.__dk_tile--card .__dk_appact .__dk_mini{width:28px;height:28px;border:none;box-shadow:none;background:transparent;border-radius:var(--dk-r-segment)}',
+     '.__dk_tile--card .__dk_appact .__dk_mini:hover{background:var(--dk-fill)}',
+
+     // 附件网格 & 看大图
+     '.__dk_fgrid{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 2px}',
+     '.__dk_fchip{position:relative;width:72px;height:72px;border-radius:var(--dk-r-control);overflow:hidden;border:1px solid var(--dk-rule);background:var(--dk-fill);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_item .__dk_fchip{width:82px;height:82px;border-radius:var(--dk-r-control)}',
+     '.__dk_fchip:hover{border-color:var(--dk-rule-2)}',
+     '.__dk_fchip img{width:100%;height:100%;object-fit:cover;display:block}',
+     '.__dk_fext{font-family:var(--dk-font);font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--dk-ink-2)}',
+     '.__dk_fname{font-family:var(--dk-font);font-size:12px;line-height:1.25;padding:0 4px;color:var(--dk-ink-2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_fchip--busy{opacity:.72;cursor:default}',
+     '.__dk_fbusy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--dk-surface) 78%,transparent);color:var(--dk-ink);font-size:11px;font-weight:600;text-align:center;padding:4px}',
+     '.__dk_fdel{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--dk-ink) 66%,transparent);color:var(--dk-paper);cursor:pointer}',
+     '.__dk_draftfiles{padding:4px 0 8px}',
+     '.__dk_light{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--dk-ink) 78%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px}',
+     '.__dk_lightimg{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-sheet)}',
+     '.__dk_lightfile{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--dk-paper)}',
+     '.__dk_lightbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}',
+     '.__dk_lighthint{font-size:13px;color:rgba(255,255,255,.78);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
+
+     // 设置:Apple Grouped Inset List + 开关 + 存储卡片
+     '.__dk_setgroup{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);overflow:hidden;margin:0 0 12px}',
+     '.__dk_setrow{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;font-size:15px;background:transparent}',
+     '.__dk_setrow + .__dk_setrow::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--dk-rule)}',
+     '.__dk_setrow--col{flex-direction:column;align-items:flex-start;gap:6px}',
+     '.__dk_setrow--col .__dk_frow{margin-top:2px}',
+     '.__dk_setrow > span:first-child{flex:none;font-weight:500}',
+     '.__dk_copybtn{border:none;background:transparent;padding:0;margin:0;color:var(--dk-ink-2);font:inherit;font-size:13px;text-align:left;cursor:pointer;word-break:break-all;transition:color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_copybtn:hover{color:var(--dk-accent-ink)}',
+     '.__dk_switch{width:44px;height:27px;border-radius:var(--dk-r-pill);border:none;background:var(--dk-wash-2);cursor:pointer;position:relative;flex:none;transition:background .22s var(--dk-ease-snappy)}',
+     '.__dk_switch.on{background:var(--dk-accent)}',
+     '.__dk_switch::after{content:"";position:absolute;top:2px;left:2px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.04);transition:transform .22s var(--dk-ease-snappy)}',
+     '.__dk_switch.on::after{transform:translateX(17px)}',
+     '.__dk_card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);background:var(--dk-surface);font-size:15px;line-height:1.6;margin-bottom:12px}',
+     '.__dk_cardtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}',
+     '.__dk_cardtitle{font-weight:600;font-size:15px;text-wrap:balance}',
+     '.__dk_cardcounts{display:flex;gap:16px;flex-wrap:wrap}',
+     '.__dk_cardcount{display:flex;align-items:baseline;gap:4px;color:var(--dk-ink-2)}',
+     '.__dk_cardcount b{font-family:var(--dk-font);font-size:17px;font-weight:600;color:var(--dk-ink);font-variant-numeric:tabular-nums}',
+     '.__dk_cardcount span{font-size:13px;color:var(--dk-ink-2)}',
+     '.__dk_cardrows{display:flex;flex-direction:column;gap:8px}',
+     '.__dk_cardrow{display:flex;align-items:center;justify-content:space-between;gap:10px}',
+     '.__dk_cardrow .__dk_frow{margin-top:0}',
+     '.__dk_usewrap{display:flex;flex-direction:column;gap:6px}',
+     '.__dk_use{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dk-ink-2)}',
+     '.__dk_uselabel{width:64px;flex:none}',
+     '.__dk_usebar{flex:1;height:6px;border-radius:var(--dk-r-pill);background:var(--dk-wash-2);overflow:hidden}',
+     '.__dk_usebar i{display:block;height:100%;border-radius:var(--dk-r-pill);background:var(--dk-accent)}',
+     '.__dk_usenum{width:60px;flex:none;text-align:right;font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_trashtop{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--dk-rule);padding-top:10px}',
+     '.__dk_trashrow{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}',
+     '.__dk_trashkind{flex:none;font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2)}',
+     '.__dk_trashtitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dk-ink)}',
+     '.__dk_okmsg,.__dk_expire{color:var(--dk-ink-2)}',
+
+     // 回执 Toast(Regular Vibrancy,流内吸顶呈现,不遮挡顶栏与输入框)
+     '.__dk_toast{--dk-toast-accent:var(--dk-ink);position:relative;z-index:4;width:100%;max-width:960px;margin:0 auto 12px;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;padding:12px 36px 14px 12px;border-radius:var(--dk-r-card);border:1px solid var(--dk-mat-border);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));color:var(--dk-ink);box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);animation:__dkToastIn .26s var(--dk-ease-smooth) both;overflow:hidden}',
+     '.__dk_toast--note,.__dk_toast--reminder,.__dk_toast--link,.__dk_toast--secret{--dk-toast-accent:var(--dk-ink)}',
+     '.__dk_toast--err{--dk-toast-accent:var(--dk-danger);border-color:color-mix(in srgb,var(--dk-danger) 32%,transparent)}',
+     '.__dk_toast--out{opacity:0!important;transform:translateY(-6px) scale(.985)!important;transition:opacity .24s var(--dk-ease-snappy),transform .24s var(--dk-ease-snappy);pointer-events:none}',
+     '.__dk_toasticon{flex:none;width:30px;height:30px;border-radius:var(--dk-r-segment);display:grid;place-items:center;background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_toast--err .__dk_toasticon{background:color-mix(in srgb,var(--dk-danger) 12%,transparent);color:var(--dk-danger)}',
+     '.__dk_toastmain{flex:1;min-width:0}',
+     '.__dk_toasthead{display:flex;align-items:center;gap:8px;min-height:18px}',
+     '.__dk_toastbadge{font-family:var(--dk-font);font-size:13px;font-weight:500;color:var(--dk-ink-2)}',
+     '.__dk_toast--err .__dk_toastbadge{color:var(--dk-danger)}',
+     '.__dk_toaststatus{font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_toasttitle{font-size:15px;font-weight:600;line-height:1.4;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-wrap:balance}',
+     '.__dk_toasttext{font-size:13px;line-height:1.5;color:var(--dk-ink-2);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
+     '.__dk_replytext{flex:1;min-width:0}',
+     '.__dk_toastacts{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}',
+     '.__dk_toastmove{margin-top:8px}',
+     '.__dk_toast .__dk_movechips{gap:6px;margin:0;padding:0}',
+     '.__dk_toast .__dk_chip{height:26px;font-size:13px;padding:0 10px}',
+     '.__dk_toastx{position:absolute;top:8px;right:8px;width:26px;height:26px;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_toastx:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_toastlife{position:absolute;left:14px;right:14px;bottom:6px;height:2px;border-radius:var(--dk-r-pill);background:var(--dk-ink);opacity:.22;transform-origin:left;animation:__dkToastLife var(--dk-toast-life,4.2s) linear forwards}',
+     '.__dk_toast--out .__dk_toastlife{animation:none}',
+     '.__dk_reply{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 auto 10px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);color:var(--dk-ink)}',
+     '.__dk_replybtn{flex:none;height:28px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_replybtn:hover{background:var(--dk-wash-2)}',
+     '.__dk_replybtn--go{background:var(--dk-ink);color:var(--dk-paper);font-weight:600}',
+     '.__dk_replybtn--go:hover{opacity:.86}',
+
+     // 提醒坞 & 顶栏图标 & 底部导航
+     '.__dk_hbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_hbtn:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_hdot{position:absolute;top:-1px;right:-1px;min-width:14px;height:14px;border-radius:var(--dk-r-pill);background:var(--dk-danger);color:var(--dk-paper);font-family:var(--dk-font);font-size:10.5px;font-weight:600;line-height:14px;text-align:center;padding:0 3px;font-variant-numeric:tabular-nums}',
+     '.__dk_dock{position:fixed;right:20px;bottom:22px;z-index:2147483001;display:flex;flex-direction:column;gap:10px;width:322px;max-width:calc(100vw - 32px);pointer-events:none;padding-bottom:2px}',
+     '.__dk_dock--paused .__dk_alert{transition:none}',
+     '.__dk_alert{pointer-events:auto;position:relative;display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:var(--dk-r-card);border:1px solid var(--dk-mat-border);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);color:var(--dk-ink);font:400 13px/1.5 var(--dk-font);overflow:hidden;animation:__dkAlertIn .34s var(--dk-ease-smooth) both;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_alert--out{animation:__dkAlertOut .26s var(--dk-ease-snappy) forwards}',
+     '.__dk_alert:hover{border-color:var(--dk-rule-2)}',
+     '.__dk_ahead{display:flex;align-items:flex-start;gap:10px}',
+     '.__dk_aicon{flex:none;width:28px;height:28px;border-radius:var(--dk-r-segment);display:flex;align-items:center;justify-content:center;background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_alert--calm .__dk_aicon{color:var(--dk-ink-2)}',
+     '.__dk_amain{flex:1;min-width:0}',
+     '.__dk_atitle{font-size:15px;font-weight:600;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-wrap:balance}',
+     '.__dk_ameta{font-family:var(--dk-font);font-size:13px;color:var(--dk-ink-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_ax{position:relative;flex:none;width:26px;height:26px;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_ax:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_trow{display:flex;gap:6px}',
+     '.__dk_tbtn{flex:1;height:32px;border:1px solid transparent;border-radius:var(--dk-r-control);background:var(--dk-fill);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_tbtn:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
+     '.__dk_tbtn.p{background:var(--dk-ink);color:var(--dk-paper);font-weight:600}',
+     '.__dk_tbtn.p:hover{opacity:.86}',
+     '.__dk_dockmore{pointer-events:auto;align-self:flex-end;border:none;background:transparent;cursor:pointer;font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);padding:4px 8px;border-radius:var(--dk-r-micro);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_dockmore:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_inline{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 auto 10px;max-width:960px;border-radius:var(--dk-r-control);background:var(--dk-fill)}',
+     '.__dk_inline .__dk_ameta{max-width:none;white-space:normal}',
+     '.__dk_tabbar{flex:none;display:flex;align-items:flex-end;justify-content:space-around;border-top:1px solid var(--dk-rule);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));padding:6px 10px max(8px,env(safe-area-inset-bottom));gap:2px}',
+     '.__dk_tab{flex:1 1 0;width:auto;min-width:0;max-width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:500;line-height:1.3;cursor:pointer;padding:6px 0;border-radius:var(--dk-r-control);white-space:nowrap;transition:color var(--dk-dur-hover) var(--dk-ease-snappy),background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_tab:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_tab.on{color:var(--dk-accent-ink);font-weight:600}',
+     '.__dk_tabhome{width:50px;height:50px;border-radius:var(--dk-r-card);border:none;background:var(--dk-ink);color:var(--dk-paper);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;margin-top:-22px;box-shadow:var(--dk-shadow-sheet);transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_tabhome:hover{opacity:.88}',
+     '.__dk_tabhome:active{transform:scale(.95)}',
+     '.__dk_tabhome .__dk_dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:var(--dk-r-pill);background:var(--dk-danger);color:var(--dk-paper);border:2px solid var(--dk-paper);font-family:var(--dk-font);font-size:10.5px;font-weight:600;line-height:12px;text-align:center;padding:0 3px;font-variant-numeric:tabular-nums}',
+
+     // 错误 / 高亮 / 浏览器基础表面(选区、焦点环、降级、减少动效)
+     '.__dk_err{background:color-mix(in srgb,var(--dk-danger) 8%,transparent);border:1px solid color-mix(in srgb,var(--dk-danger) 24%,transparent);border-radius:var(--dk-r-control);color:var(--dk-danger);font-size:13px;padding:10px 12px;margin:0 auto 10px;max-width:960px}',
+     '.__dk_errbar{display:flex;align-items:center;justify-content:space-between;gap:10px}',
+     '.__dk_errbar .__dk_errt{flex:1;min-width:0;overflow-wrap:anywhere}',
+     '.__dk_errbar .__dk_btn{flex:none;height:28px;padding:0 10px;font-size:12px}',
      '.__dk_aerr{font-size:12px;line-height:1.5;color:var(--dk-danger);padding:2px 2px 0}',
-     '.__dk_mark{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:inherit;border-radius:var(--dk-r-micro);padding:0 1px}',
-     '@media (max-width:420px){.__dk_tabbar{padding-left:6px;padding-right:6px;gap:0}.__dk_sphead{padding:16px 16px 4px}.__dk_sptitle{font-size:22px}.__dk_spnav{margin:8px 16px 0}.__dk_spbody{padding:14px 16px 24px}.__dk_body{padding:0 14px 10px}}',
+     '.__dk_mark{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:inherit;border-radius:var(--dk-r-micro);padding:0 2px}',
+     '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
+     '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
+     '.__dk_capture .__dk_input:focus-visible,.__dk_qfbar .__dk_qfinput:focus-visible{outline:none;box-shadow:none}',
+     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar{background:var(--dk-surface)}}',
+     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast{animation:none!important;transition:none!important}}',
+     '@media (max-width:420px){.__dk_tabbar{padding-left:6px;padding-right:6px;gap:0}.__dk_sphead{padding:16px 16px 4px}.__dk_spnav{margin:8px 16px 0}.__dk_stab{padding:0 8px;font-size:12px}.__dk_spbody{padding:14px 16px 24px}.__dk_body{padding:10px 14px 10px}.__dk_field{align-items:flex-start;flex-direction:column;gap:4px}.__dk_field .v{text-align:left}.__dk_vaulthead{align-items:flex-start}.__dk_vaultacts{margin-left:auto}.__dk_edittools .__dk_hint{display:none}.__dk_editacts{justify-content:stretch}.__dk_editacts .__dk_btn{flex:1 1 0}}',
    ].join('\n')
 
    /**
@@ -1180,16 +831,26 @@ window.__ModuleLoader__.load({
    }
 
    /** 附件:**原件走字节流**,元信息在快照里。传完拿到 id,再挂到便签/条目上。 */
-   async function uploadFile(file, name) {
-     const res = await fetch(API + '/files', {
-       method: 'POST',
-       headers: {
-         ...HEAD,
-         'content-type': (file && file.type) || 'application/octet-stream',
-         'x-file-name': encodeURIComponent(name || (file && file.name) || '未命名'),
-       },
-       body: file,
-     })
+   const MAX_CLIENT_FILE_BYTES = 24 * 1024 * 1024
+   function pickFileName(file) {
+     const raw = String((file && file.name) || '').trim()
+     if (raw && !/^image\.(png|jpe?g|webp|gif|bmp)$/i.test(raw)) return raw
+     return shotName(file)
+   }
+   async function uploadFile(file, name, opts) {
+     if (file && Number(file.size) > MAX_CLIENT_FILE_BYTES) {
+       throw new Error('单个附件不能超过 24MB(当前 ' + fmtSize(file.size) + ')')
+     }
+     const headers = {
+       ...HEAD,
+       'content-type': (file && file.type) || 'application/octet-stream',
+       'x-file-name': encodeURIComponent(name || pickFileName(file)),
+     }
+     if (opts && opts.secret) headers['x-file-secret'] = '1'
+     let res
+     try {
+       res = await fetch(API + '/files', { method: 'POST', headers, body: file })
+     } catch (e) { throw netError(e) }
      const body = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }))
      if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status))
      return body.file
@@ -1265,15 +926,48 @@ window.__ModuleLoader__.load({
    }
 
    /** 网页上的图片:交给宿主下载后落盘,避开浏览器跨域限制。 */
-   async function uploadFromUrl(url) {
-     const res = await fetch(API + '/files/from-url', {
-       method: 'POST',
-       headers: { ...HEAD, 'content-type': 'application/json' },
-       body: JSON.stringify({ url: String(url || '') }),
-     })
+   async function uploadFromUrl(url, opts) {
+     let res
+     try {
+       res = await fetch(API + '/files/from-url', {
+         method: 'POST',
+         headers: { ...HEAD, 'content-type': 'application/json' },
+         body: JSON.stringify({ url: String(url || ''), secret: !!(opts && opts.secret) }),
+       })
+     } catch (e) { throw netError(e) }
      const body = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }))
      if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status))
      return body.file
+   }
+
+   /** 把已保存的图片附件复制到系统剪贴板(自动转 PNG 以兼容 Chromium ClipboardItem)。 */
+   async function copyImageToClipboard(file) {
+     if (!file || !isImage(file)) throw new Error('只有图片支持直接复制')
+     if (typeof ClipboardItem === 'undefined' || !navigator.clipboard || !navigator.clipboard.write) {
+       throw new Error('当前环境不支持复制图片到剪贴板')
+     }
+     let res
+     try { res = await fetch(fileUrl(file.id)) } catch (e) { throw netError(e) }
+     if (!res.ok) throw new Error('读取图片失败 HTTP ' + res.status)
+     let blob = await res.blob()
+     if (blob.type !== 'image/png') {
+       const bmpUrl = URL.createObjectURL(blob)
+       try {
+         const img = await new Promise((resolve, reject) => {
+           const el = new Image()
+           el.onload = () => resolve(el)
+           el.onerror = () => reject(new Error('图片解码失败'))
+           el.src = bmpUrl
+         })
+         const canvas = document.createElement('canvas')
+         canvas.width = img.naturalWidth || img.width || 1
+         canvas.height = img.naturalHeight || img.height || 1
+         canvas.getContext('2d').drawImage(img, 0, 0)
+         blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('转换 PNG 失败'))), 'image/png'))
+       } finally { URL.revokeObjectURL(bmpUrl) }
+     }
+     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+     return true
    }
 
    /** 剪贴板里只有本地路径时,浏览器读不到文件;给一句能照着做的提示。 */
@@ -1292,19 +986,22 @@ window.__ModuleLoader__.load({
        onRetry ? h('button', { key: 'r', type: 'button', className: '__dk_btn', onClick: onRetry }, '重试') : null,
      ])
    }
-   /** 附件格子:图片显示缩略图,其它显示扩展名。点开看大图/下载,可带一个「移掉」。 */
+   /** 附件格子:图片显示缩略图,其它显示扩展名。支持上传中占位与点击看大图/移掉。 */
    function FileChip({ file, onOpen, onRemove }) {
      const img = isImage(file)
+     const pending = !!file.uploading
+     const imgSrc = pending ? (file.previewUrl || '') : fileUrl(file.id)
      return h('div', {
-       className: '__dk_fchip' + (img ? ' __dk_fchip--img' : ''),
-       title: file.name + ' · ' + fmtSize(file.size) + (file.w ? ' · ' + file.w + '×' + file.h : ''),
-       onClick: () => onOpen && onOpen(file),
+       className: '__dk_fchip' + (img ? ' __dk_fchip--img' : '') + (pending ? ' __dk_fchip--busy' : ''),
+       title: (pending ? '上传中 · ' : '') + file.name + (file.size ? ' · ' + fmtSize(file.size) : '') + (file.w ? ' · ' + file.w + '×' + file.h : ''),
+       onClick: () => { if (!pending && onOpen) onOpen(file) },
      }, [
-       img
-         ? h('img', { key: 'i', src: fileUrl(file.id), alt: file.name, loading: 'lazy', draggable: false })
-         : h('div', { key: 'e', className: '__dk_fext' }, extOf(file.name)),
-       img ? null : h('div', { key: 'n', className: '__dk_fname' }, file.name),
-       onRemove
+       img && imgSrc
+         ? h('img', { key: 'i', src: imgSrc, alt: file.name, loading: 'lazy', draggable: false })
+         : h('div', { key: 'e', className: '__dk_fext' }, pending ? '…' : extOf(file.name)),
+       img && imgSrc ? null : h('div', { key: 'n', className: '__dk_fname' }, pending ? '上传中…' : file.name),
+       pending ? h('div', { key: 'ov', className: '__dk_fbusy' }, '上传中') : null,
+       !pending && onRemove
          ? h('button', {
            key: 'x', className: '__dk_fdel', title: '移掉', 'aria-label': '移掉这个附件',
            onClick: (e) => { e.stopPropagation(); onRemove(file) },
@@ -1319,8 +1016,10 @@ window.__ModuleLoader__.load({
        h(FileChip, { key: f.id, file: f, onOpen, onRemove })))
    }
 
-   /** 看大图:点背景或 Esc 关掉。非图片直接走下载。 */
+   /** 看大图:点背景或 Esc 关掉。图片支持一键复制到剪贴板、下载原图。 */
    function Lightbox({ file, onClose }) {
+     const [copied, setCopied] = useState('')
+     useEffect(() => { setCopied('') }, [file && file.id])
      useEffect(() => {
        if (!file) return undefined
        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
@@ -1328,6 +1027,16 @@ window.__ModuleLoader__.load({
        return () => window.removeEventListener('keydown', onKey, true)
      }, [file, onClose])
      if (!file) return null
+     const doCopy = async () => {
+       try {
+         await copyImageToClipboard(file)
+         setCopied('已复制图片')
+         setTimeout(() => setCopied(''), 2200)
+       } catch (e) {
+         setCopied(String((e && e.message) || '复制失败'))
+         setTimeout(() => setCopied(''), 2800)
+       }
+     }
      return h('div', { className: '__dk_light', onClick: onClose }, [
        isImage(file)
          ? h('img', { key: 'i', className: '__dk_lightimg', src: fileUrl(file.id), alt: file.name, loading: 'lazy', decoding: 'async', onClick: (e) => e.stopPropagation() })
@@ -1337,6 +1046,9 @@ window.__ModuleLoader__.load({
          ]),
        h('div', { key: 'b', className: '__dk_lightbar', onClick: (e) => e.stopPropagation() }, [
          h('span', { key: 'h', className: '__dk_lighthint' }, file.name + ' · ' + fmtSize(file.size) + (file.w ? ' · ' + file.w + '×' + file.h : '')),
+         isImage(file)
+           ? h('button', { key: 'cp', type: 'button', className: '__dk_btn', onClick: doCopy }, copied || '复制图片')
+           : null,
          h('a', { key: 'd', className: '__dk_btn', href: fileUrl(file.id), download: file.name }, '下载'),
          h('button', { key: 'c', className: '__dk_btn', onClick: onClose }, '关闭'),
        ]),
@@ -1630,8 +1342,44 @@ window.__ModuleLoader__.load({
 
    // 存完那条提示要让人一眼看清「进了哪个栏位」,而不只是「已保存」。
    const CAPTURE_LABEL = { note: '便签', reminder: '提醒', link: '网页', secret: '保险库', multi: '提醒' }
+   const CAPTURE_MODES = [
+     ['', '自动'],
+     ['note', '便签'],
+     ['reminder', '提醒'],
+     ['link', '网页'],
+     ['secret', '保险库'],
+   ]
    // 回执里的「去看看」:存完不再自己跳页(连记三件事就不用跑三次首页),要去再点。
    const CAPTURE_PAGE = { note: 'notes', reminder: 'reminders', link: 'links', secret: 'vault', multi: 'reminders' }
+
+   /** 输入框实时意图预判(轻量镜像后端 capture.js,只用于给用户看「即将归入哪一类」)。 */
+   function previewCaptureKind(raw) {
+     const text = String(raw || '').trim()
+     if (!text) return null
+     const hasUrl = /https?:\/\/[^\s"'<>]+/i.test(text)
+       || /^(?:收藏|存(?:一下|个|网页)?|书签|网址|链接)[:：\s]+[^\s]+\.[a-z]{2,}/i.test(text)
+       || /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?$/i.test(text)
+     const hasSecretWord = /(?:密码|口令|密钥|秘钥|api[\s_-]?key|token|验证码|恢复码|备用码|辅助邮箱|2fa|totp|otp|pin码|卡密|\bsk-[a-z0-9]{10,}|\bghp_[a-z0-9]{10,})/i.test(text)
+     const hasDelimSecret = text.split(/\r?\n/).some((line) => {
+       const l = line.trim()
+       if (!l || /以实际|自动发货|格式如下|卡密为准/.test(l)) return false
+       const parts = l.split(/\s*(?:----+|---|\||\t)\s*/).filter(Boolean)
+       return parts.length >= 2 && (parts.length >= 3 || /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(parts[0]))
+     })
+     const hasCredPair = /(?:账号|账户|用户名|邮箱|login|user(?:name)?|email)\s*[:：=]?\s*\S+/i.test(text)
+       && /(?:密码|口令|pass(?:word)?|pwd)\s*[:：=]?\s*\S+/i.test(text)
+     if (hasSecretWord || hasDelimSecret || hasCredPair) {
+       return { kind: 'secret', hint: hasDelimSecret ? '识别到分栏账号/卡密,自动拆字段加密' : '本地加密存入保险库' }
+     }
+     if (hasUrl && !/(?:每天|每周|每月|每年|提醒|点|分钟后|小时后|明天|后天|下周)/.test(text.split(/https?:\/\//i)[0])) {
+       return { kind: 'link', hint: '自动按用途归类到网页收藏' }
+     }
+     if (/(?:提醒我|别忘了|记得|每天|每周|每月|每年|周[一二三四五六日天]|星期[一二三四五六日天]|农历|阴历|生日|\d+\s*(?:分钟|小时|天)后|(?:\d{1,2})[:：点](?:\d{1,2}|半)?|(?:明天|后天|大后天|今晚|今早|下周|下个月))/.test(text)) {
+       return { kind: 'reminder', hint: '按时间生成定时提醒' }
+     }
+     return { kind: 'note', hint: '记进随手便签' }
+   }
+
    function captureToast(r) {
      const parsed = (r && r.parsed) || {}
      const kind = parsed.kind || 'note'
@@ -1658,14 +1406,26 @@ window.__ModuleLoader__.load({
      }
    }
 
-   /** 一句话输入:多行自适应。内容多就长高,到上限后内部滚动。 */
-   function CaptureBar({ run, onDone, onFail, seed, onSeedUsed }) {
+   /** 一句话输入:多行自适应 + 实时意图预览 + 一键切换分类 + 直接附图。 */
+   function CaptureBar({ run, onDone, onFail, notify, seed, onSeedUsed }) {
      const [text, setText] = useState(seed || '')
      const [busy, setBusy] = useState(false)
+     const [busyFile, setBusyFile] = useState(false)
+     const [focused, setFocused] = useState(false)
+     const [lastText, setLastText] = useState('')
+     const [forceKind, setForceKind] = useState('')
+     const [draftFiles, setDraftFiles] = useState([])
+     const [dropOver, setDropOver] = useState(false)
+     const [viewing, setViewing] = useState(null)
      const ref = useRef(null)
+     const filePicker = useRef(null)
      // 中文/日文输入法正在选词时按 Enter 只是「确认候选词」,不是「发送」。
      // 不看这两个标记的话,打「明天」会被直接提交成半句话 —— 中文环境下最疼的一个坑。
      const composing = useRef(false)
+     const say = (msg) => { if (notify) notify(msg) }
+
+     const preview = text.trim() ? previewCaptureKind(text) : (draftFiles.length ? { kind: 'note', hint: '带附件存入随手便签' } : null)
+     const effectiveKind = forceKind || (preview ? preview.kind : '')
 
      // textarea 不会自己长高,每次内容变化按 scrollHeight 重算
      const resize = useCallback(() => {
@@ -1685,38 +1445,157 @@ window.__ModuleLoader__.load({
        if (ref.current) { try { ref.current.focus() } catch { /* 老浏览器 */ } }
      }, [seed, onSeedUsed])
 
+     const addFiles = async (list) => {
+       const picked = Array.from(list || []).slice(0, 8)
+       if (!picked.length) return
+       const asSecret = effectiveKind === 'secret'
+       setBusyFile(true)
+       try {
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, pickFileName(f), { secret: asSecret })))
+         setDraftFiles((cur) => [...cur, ...metas].slice(0, 12))
+       } catch (e) {
+         say('附件没传上去:' + String((e && e.message) || e))
+       } finally { setBusyFile(false) }
+     }
+     const addPaste = async (src) => {
+       if (!src) return
+       if (src.files) return addFiles(src.files)
+       if (src.localPath) { say(LOCAL_PASTE_TIP); return }
+       const asSecret = effectiveKind === 'secret'
+       setBusyFile(true)
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file), { secret: asSecret })
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url, { secret: asSecret })
+         }
+         if (meta) setDraftFiles((cur) => [...cur, meta].slice(0, 12))
+       } catch (e) {
+         say('图片没贴进来:' + String((e && e.message) || e))
+       } finally { setBusyFile(false) }
+     }
+     const dropDraftFile = (f) => {
+       setDraftFiles((cur) => cur.filter((x) => x.id !== f.id))
+       if (f && f.id) run('file.delete', { id: f.id })
+     }
+
      const submit = async () => {
        const v = text.trim()
-       if (!v || busy) return
+       if ((!v && !draftFiles.length) || busy || busyFile) return
        setBusy(true)
        try {
-         const body = await run('capture', { text: v })
-         if (body && body.result) { setText(''); if (onDone) onDone(body.result) }
-         else if (onFail) onFail()
+         const payload = { text: v }
+         if (forceKind) payload.forceKind = forceKind
+         if (draftFiles.length) payload.files = draftFiles.map((f) => f.id)
+         const body = await run('capture', payload)
+         if (body && body.result) {
+           if (v) setLastText(v)
+           setText('')
+           setDraftFiles([])
+           setForceKind('')
+           if (onDone) onDone(body.result)
+         } else if (onFail) onFail()
        } finally { setBusy(false); if (ref.current) ref.current.focus() }
      }
 
-     return h('div', { className: '__dk_capture' }, [
-       h('textarea', {
-         key: 'i', ref: ref, rows: 1, className: '__dk_input __dk_grow', autoFocus: true,
-         // 一行放得下才读得完:示例只留一个,换行说明挪到 title
-         placeholder: '说一句:明天10点交电费',
-         title: '说人话就行,比如「明天10点交电费」「每天7:50吃药」「把这段存起来」;Shift+Enter 换行',
-         value: text,
-         onChange: (e) => setText(e.target.value),
-         onCompositionStart: () => { composing.current = true },
-         onCompositionEnd: () => { composing.current = false },
-         onKeyDown: (e) => {
-           if (e.key !== 'Enter') return
-           // 输入法选词中:交给输入法,别抢
-           if (composing.current || (e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return
-           // Shift/Ctrl + Enter 换行
-           if (e.shiftKey || e.ctrlKey || e.metaKey) return
-           e.preventDefault()
-           submit()
-         },
+     const canSubmit = !busy && !busyFile && (!!text.trim() || draftFiles.length > 0)
+     const shownFiles = busyFile
+       ? draftFiles.concat([{ id: '__dk_busy_file', name: '上传中…', uploading: true }])
+       : draftFiles
+
+     return h('div', {
+       className: '__dk_capwrap',
+       onPaste: (e) => {
+         const src = clipboardImage(e.clipboardData)
+         if (!src) return
+         e.preventDefault(); e.stopPropagation()
+         addPaste(src)
+       },
+       onDragOver: (e) => {
+         if (!filesFromDataTransfer(e.dataTransfer).length) return
+         e.preventDefault(); e.stopPropagation()
+         if (!dropOver) setDropOver(true)
+       },
+       onDragLeave: (e) => {
+         if (dropOver && !e.currentTarget.contains(e.relatedTarget)) setDropOver(false)
+       },
+       onDrop: (e) => {
+         const files = filesFromDataTransfer(e.dataTransfer)
+         setDropOver(false)
+         if (!files.length) return
+         e.preventDefault(); e.stopPropagation()
+         addFiles(files)
+       },
+     }, [
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
+       h('input', {
+         key: 'fi', ref: filePicker, type: 'file', multiple: true, style: { display: 'none' },
+         onChange: (e) => { addFiles(e.target.files); e.target.value = '' },
        }),
-       h('button', { key: 'b', className: '__dk_send', title: '存(Enter)', disabled: busy || !text.trim(), onClick: submit }, h(Ico, { name: 'send', size: 17 })),
+       h('div', { key: 'bar', className: '__dk_capture' + (dropOver ? ' __dk_drop_on' : '') }, [
+         h('textarea', {
+           key: 'i', ref: ref, rows: 1, className: '__dk_input __dk_grow', autoFocus: true,
+           // 一行放得下才读得完:示例保持简洁,快捷键说明在聚焦时浮现
+           placeholder: '记件事、设提醒、存网址或账号…',
+           title: '说人话就行,比如「明天10点交电费」「每天7:50吃药」「把这段存起来」;Shift+Enter 换行;可直接粘贴截图',
+           value: text,
+           onFocus: () => setFocused(true),
+           onBlur: () => setFocused(false),
+           onChange: (e) => setText(e.target.value),
+           onCompositionStart: () => { composing.current = true },
+           onCompositionEnd: () => { composing.current = false },
+           onKeyDown: (e) => {
+             if (e.key === 'ArrowUp' && !text && lastText) {
+               e.preventDefault()
+               setText(lastText)
+               return
+             }
+             if (e.key !== 'Enter') return
+             // 输入法选词中:交给输入法,别抢
+             if (composing.current || (e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return
+             // Shift/Ctrl + Enter 换行
+             if (e.shiftKey || e.ctrlKey || e.metaKey) return
+             e.preventDefault()
+             submit()
+           },
+         }),
+         h('button', {
+           key: 'af', type: 'button', className: '__dk_cap_attach',
+           title: '添加图片或文件(也支持直接粘贴截图 / 拖入)', 'aria-label': '添加附件',
+           disabled: busyFile,
+           onMouseDown: (e) => e.preventDefault(),
+           onClick: () => filePicker.current && filePicker.current.click(),
+         }, h(Ico, { name: 'image', size: 15 })),
+         h('button', { key: 'b', className: '__dk_send', title: '存 (Enter)', 'aria-label': '发送保存', disabled: !canSubmit, onClick: submit }, h(Ico, { name: 'send', size: 16 })),
+       ]),
+       shownFiles.length
+         ? h('div', { key: 'df', className: '__dk_cap_files' }, [
+           h(FileGrid, {
+             key: 'g', files: shownFiles,
+             onRemove: (f) => { if (!f.uploading) dropDraftFile(f) },
+             onOpen: (f) => { if (!f.uploading) setViewing(f) },
+           }),
+         ])
+         : null,
+       (text.trim() || draftFiles.length || forceKind)
+         ? h('div', { key: 'intent', className: '__dk_cap_bar' }, [
+           h('span', { key: 'l', className: '__dk_cap_intent' },
+             (forceKind ? '指定存入 · ' : '识别为 · ')
+             + (CAPTURE_LABEL[effectiveKind] || '便签')
+             + (!forceKind && preview && preview.hint ? ' · ' + preview.hint : '')),
+           h('div', { key: 'm', className: '__dk_cap_modes' }, CAPTURE_MODES.map(([k, label]) =>
+             h('button', {
+               key: k || 'auto', type: 'button',
+               className: '__dk_cap_mode' + (forceKind === k ? ' on' : ''),
+               onMouseDown: (e) => e.preventDefault(),
+               onClick: () => setForceKind(k),
+             }, label))),
+         ])
+         : (focused
+           ? h('div', { key: 'hint', className: '__dk_cap_hint' }, 'Enter 存 · Shift+Enter 换行 · Ctrl+V 贴图配文' + (!text && lastText ? ' · ↑ 召回上一条' : ''))
+           : null),
      ])
    }
 
@@ -1775,7 +1654,7 @@ window.__ModuleLoader__.load({
        className: '__dk_toast __dk_toast--' + tone + (reply && reply.leaving ? ' __dk_toast--out' : ''),
        role: 'status', 'aria-live': 'polite',
      }, [
-       h('div', { key: 'ic', className: '__dk_toasticon' }, tone === 'err' ? '!' : '✓'),
+       h('div', { key: 'ic', className: '__dk_toasticon' }, h(Ico, { name: tone === 'err' ? 'alertCircle' : 'check', size: 15 })),
        h('div', { key: 'm', className: '__dk_toastmain' }, [
          h('div', { key: 'h', className: '__dk_toasthead' }, [
            label ? h('span', { key: 'b', className: '__dk_toastbadge' }, label) : null,
@@ -1811,7 +1690,7 @@ window.__ModuleLoader__.load({
        h('button', {
          key: 'x', className: '__dk_toastx', title: '关闭', 'aria-label': '关闭提示',
          onClick: () => { if (onClear) onClear() },
-       }, '×'),
+       }, h(Ico, { name: 'x', size: 14 })),
        h('i', { key: 'life', className: '__dk_toastlife', style: { '--dk-toast-life': life } }),
      ])
    }
@@ -1837,6 +1716,7 @@ window.__ModuleLoader__.load({
      const [busy, setBusy] = useState(false)
      // 「显示全部 N 条」:搜索结果默认只给 5 条,以前只剩一句「再输入一个字缩小范围」
      const [allFor, setAllFor] = useState('')
+     const [activeIdx, setActiveIdx] = useState(0)
      const found = q.trim() ? searchSnapshot(state, q) : null
      const showAll = !!q.trim() && allFor === q.trim()
      const hits = found ? found.hits.slice(0, showAll ? 100 : 5) : []
@@ -1845,6 +1725,7 @@ window.__ModuleLoader__.load({
      const known = new Set((found ? found.hits : []).map((h) => h.kind + ':' + h.id))
      const extra = deepHits.filter((h) => !known.has(h.kind + ':' + h.id)).slice(0, showAll ? 100 : 3)
      const rows = hits.concat(extra)
+     const clampedIdx = rows.length ? Math.min(Math.max(0, activeIdx), rows.length - 1) : 0
      const hasSecretHit = found ? found.hits.some((h) => h.kind === 'secret') : false
      const KIND = { note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
      const deepFind = async () => {
@@ -1872,18 +1753,21 @@ window.__ModuleLoader__.load({
            key: 'q', className: '__dk_qfinput', type: 'search', value: q,
            placeholder: '找账号、便签、网页…',
            'aria-label': '全库快速查找',
-           onChange: (e) => { setQ(e.target.value); setAllFor('') },
+           onChange: (e) => { setQ(e.target.value); setAllFor(''); setActiveIdx(0) },
            onKeyDown: (e) => {
-             if (e.key === 'Escape') { e.stopPropagation(); setQ('') }
-             if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[0]) }
+             if (e.key === 'Escape') { e.stopPropagation(); setQ(''); setActiveIdx(0); return }
+             if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i + 1) % rows.length); return }
+             if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i - 1 + rows.length) % rows.length); return }
+             if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[clampedIdx]) }
            },
          }),
          q ? h('button', { key: 'x', type: 'button', className: '__dk_qfclear', title: '清空', 'aria-label': '清空查找', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 13 })) : null,
        ]),
        found ? h('div', { key: 'res', className: '__dk_qfres' }, [
-         rows.length ? rows.map((hit) => h('button', {
-           key: hit.kind + ':' + hit.id, type: 'button', className: '__dk_qfrow',
-           title: hit.title, onClick: () => openHit(hit),
+         rows.length ? rows.map((hit, idx) => h('button', {
+           key: hit.kind + ':' + hit.id, type: 'button',
+           className: '__dk_qfrow' + (idx === clampedIdx ? ' __dk_qfrow--act' : ''),
+           title: hit.title, onMouseEnter: () => setActiveIdx(idx), onClick: () => openHit(hit),
          }, [
            h('span', { key: 'k', className: '__dk_qfkind' }, KIND[hit.kind] || hit.kind),
            h('span', { key: 'm', className: '__dk_qfmain' }, [
@@ -1961,7 +1845,10 @@ window.__ModuleLoader__.load({
          ? todays.slice(0, 6).map((r) => row(r, true))
          : h('div', { key: 'e', className: '__dk_empty' }, [
            h('div', { key: 't', className: '__dk_emptytitle' }, '今天没有要处理的'),
-           h('div', { key: 'h', className: '__dk_note' }, '在上面的输入框说一句「10分钟后提醒我关火」,或者点下方「提醒」手动加一条。'),
+           h('div', { key: 'h', className: '__dk_note' }, '在上面的输入框说一句「10分钟后提醒我关火」，或手动加一条。'),
+           onGo ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'b', className: '__dk_btn', onClick: () => onGo('reminders') }, '新建提醒'),
+           ]) : null,
          ]),
 
        quick.length
@@ -2060,6 +1947,8 @@ window.__ModuleLoader__.load({
      return out
    }
 
+   /** 常用时间点:省得在原生 time 选择器里逐位敲数字。 */
+   const TIME_PRESETS = ['09:00', '12:00', '18:00', '21:00']
    /** 常用提前量:让人点一下,而不是算「4320 分钟是几天」。 */
    const LEAD_PRESETS = [
      [0, '准时'],
@@ -2177,6 +2066,12 @@ window.__ModuleLoader__.load({
            h('span', { key: 'l', className: '__dk_gtip' }, '几点'),
            h('input', { key: 'tm', type: 'time', className: '__dk_input __dk_num __dk_num--wide', value: time, onChange: (e) => setTime(e.target.value) }),
          ]),
+         h('div', { key: 'tp', className: '__dk_chips' }, TIME_PRESETS.map((preset) =>
+           h('button', {
+             key: preset, type: 'button',
+             className: '__dk_chip' + (time === preset ? ' on' : ''),
+             onClick: () => setTime(preset),
+           }, preset))),
        ]),
 
        h('div', { key: 'g2', className: '__dk_group' }, [
@@ -2206,11 +2101,16 @@ window.__ModuleLoader__.load({
      ])
    }
 
-   function RemindersPage({ state, run, notify }) {
+   function RemindersPage({ state, run, notify, focus }) {
      const [editing, setEditing] = useState('')
      const [adding, setAdding] = useState(false)
      const [view, setView] = useState('active')          // active | trash
      const [moveId, setMoveId] = useState('')            // 哪一条正在挑分类
+     const [filter, setFilter] = useState('all')         // all | today | paused
+     const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+     }, [focus && focus.query])
      const all = state.reminders || []
      const trashed = state.trashedReminders || []
      const rc = state.reminderCounts || { active: all.length, trash: trashed.length }
@@ -2218,6 +2118,17 @@ window.__ModuleLoader__.load({
 
      // 暂停的沉到最下面:列表顺序也应该跟着「现在要不要管它」走
      const sorted = all.slice().sort((a, b) => (a.status === 'paused' ? 1 : 0) - (b.status === 'paused' ? 1 : 0))
+     const ql = q.trim().toLowerCase()
+     const variants = ql ? searchVariants(ql) : []
+     const isToday = (r) => r.status === 'pending' || r.status === 'done' || r.status === 'upcoming' || (r.status === 'silenced' && !r.startTomorrow)
+     const pausedCount = sorted.filter((r) => r.status === 'paused').length
+     const todayCount = sorted.filter(isToday).length
+     const filtered = sorted.filter((r) => {
+       if (filter === 'today' && !isToday(r)) return false
+       if (filter === 'paused' && r.status !== 'paused') return false
+       if (ql && !searchMatch(r.title, variants) && !searchMatch(r.note, variants)) return false
+       return true
+     })
 
      // 今天还没打卡的签到页:够两条才出「全部打开」,一条时行内「打开」就够了
      const links = checkinLinks(state)
@@ -2273,10 +2184,28 @@ window.__ModuleLoader__.load({
        say(r ? '已保存修改' : '已加一条提醒')
      }
      return h(React.Fragment, null, [
+       all.length >= 6 || ql
+         ? h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
+           h('input', {
+             key: 'i', className: '__dk_input', type: 'search',
+             placeholder: '搜提醒标题或备注…', value: q,
+             onChange: (e) => setQ(e.target.value),
+             onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setQ('') } },
+           }),
+           q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
+         ]))
+         : null,
        h('div', { key: 'bar', className: '__dk_toolbar' }, [
          h('button', { key: 'a', className: '__dk_btn p', onClick: () => { setAdding(true); setEditing('') } }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), ' 新提醒']),
          h('span', { key: 'h', className: '__dk_hint' }, '全部 ' + all.length + ' 条'),
        ]),
+       all.length >= 3
+         ? h('div', { key: 'flt', className: '__dk_groupchips' }, [
+           h('button', { key: 'all', className: '__dk_chip' + (filter === 'all' ? ' on' : ''), onClick: () => setFilter('all') }, '全部 ' + all.length),
+           h('button', { key: 'td', className: '__dk_chip' + (filter === 'today' ? ' on' : ''), onClick: () => setFilter('today') }, '今天 ' + todayCount),
+           pausedCount ? h('button', { key: 'ps', className: '__dk_chip' + (filter === 'paused' ? ' on' : ''), onClick: () => setFilter('paused') }, '已暂停 ' + pausedCount) : null,
+         ])
+         : null,
        links.length >= 2
          ? h('div', { key: 'allin', className: '__dk_toolbar' }, [
            h('button', {
@@ -2288,15 +2217,15 @@ window.__ModuleLoader__.load({
          ])
          : null,
        adding ? h(ReminderForm, { key: 'new', title: '新提醒', initial: {}, onSave: (v) => save(null, v), onCancel: () => setAdding(false) }) : null,
-       sorted.length
-         ? sorted.map((r) => h('div', { key: r.id, className: '__dk_item' + (r.status === 'expired' || r.status === 'paused' ? ' __dk_item--dim' : '') }, [
+       filtered.length
+         ? filtered.map((r) => h('div', { key: r.id, className: '__dk_item' + (r.status === 'expired' || r.status === 'paused' ? ' __dk_item--dim' : '') }, [
            editing === r.id
              ? h(ReminderForm, { key: 'f', title: '编辑', initial: r, onSave: (v) => save(r, v), onCancel: () => setEditing('') })
              : h(React.Fragment, { key: 'v' }, [
                h('div', { key: 't', className: '__dk_itop' }, [
                  h('button', { key: 'c', className: '__dk_check' + (r.done ? ' on' : ''), title: r.done ? '取消完成' : '标记完成', onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }) }, r.done ? h(Ico, { name: 'check', size: 12 }) : null),
                  h('div', { key: 'm', className: '__dk_itext' }, [
-                   h('div', { key: 'a' }, r.title),
+                   h('div', { key: 'a' }, ql ? highlight(r.title, q.trim()) : r.title),
                    h('div', { key: 'b', className: '__dk_imeta' }, reminderMeta(r)),
                  ]),
                  r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
@@ -2330,8 +2259,13 @@ window.__ModuleLoader__.load({
              ]),
          ]))
          : h('div', { key: 'e', className: '__dk_empty' }, [
-           h('div', { key: 't', className: '__dk_emptytitle' }, '还没有提醒'),
-           h('div', { key: 'h', className: '__dk_note' }, '点上面「新提醒」手动加;或者在首页说一句「每天 9 点提醒我吃药」。'),
+           h('div', { key: 't', className: '__dk_emptytitle' }, ql || filter !== 'all' ? '没有匹配的提醒' : '还没有提醒'),
+           h('div', { key: 'h', className: '__dk_note' }, ql || filter !== 'all' ? '换个关键词或切回「全部」试试。' : '点上面「新提醒」手动加;或者在首页说一句「每天 9 点提醒我吃药」。'),
+           !adding ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             ql || filter !== 'all'
+               ? h('button', { key: 'rs', className: '__dk_btn', onClick: () => { setQ(''); setFilter('all') } }, '看全部提醒')
+               : h('button', { key: 'nw', className: '__dk_btn', onClick: () => { setAdding(true); setEditing('') } }, '加一条提醒'),
+           ]) : null,
          ]),
        h('div', { key: 'foot', className: '__dk_foot' }, [
          h('span', { key: 'sp', className: '__dk_spacer' }),
@@ -2344,6 +2278,9 @@ window.__ModuleLoader__.load({
    // ---------------------------------------------------------------- 便签页
    function NotesPage({ state, run, notify, onGo, focus }) {
      const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+     }, [focus && focus.query])
      const [kw, setKw] = useState('')                 // 防抖后的关键词(真正用来过滤的)
      const [draft, setDraft] = useState('')
      const [tags, setTags] = useState('')
@@ -2436,8 +2373,7 @@ window.__ModuleLoader__.load({
        if (!picked.length) return
        setBusyFile(true)
        try {
-         const metas = []
-         for (const f of picked) metas.push(await uploadFile(f, nameOf ? nameOf(f) : shotName(f)))
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, nameOf ? nameOf(f) : pickFileName(f))))
          attachMetas(metas, target)
        } catch (e) {
          say('没存上:' + String((e && e.message) || e))
@@ -2446,7 +2382,7 @@ window.__ModuleLoader__.load({
      /** 粘贴进来的可能是文件、data URL、网页图片地址,也可能只有一个本地路径。 */
      const addPaste = async (src, target = 'draft') => {
        if (!src) return
-       if (src.files) return addFiles(src.files, null, target)
+       if (src.files) return addFiles(src.files, shotName, target)
        if (src.localPath) { if (target === 'draft') setOpenAdd(true); say(LOCAL_PASTE_TIP); return }
        setBusyFile(true)
        try {
@@ -2513,7 +2449,7 @@ window.__ModuleLoader__.load({
        const count = draftFiles.length
        setBusySave(true)
        try {
-         const body = await run('note.add', { text, tags: tags.split(/[s,，]+/).filter(Boolean), files: draftFiles.map((f) => f.id) })
+         const body = await run('note.add', { text, tags: tags.split(/[\s,，]+/).filter(Boolean), files: draftFiles.map((f) => f.id) })
          // 存失败时草稿一个字都不能清:清掉等于把人写的东西弄丢了
          if (!writeOk(body)) { say('没存上,草稿还留着,再点一次保存'); return }
          setDraft(''); setTags(''); setDraftFiles([]); setOpenAdd(false)
@@ -2554,7 +2490,7 @@ window.__ModuleLoader__.load({
        const firstLine = String(n.text || '').split('\n')[0]
        // 纯图片便签不再用「（图片）」占位:缩略图本身就是内容,别再多一行假正文
        const previewText = isLong && !open
-         ? ((n.pinned ? '📌 ' : '') + firstLine).trim()
+         ? firstLine.trim()
          : (n.text || (filesOf(n).length ? '' : '（空）'))
        const actions = []
        if (mode === 'trash') {
@@ -2604,8 +2540,9 @@ window.__ModuleLoader__.load({
              h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑便签'), h('span', { key: 'b' }, '图片和文字一起改')]),
              h('textarea', {
                key: 't', className: '__dk_input __dk_area', rows: 5, value: editText,
-               placeholder: '写点什么…(也可以只留图片)',
+               placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)',
                onChange: (e) => setEditText(e.target.value),
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(n) } },
              }),
              editFiles.length ? h('div', { key: 'f', className: '__dk_editsection' }, [
                h('div', { key: 'h', className: '__dk_editsectionh' }, [
@@ -2648,19 +2585,22 @@ window.__ModuleLoader__.load({
                onClick: isLong ? () => setExpanded(open ? '' : n.id) : null,
                style: isLong ? { cursor: 'pointer' } : null,
                title: isLong && !open ? '点一下展开全文' : null,
-             }, mark ? highlight(previewText, mark) : previewText) : null,
+             }, [
+               n.pinned ? h('span', { key: 'pin', className: '__dk_pinico', title: '已置顶' }, h(Ico, { name: 'pin', size: 12 })) : null,
+               mark ? highlight(previewText, mark) : previewText,
+             ]) : null,
              filesOf(n).length
                ? h(FileGrid, { key: 'fg', files: filesOf(n), onOpen: (f) => setViewing(f) })
                : null,
              h('div', { key: 'm', className: '__dk_imeta' }, [
                h('span', { key: 'd' }, fmtWhen(n.updatedAt)),
-               filesOf(n).length ? h('span', { key: 'fc' }, filesOf(n).length + ' 个附件') : null,
+               filesOf(n).length ? h('span', { key: 'fc' }, '· ' + filesOf(n).length + ' 个附件') : null,
                // 在垃圾箱里:说清楚什么时候会被自动清掉
                (state.trash || []).find((t) => t.kind === 'note' && t.id === n.id)
-                 ? h('span', { key: 'tl', className: '__dk_expire' }, daysText((state.trash || []).find((t) => t.kind === 'note' && t.id === n.id).daysLeft))
+                 ? h('span', { key: 'tl', className: '__dk_expire' }, '· ' + daysText((state.trash || []).find((t) => t.kind === 'note' && t.id === n.id).daysLeft))
                  : null,
-               isLong && !open ? h('span', { key: 'sz' }, n.text.length + ' 字') : null,
-               ...(n.tags || []).map((tag) => h('span', { key: tag, className: '__dk_tag' }, tag)),
+               isLong && !open ? h('span', { key: 'sz' }, '· ' + n.text.length + ' 字') : null,
+               (n.tags && n.tags.length) ? h('span', { key: 'tags', className: '__dk_tag' }, '· ' + n.tags.join(' · ')) : null,
              ]),
              h('div', { key: 'act', className: '__dk_iact __dk_iact--bar' }, [
                h('button', {
@@ -2697,7 +2637,21 @@ window.__ModuleLoader__.load({
      // ---- 垃圾箱视图 ----
      if (view === 'trash') {
        const list = buckets.trash.filter(hit)
-       return h(React.Fragment, null, [
+       return h('div', {
+       onPaste: !openAdd && !editing ? (e) => {
+         const src = clipboardImage(e.clipboardData)
+         if (!src) return
+         e.preventDefault(); e.stopPropagation()
+         addPaste(src, 'draft')
+       } : undefined,
+       onDragOver: !openAdd && !editing ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+       onDrop: !openAdd && !editing ? (e) => {
+         const files = filesFromDataTransfer(e.dataTransfer)
+         if (!files.length) return
+         e.preventDefault(); e.stopPropagation()
+         addFiles(files, null, 'draft')
+       } : undefined,
+     }, [
          h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
            h('input', { key: 'i', className: '__dk_input', placeholder: '搜索垃圾箱…', value: q, onChange: (e) => setQ(e.target.value) }),
            q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
@@ -2715,7 +2669,21 @@ window.__ModuleLoader__.load({
        ])
      }
 
-     return h(React.Fragment, null, [
+     return h('div', {
+       onPaste: !openAdd && !editing ? (e) => {
+         const src = clipboardImage(e.clipboardData)
+         if (!src) return
+         e.preventDefault(); e.stopPropagation()
+         addPaste(src, 'draft')
+       } : undefined,
+       onDragOver: !openAdd && !editing ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+       onDrop: !openAdd && !editing ? (e) => {
+         const files = filesFromDataTransfer(e.dataTransfer)
+         if (!files.length) return
+         e.preventDefault(); e.stopPropagation()
+         addFiles(files, null, 'draft')
+       } : undefined,
+     }, [
        // 搜索在最上面:人找东西第一反应是搜
        h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
          h('input', {
@@ -2727,7 +2695,7 @@ window.__ModuleLoader__.load({
          q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空搜索', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
        ])),
        kw ? h('div', { key: 'qh', className: '__dk_qhint' }, '「' + q.trim() + '」· 命中 ' + (found ? found.total : 0) + ' 条') : null,
-       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null) }),
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
        h('div', { key: 'bar', className: '__dk_toolbar' }, [
          h('button', { key: 'a', className: '__dk_btn p', onClick: () => setOpenAdd((v) => !v) }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), openAdd ? ' 收起' : ' 新便签']),
          h('button', {
@@ -2877,7 +2845,10 @@ window.__ModuleLoader__.load({
        kw ? null : (buckets.active.length === 0 && buckets.long.length === 0
          ? h('div', { key: 'e', className: '__dk_empty' }, [
            h('div', { key: 't', className: '__dk_emptytitle' }, '还没有便签'),
-           h('div', { key: 'h', className: '__dk_note' }, '点「新便签」写一条;或者在首页说一句「把这段存起来」。'),
+           h('div', { key: 'h', className: '__dk_note' }, '点「新便签」写一条,或直接在页面上 Ctrl+V 贴一张截图。'),
+           !openAdd ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'nw', className: '__dk_btn', onClick: () => setOpenAdd(true) }, '写一条便签'),
+           ]) : null,
          ])
          : null),
 
@@ -2997,7 +2968,7 @@ window.__ModuleLoader__.load({
     * card(网页页):图标 / 标题 / 域名一行,底下固定留三行简介的版面 ——
     *   收藏网页是为了记住「它是干嘛的」,简介不够看就等于没存。
     */
-   function LinkTile({ l, run, onEdit, notify, favicons, card }) {
+   function LinkTile({ l, run, onEdit, notify, favicons, card, query }) {
      const custom = String(l.icon || '').trim()
      const img = isImageIcon(custom) ? custom : ''
      const emoji = custom && !img ? custom : ''
@@ -3020,7 +2991,7 @@ window.__ModuleLoader__.load({
            onError: () => setIconFailed(true),
          })
          : h('span', { key: 'c', className: '__dk_appchar', style: (custom || emoji) ? { fontSize: '22px' } : null }, emoji || linkInitial(l)),
-       l.pinned ? h('span', { key: 'p', className: '__dk_apppin' }, '★') : null,
+       l.pinned ? h('span', { key: 'p', className: '__dk_apppin', title: '已置顶' }, h(Ico, { name: 'pin', size: 11 })) : null,
      ])
 
      if (!card) {
@@ -3036,7 +3007,7 @@ window.__ModuleLoader__.load({
        h('div', { key: 'top', className: '__dk_cardtop' }, [
          icon,
          h('div', { key: 'tx', className: '__dk_cardtext' }, [
-           h('div', { key: 'n', className: '__dk_appname', title: '打开 ' + l.url, onClick: () => openLink(run, l, notify) }, l.title),
+           h('div', { key: 'n', className: '__dk_appname', title: '打开 ' + l.url, onClick: () => openLink(run, l, notify) }, query ? highlight(l.title, query) : l.title),
            h('div', { key: 'u', className: '__dk_cardhost', title: l.url }, linkHost(l.url)),
          ]),
        ]),
@@ -3049,19 +3020,53 @@ window.__ModuleLoader__.load({
      )
    }
 
-   function LinksPage({ state, run, notify }) {
+   const LINK_PRESET_GROUPS = ['AI 工具', '开发代码', '设计素材', '网络工具', '效率工具', '影音娱乐', '学习资讯']
+
+   function LinksPage({ state, run, notify, focus }) {
      const links = state.links || []
      const trashed = state.trashedLinks || []
      const groups = (state.linkGroups && state.linkGroups.groups) || []
      const ungrouped = (state.linkGroups && state.linkGroups.ungrouped) || 0
      const [group, setGroup] = useState('')          // '' = 全部
+     const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+     }, [focus && focus.query])
      const [view, setView] = useState('all')         // all | trash
      const [busySave, setBusySave] = useState(false)  // 保存中:按钮换字,挡住连点两个「新网页」
+     const [busyGroup, setBusyGroup] = useState(false)
      const [form, setForm] = useState(null)          // { id?, title, url, group, icon }
      const say = (text, undo) => { if (notify) notify(text, undo) }
      const favicons = !!(state.settings && state.settings.linkFavicons)
+     const groupChoices = Array.from(new Set([...groups.map((g) => g.name), ...LINK_PRESET_GROUPS])).slice(0, 8)
+     const canAutoGroup = links.length > 0 && (
+       ungrouped > 0 || links.some((l) => /^(?:github|gitlab)(?:\.com)?$/i.test(String(l.title || '').trim()))
+     )
+     const autoGroup = async () => {
+       if (busyGroup) return
+       setBusyGroup(true)
+       try {
+         const body = await run('link.autoGroup', {})
+         if (!writeOk(body)) { say('自动分类没跑通,再试一次'); return }
+         const r = body.result || {}
+         if (r.changed > 0) {
+           const parts = []
+           if (r.grouped) parts.push('归类 ' + r.grouped + ' 个')
+           if (r.retitled) parts.push('补全标题 ' + r.retitled + ' 个')
+           say('已智能整理:' + (parts.join(' · ') || ('更新 ' + r.changed + ' 个网页')))
+         } else {
+           say('所有网页都已经按功能归类好了')
+         }
+       } finally { setBusyGroup(false) }
+     }
 
-     const shown = links.filter((l) => !group || (group === '\u0000' ? !l.group : l.group === group))
+     const ql = q.trim().toLowerCase()
+     const variants = ql ? searchVariants(ql) : []
+     const shown = links.filter((l) => {
+       if (group && (group === '\u0000' ? !!l.group : l.group !== group)) return false
+       if (ql && !searchMatch(l.title, variants) && !searchMatch(l.url, variants) && !searchMatch(l.note, variants) && !searchMatch(l.group, variants)) return false
+       return true
+     })
 
      const startAdd = () => setForm({ title: '', url: '', group: group && group !== '\u0000' ? group : '', icon: '', note: '', pinned: false })
      const startEdit = (l) => setForm({ id: l.id, title: l.title, url: l.url, group: l.group, icon: l.icon || '', note: l.note || '', pinned: !!l.pinned })
@@ -3115,8 +3120,26 @@ window.__ModuleLoader__.load({
      }
 
      return h(React.Fragment, null, [
+       links.length >= 4 || ql
+         ? h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
+           h('input', {
+             key: 'i', className: '__dk_input', type: 'search',
+             placeholder: '搜网页标题、网址或备注…', value: q,
+             onChange: (e) => setQ(e.target.value),
+             onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setQ('') } },
+           }),
+           q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
+         ]))
+         : null,
        h('div', { key: 'bar', className: '__dk_toolbar' }, [
          h('button', { key: 'a', className: '__dk_btn p', onClick: startAdd }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), ' 新网页']),
+         canAutoGroup
+           ? h('button', {
+             key: 'ag', className: '__dk_btn', disabled: busyGroup,
+             title: '按功能用途自动归类未分类网页,并补全 GitHub 仓库名',
+             onClick: autoGroup,
+           }, [h(Ico, { key: 'i', name: 'grid', size: 13 }), busyGroup ? ' 归类中…' : ' 智能分类'])
+           : null,
          h('span', { key: 'h', className: '__dk_hint' }, links.length + ' 个 · ' + groups.length + ' 个分类'),
        ]),
 
@@ -3134,25 +3157,36 @@ window.__ModuleLoader__.load({
              onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
            }),
            h('input', {
-             key: 'g2', className: '__dk_input', placeholder: '分类(可选,如「工作」「工具」)', list: '__dk_groups',
+             key: 'g2', className: '__dk_input', placeholder: '分类(可选,如「工作」「工具」)',
              value: form.group, onChange: (e) => setForm((f) => ({ ...f, group: e.target.value })),
              onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
            }),
-           h('datalist', { key: 'dl', id: '__dk_groups' }, groups.map((g) => h('option', { key: g.name, value: g.name }))),
+           h('div', { key: 'gp', className: '__dk_collpick' }, [
+             h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选'),
+             ...groupChoices.map((name) => h('button', {
+               key: 'g-' + name, type: 'button',
+               className: '__dk_collbtn' + (String(form.group || '').trim() === name ? ' on' : ''),
+               onClick: () => setForm((f) => ({ ...f, group: name })),
+             }, name)),
+             String(form.group || '').trim()
+               ? h('button', { key: 'clr', type: 'button', className: '__dk_collclear', onClick: () => setForm((f) => ({ ...f, group: '' })) }, '清空')
+               : null,
+           ]),
            h('input', {
              key: 'i', className: '__dk_input', placeholder: '图标(可选:一个 emoji,或图片地址)',
              value: form.icon, onChange: (e) => setForm((f) => ({ ...f, icon: e.target.value })),
            }),
            h('textarea', {
              key: 'nt', className: '__dk_input __dk_textarea', rows: 3,
-             placeholder: '简介(可选,两三行:这站用来干什么、什么时候会想起它)。卡片上留三行位置',
+             placeholder: '简介(可选,Ctrl/Cmd+Enter 保存)。卡片上留三行位置',
              value: form.note || '', onChange: (e) => setForm((f) => ({ ...f, note: e.target.value })),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } },
            }),
            h('div', { key: 'pin', className: '__dk_groupchips', style: { padding: '2px 0 0' } }, [
              h('button', {
                key: 'p', className: '__dk_chip' + (form.pinned ? ' on' : ''),
                onClick: () => setForm((f) => ({ ...f, pinned: !f.pinned })),
-             }, (form.pinned ? '★ ' : '☆ ') + '置顶'),
+             }, [h(Ico, { key: 'i', name: 'pin', size: 12 }), form.pinned ? ' 已置顶' : ' 置顶']),
            ]),
            form.id ? h(MoveChips, { key: 'mv', kind: 'link', id: form.id, run, notify: (t) => { setForm(null); say(t) } }) : null,
          ]),
@@ -3173,13 +3207,20 @@ window.__ModuleLoader__.load({
 
        shown.length
          ? h('div', { key: 'grid', className: '__dk_grid __dk_grid--links' }, shown.map((l) => h(LinkTile, {
-           key: l.id, l, run, notify, favicons, onEdit: startEdit, card: true,
+           key: l.id, l, run, notify, favicons, onEdit: startEdit, card: true, query: q.trim(),
          })))
          : h('div', { key: 'e', className: '__dk_empty' }, [
-           h('div', { key: 't', className: '__dk_emptytitle' }, links.length ? '这个分类还是空的' : '还没有收藏网页'),
-           h('div', { key: 'h', className: '__dk_note' }, links.length
-             ? '点「新网页」加一个,或者在上面把这条的分类改掉。'
-             : '点「新网页」手动加;也可以在首页说一句「收藏 https://example.com 分类:工具」。'),
+           h('div', { key: 't', className: '__dk_emptytitle' }, ql ? '没找到匹配的网页' : (links.length ? '这个分类还是空的' : '还没有收藏网页')),
+           h('div', { key: 'h', className: '__dk_note' }, ql
+             ? '换个关键词试试,或清空搜索看全部。'
+             : (links.length
+               ? '点「新网页」加一个,或者在上面把这条的分类改掉。'
+               : '点「新网页」手动加;也可以在首页说一句「收藏 https://example.com 分类:工具」。')),
+           !form ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             ql
+               ? h('button', { key: 'rs', className: '__dk_btn', onClick: () => setQ('') }, '清空搜索')
+               : h('button', { key: 'nw', className: '__dk_btn', onClick: startAdd }, '收藏一个网页'),
+           ]) : null,
          ]),
 
        h('div', { key: 'foot', className: '__dk_foot' }, [
@@ -3192,6 +3233,7 @@ window.__ModuleLoader__.load({
    // ---------------------------------------------------------------- 保险库页
    /** 明文在屏幕上停留多久自动收起。人看一眼就够,不该一直亮着。 */
    const VAULT_HIDE_MS = 30000
+   const VAULT_PRESET_COLLECTIONS = ['谷歌账号', '梯子订阅', 'AI 与 API', '开发与云', '网盘与资源', '邮箱与社交']
 
    /** 把解密后的条目摊平成一整段文本,给编辑用。 */
    function secretText(entry) {
@@ -3223,6 +3265,9 @@ window.__ModuleLoader__.load({
      const [moving, setMoving] = useState('')
      const [openAdd, setOpenAdd] = useState(false)
      const [busySave, setBusySave] = useState(false)   // 加密写盘也是异步的:给个「保存中…」,别连点两次
+     const [busyFile, setBusyFile] = useState(false)
+     const [busyOrg, setBusyOrg] = useState(false)
+     const [dropOver, setDropOver] = useState('')      // '' | 'add' | 'edit'
      const [title, setTitle] = useState('')
      const [body, setBody] = useState('')
      const [addCollection, setAddCollection] = useState('')
@@ -3233,14 +3278,16 @@ window.__ModuleLoader__.load({
      const [dragging, setDragging] = useState('')
      const [dragOver, setDragOver] = useState('')
      const [revealed, setRevealed] = useState({})
-     const [editing, setEditing] = useState(null)   // { id, title, body, collection }
+     const [editing, setEditing] = useState(null)   // { id, title, body, collection, files, removed, added }
      const [draftFiles, setDraftFiles] = useState([])
      const [viewing, setViewing] = useState(null)
      const filePicker = useRef(null)
+     const editPicker = useRef(null)
      const timers = useRef({})
      const secrets = state.secrets || []
      const say = (text, undo) => { if (notify) notify(text, undo) }
      const groups = secretCollections(secrets)
+     const collChoices = Array.from(new Set([...groups.list.map((g) => g.name), ...VAULT_PRESET_COLLECTIONS])).slice(0, 8)
      const collParam = collection === '\u0000' ? '' : collection
      const dragEnabled = !q.trim() && collection !== ''
      // 合集少时全铺开;多了先收一部分,把「全部/未分类」和常用入口留在第一屏。
@@ -3262,18 +3309,18 @@ window.__ModuleLoader__.load({
      // 切换合集/搜索时回到第一页,别让人看见「显示更多」后面接着旧列表
      useEffect(() => { setLimit(30) }, [collection, q])
 
-     // 不逼用户拆字段:想怎么记就怎么记,整段加密
+     // 不逼用户拆字段:支持直接贴分栏卡密 / 键值行 / 自由文本,后台自动结构化并整段加密
      const add = async () => {
-       if (!title.trim() && !draftFiles.length) return
+       if ((!title.trim() && !draftFiles.length) || busySave || busyFile) return
        setBusySave(true)
        try {
-         const body = await run('secret.add', {
+         const res = await run('secret.add', {
            title: title.trim() || '未命名条目', body,
            collection: addCollection.trim(),
            files: draftFiles.map((f) => f.id),
          })
          // 加密写盘失败时别清空表单:内容只在输入框里,清掉就找不回来了
-         if (!writeOk(body)) { say('没存上,内容还在这里,再点一次加密保存'); return }
+         if (!writeOk(res)) { say('没存上,内容还在这里,再点一次加密保存'); return }
          setTitle(''); setBody(''); setAddCollection(''); setDraftFiles([]); setOpenAdd(false)
          say('已加密保存')
        } finally { setBusySave(false) }
@@ -3282,38 +3329,125 @@ window.__ModuleLoader__.load({
        if (!metas || !metas.length) return
        setDraftFiles((cur) => [...cur, ...metas].slice(0, 12))
        setOpenAdd(true)
-       setAddCollection(collection && collection !== '\u0000' ? collection : '')
+       setAddCollection((cur) => cur || (collection && collection !== '\u0000' ? collection : ''))
      }
-     /** 保险库的附件:落盘前整块加密,点「显示」之后才列出来。 */
+     /** 保险库的附件:落盘前直接走 AES-256-GCM 加密,不留明文临时文件。 */
      const addFiles = async (list) => {
        const picked = Array.from(list || []).slice(0, 8)
        if (!picked.length) return
+       setBusyFile(true)
        try {
-         const metas = []
-         for (const f of picked) metas.push(await uploadFile(f, shotName(f)))
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, pickFileName(f), { secret: true })))
          attachMetas(metas)
        } catch (e) { say('没存上:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
      }
      /** 和便签一样:文件优先,其次 data URL / 网页图片;本地路径只提示,不粘文字。 */
      const addPaste = async (src) => {
        if (!src) return
        if (src.files) return addFiles(src.files)
        if (src.localPath) { setOpenAdd(true); say(LOCAL_PASTE_TIP); return }
+       setBusyFile(true)
        try {
          let meta = null
          if (src.dataUrl) {
            const file = await fileFromDataUrl(src.dataUrl)
-           meta = await uploadFile(file, shotName(file))
+           meta = await uploadFile(file, shotName(file), { secret: true })
          } else if (src.url) {
-           meta = await uploadFromUrl(src.url)
+           meta = await uploadFromUrl(src.url, { secret: true })
          }
          attachMetas(meta ? [meta] : [])
        } catch (e) { say('图片没贴进来:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const dropDraftFile = (f) => {
+       setDraftFiles((cur) => cur.filter((x) => x.id !== f.id))
+       if (f && f.id) run('file.delete', { id: f.id })
+     }
+     const cancelAdd = () => {
+       for (const f of draftFiles) { if (f && f.id) run('file.delete', { id: f.id }) }
+       setDraftFiles([])
+       setOpenAdd(false)
+     }
+     const addEditFiles = async (list) => {
+       const picked = Array.from(list || []).slice(0, 8)
+       if (!picked.length) return
+       setBusyFile(true)
+       try {
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, pickFileName(f), { secret: true })))
+         setEditing((cur) => cur ? {
+           ...cur,
+           files: [...(cur.files || []), ...metas].slice(0, 12),
+           added: [...(cur.added || []), ...metas.map((m) => m.id)],
+         } : cur)
+       } catch (e) { say('没存上:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const addEditPaste = async (src) => {
+       if (!src) return
+       if (src.files) return addEditFiles(src.files)
+       if (src.localPath) { say(LOCAL_PASTE_TIP); return }
+       setBusyFile(true)
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file), { secret: true })
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url, { secret: true })
+         }
+         if (meta) {
+           setEditing((cur) => cur ? {
+             ...cur,
+             files: [...(cur.files || []), meta].slice(0, 12),
+             added: [...(cur.added || []), meta.id],
+           } : cur)
+         }
+       } catch (e) { say('图片没贴进来:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const dropEditFile = (f) => {
+       if (!f || !f.id) return
+       setEditing((cur) => {
+         if (!cur) return cur
+         const isNew = (cur.added || []).includes(f.id)
+         if (isNew) run('file.delete', { id: f.id })
+         return {
+           ...cur,
+           files: (cur.files || []).filter((x) => x.id !== f.id),
+           added: (cur.added || []).filter((id) => id !== f.id),
+           removed: isNew ? (cur.removed || []) : [...(cur.removed || []), f.id],
+         }
+       })
+     }
+     const cancelEdit = () => {
+       if (editing && editing.added) {
+         for (const id of editing.added) run('file.delete', { id })
+       }
+       setEditing(null)
+     }
+     const autoOrganize = async () => {
+       if (busyOrg) return
+       setBusyOrg(true)
+       try {
+         const res = await run('secret.autoOrganize', {})
+         if (!writeOk(res)) { say('整理失败,请再试一次'); return }
+         const r = res.result || {}
+         if (r.changed > 0) {
+           const parts = []
+           if (r.grouped) parts.push('归类 ' + r.grouped + ' 条')
+           if (r.retitled) parts.push('修正标题 ' + r.retitled + ' 条')
+           if (r.restructured) parts.push('拆分字段 ' + r.restructured + ' 条')
+           say('已智能整理:' + (parts.join(' · ') || ('整理 ' + r.changed + ' 条')))
+         } else {
+           say('保险库条目都已经整理得很整齐了')
+         }
+       } finally { setBusyOrg(false) }
      }
      const startAdd = () => {
-       const next = !openAdd
-       setOpenAdd(next)
-       if (next) setAddCollection(collection && collection !== '\u0000' ? collection : '')
+       if (openAdd) { cancelAdd(); return }
+       setOpenAdd(true)
+       setAddCollection(collection && collection !== '\u0000' ? collection : '')
      }
      const hide = (id) => {
        if (timers.current[id]) { clearTimeout(timers.current[id]); delete timers.current[id] }
@@ -3381,23 +3515,40 @@ window.__ModuleLoader__.load({
        return () => clearTimeout(t)
      }, [focus && focus.secretId])
 
-     /** 合集输入框下面的快捷入口:比原生 datalist 的下拉更稳,也不会盖住正文。 */
+     /** 合集输入框下面的快捷入口:合并已有合集与常用预设,点一下直接选。 */
      const collectionSuggest = (value, onChange) => h('div', { className: '__dk_collpick' }, [
-       groups.list.length
-         ? h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选')
-         : h('span', { key: 'l', className: '__dk_hint' }, '还没有合集,填一个名字就会出现在这里'),
-       ...groups.list.slice(0, 6).map((g) => h('button', {
-         key: 'g-' + g.name, type: 'button',
-         className: '__dk_collbtn' + (String(value || '').trim() === g.name ? ' on' : ''),
-         onClick: () => onChange(g.name),
-       }, g.name)),
+       h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选'),
+       ...collChoices.map((name) => h('button', {
+         key: 'g-' + name, type: 'button',
+         className: '__dk_collbtn' + (String(value || '').trim() === name ? ' on' : ''),
+         onClick: () => onChange(name),
+       }, name)),
        String(value || '').trim()
          ? h('button', { key: 'clear', type: 'button', className: '__dk_collclear', onClick: () => onChange('') }, '清空')
          : null,
      ])
 
+     const saveEdit = async () => {
+       if (!editing || busySave || busyFile || !editing.title.trim()) return
+       if (!String(editing.body || '').trim() && !(editing.files && editing.files.length)) return
+       setBusySave(true)
+       try {
+         const res = await run('secret.update', {
+           query: editing.id,
+           title: editing.title.trim(),
+           body: editing.body,
+           collection: String(editing.collection || '').trim(),
+           files: (editing.files || []).map((f) => f.id),
+           removeFiles: editing.removed || [],
+         })
+         if (!writeOk(res)) { say('没存上,内容还在编辑框里,再点一次保存'); return }
+         setEditing(null)
+         say('已更新并重新加密')
+       } finally { setBusySave(false) }
+     }
+
      return h(React.Fragment, null, [
-       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null) }),
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
        h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
          h('input', {
            key: 'i', className: '__dk_input', placeholder: '搜保险库标题或合集…', value: q,
@@ -3415,13 +3566,20 @@ window.__ModuleLoader__.load({
          h('div', { key: 'a', className: '__dk_vaultacts' }, [
            h('button', { key: 'a', className: '__dk_btn p', onClick: startAdd }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), openAdd ? ' 收起' : ' 新条目']),
            h('button', {
-             key: 'af', className: '__dk_btn', title: '给新条目加附件(截图/文件,和正文一起加密)',
+             key: 'af', className: '__dk_btn', title: '给新条目加附件(截图/文件,落盘即加密)',
              onClick: () => {
                setOpenAdd(true)
-               setAddCollection(collection && collection !== '\u0000' ? collection : '')
+               setAddCollection((cur) => cur || (collection && collection !== '\u0000' ? collection : ''))
                setTimeout(() => filePicker.current && filePicker.current.click(), 30)
              },
            }, [h(Ico, { key: 'i', name: 'image', size: 13 }), ' 附件']),
+           secrets.length
+             ? h('button', {
+               key: 'org', className: '__dk_btn', disabled: busyOrg,
+               title: '自动归类未分类条目、修正卡密模板脏标题并拆分可复制字段',
+               onClick: autoOrganize,
+             }, [h(Ico, { key: 'i', name: 'grid', size: 13 }), busyOrg ? ' 整理中…' : ' 智能整理'])
+             : null,
          ]),
        ]),
        h('div', { key: 'chips', className: '__dk_groupchips' }, [
@@ -3439,16 +3597,40 @@ window.__ModuleLoader__.load({
        h('div', { key: 'hint', className: '__dk_hint __dk_vaultsort' }, dragEnabled
          ? '拖动手柄上下排序;手机上可用 ↑↓ 按钮'
          : collection ? '清空搜索后可拖拽排序' : '选一个合集后可拖拽排序'),
-       editing ? h('div', { key: 'edit', className: '__dk_form', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(null) } }, }, [
+       editing ? h('div', {
+         key: 'edit', className: '__dk_form' + (dropOver === 'edit' ? ' __dk_drop_on' : ''),
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelEdit() } },
+         onPaste: (e) => {
+           const src = clipboardImage(e.clipboardData)
+           if (!src) return
+           e.preventDefault(); e.stopPropagation()
+           addEditPaste(src)
+         },
+         onDragOver: (e) => {
+           if (!filesFromDataTransfer(e.dataTransfer).length) return
+           e.preventDefault(); e.stopPropagation()
+           if (dropOver !== 'edit') setDropOver('edit')
+         },
+         onDragLeave: (e) => {
+           if (dropOver === 'edit' && !e.currentTarget.contains(e.relatedTarget)) setDropOver('')
+         },
+         onDrop: (e) => {
+           const files = filesFromDataTransfer(e.dataTransfer)
+           setDropOver('')
+           if (!files.length) return
+           e.preventDefault(); e.stopPropagation()
+           addEditFiles(files)
+         },
+       }, [
          h('div', { key: 'g', className: '__dk_group' }, [
-           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑条目'), h('span', { key: 'b' }, '保存后重新加密')]),
+           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑条目'), h('span', { key: 'b' }, '保留字段结构 · 保存后重新加密')]),
            h('input', {
              key: 't', className: '__dk_input', autoFocus: true,
              value: editing.title,
              onChange: (e) => setEditing((cur) => ({ ...cur, title: e.target.value })),
            }),
            h('input', {
-             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「梯子订阅」)',
+             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「谷歌账号」「梯子订阅」)',
              value: editing.collection || '',
              onChange: (e) => setEditing((cur) => ({ ...cur, collection: e.target.value })),
            }),
@@ -3458,30 +3640,41 @@ window.__ModuleLoader__.load({
              style: { resize: 'vertical', fontFamily: 'inherit' },
              value: editing.body,
              onChange: (e) => setEditing((cur) => ({ ...cur, body: e.target.value })),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit() } },
            }),
-           h('div', { key: 'tip', className: '__dk_gtip' }, '整段替换原内容(字段会合并成一段文本),标题可以单独改。'),
+           h('div', { key: 'tip', className: '__dk_gtip' }, '支持「字段: 值」或「邮箱----密码----辅助邮箱----2FA」格式,保存后自动拆分可一键复制;可直接贴图加附件,Ctrl/Cmd+Enter 保存。'),
          ]),
+         h('input', {
+           key: 'efi', ref: editPicker, type: 'file', multiple: true, style: { display: 'none' },
+           onChange: (e) => { addEditFiles(e.target.files); e.target.value = '' },
+         }),
+         ((editing.files && editing.files.length) || busyFile)
+           ? h('div', { key: 'edf', className: '__dk_draftfiles' }, [
+             h(FileGrid, {
+               key: 'g',
+               files: busyFile ? (editing.files || []).concat([{ id: '__dk_ebusy', name: '加密上传中…', uploading: true }]) : (editing.files || []),
+               onRemove: (f) => { if (!f.uploading) dropEditFile(f) },
+               onOpen: (f) => { if (!f.uploading) setViewing(f) },
+             }),
+             h('div', { key: 'h', className: '__dk_hint' }, (editing.files || []).length + ' 个加密附件'),
+           ])
+           : null,
          h('div', { key: 'r', className: '__dk_frow' }, [
            h('button', {
-             key: 's', className: '__dk_btn p', disabled: busySave || !editing.title.trim() || !String(editing.body || '').trim(),
-             onClick: async () => {
-               setBusySave(true)
-               try {
-                 const body = await run('secret.update', {
-                   query: editing.id, title: editing.title.trim(), body: editing.body,
-                   collection: String(editing.collection || '').trim(),
-                 })
-                 if (!writeOk(body)) { say('没存上,内容还在编辑框里,再点一次保存'); return }
-                 setEditing(null)
-                 say('已更新并重新加密')
-               } finally { setBusySave(false) }
-             },
+             key: 's', className: '__dk_btn p',
+             disabled: busySave || busyFile || !editing.title.trim() || (!String(editing.body || '').trim() && !(editing.files && editing.files.length)),
+             onClick: saveEdit,
            }, busySave ? '保存中…' : '保存'),
-           h('button', { key: 'c', className: '__dk_btn', onClick: () => setEditing(null) }, '取消'),
+           h('button', {
+             key: 'af', type: 'button', className: '__dk_btn', disabled: busyFile,
+             onClick: () => editPicker.current && editPicker.current.click(),
+           }, [h(Ico, { key: 'i', name: 'image', size: 13 }), ' 附件']),
+           h('button', { key: 'c', className: '__dk_btn', onClick: cancelEdit }, '取消'),
          ]),
        ]) : null,
        openAdd ? h('div', {
-         key: 'form', className: '__dk_form', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpenAdd(false) } }, 
+         key: 'form', className: '__dk_form' + (dropOver === 'add' ? ' __dk_drop_on' : ''),
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelAdd() } },
          // 保险库里也能直接粘贴截图:截完图 Ctrl+V 就挂在新条目上
          onPaste: (e) => {
            const src = clipboardImage(e.clipboardData)
@@ -3489,23 +3682,31 @@ window.__ModuleLoader__.load({
            e.preventDefault(); e.stopPropagation()
            addPaste(src)
          },
-         onDragOver: (e) => { e.preventDefault() },
+         onDragOver: (e) => {
+           if (!filesFromDataTransfer(e.dataTransfer).length) return
+           e.preventDefault(); e.stopPropagation()
+           if (dropOver !== 'add') setDropOver('add')
+         },
+         onDragLeave: (e) => {
+           if (dropOver === 'add' && !e.currentTarget.contains(e.relatedTarget)) setDropOver('')
+         },
          onDrop: (e) => {
            const files = filesFromDataTransfer(e.dataTransfer)
+           setDropOver('')
            if (!files.length) return
            e.preventDefault(); e.stopPropagation()
            addFiles(files)
          },
        }, [
          h('div', { key: 'g', className: '__dk_group' }, [
-           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '新条目'), h('span', { key: 'b' }, '整段加密')]),
+           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '新条目'), h('span', { key: 'b' }, '自动拆字段 · 整段加密')]),
            h('input', {
              key: 't', className: '__dk_input', autoFocus: true,
-             placeholder: '叫什么(如「家里 WiFi」「备用码」)',
+             placeholder: '叫什么(如「Google 主号」「家里 WiFi」「备用码」)',
              value: title, onChange: (e) => setTitle(e.target.value),
            }),
            h('input', {
-             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「梯子订阅」)',
+             key: 'c', className: '__dk_input', placeholder: '合集(留空可自动识别,如「谷歌账号」「梯子订阅」)',
              value: addCollection,
              onChange: (e) => setAddCollection(e.target.value),
            }),
@@ -3513,28 +3714,30 @@ window.__ModuleLoader__.load({
            h('textarea', {
              key: 'b', className: '__dk_input', rows: 6,
              style: { resize: 'vertical', fontFamily: 'inherit' },
-             placeholder: '想记什么就写什么:\n账号 demo_user 密码 abc123\n或者整段说明、备用码、恢复邮箱…\n不用拆字段,整段加密',
+             placeholder: '想记什么就写什么:\n账号 demo@gmail.com 密码 abc123\n或直接贴卡密: 邮箱----密码----辅助邮箱----2FA密钥\n保存时自动拆分字段并本地加密 (Ctrl/Cmd+Enter 保存)',
              value: body, onChange: (e) => setBody(e.target.value),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } },
            }),
-           h('div', { key: 'tip', className: '__dk_gtip' }, '提交后本地加密落盘,列表里只看到标题;要看内容点「显示」。'),
+           h('div', { key: 'tip', className: '__dk_gtip' }, '提交后本地加密落盘,列表里只看到标题;要看内容点「显示」。支持粘贴截图或拖入文件作为加密附件。'),
          ]),
          h('input', {
            key: 'fi', ref: filePicker, type: 'file', multiple: true, style: { display: 'none' },
            onChange: (e) => { addFiles(e.target.files); e.target.value = '' },
          }),
-         draftFiles.length
+         (draftFiles.length || busyFile)
            ? h('div', { key: 'df', className: '__dk_draftfiles' }, [
              h(FileGrid, {
-               key: 'g', files: draftFiles,
-               onRemove: (f) => setDraftFiles((cur) => cur.filter((x) => x.id !== f.id)),
-               onOpen: (f) => setViewing(f),
+               key: 'g',
+               files: busyFile ? draftFiles.concat([{ id: '__dk_abusy', name: '加密上传中…', uploading: true }]) : draftFiles,
+               onRemove: (f) => { if (!f.uploading) dropDraftFile(f) },
+               onOpen: (f) => { if (!f.uploading) setViewing(f) },
              }),
-             h('div', { key: 'h', className: '__dk_hint' }, draftFiles.length + ' 个附件,和正文一起加密'),
+             h('div', { key: 'h', className: '__dk_hint' }, draftFiles.length + ' 个附件,落盘前已加密'),
            ])
            : null,
          h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', { key: 's', className: '__dk_btn p', disabled: busySave || (!title.trim() && !draftFiles.length), onClick: add }, busySave ? '加密中…' : '加密保存'),
-           h('button', { key: 'c', className: '__dk_btn', onClick: () => setOpenAdd(false) }, '取消'),
+           h('button', { key: 's', className: '__dk_btn p', disabled: busySave || busyFile || (!title.trim() && !draftFiles.length), onClick: add }, busySave ? '加密中…' : '加密保存'),
+           h('button', { key: 'c', className: '__dk_btn', onClick: cancelAdd }, '取消'),
          ]),
        ]) : null,
        shown.length
@@ -3576,8 +3779,14 @@ window.__ModuleLoader__.load({
              ]),
              h('div', { key: 'm', className: '__dk_imeta' }, [
                h('span', { key: 'd' }, fmtWhen(s.updatedAt || s.createdAt)),
-               s.collection && collection !== s.collection ? h('span', { key: 'c', className: '__dk_tag' }, s.collection) : null,
-               revealed[s.id] ? h('span', { key: 't' }, '30 秒后自动收起') : null,
+               s.collection && collection !== s.collection ? h('span', { key: 'c', className: '__dk_tag' }, '· ' + s.collection) : null,
+               revealed[s.id] ? h('span', { key: 't' }, '· 30 秒后自动收起') : null,
+               revealed[s.id] && Object.keys(revealed[s.id].fields || {}).length > 1
+                 ? h('button', {
+                   key: 'ca', type: 'button', className: '__dk_linkbtn',
+                   onClick: () => { if (copySecret(secretText(revealed[s.id]))) say('已复制全部内容,30 秒后自动清空剪贴板') },
+                 }, '· 复制全部')
+                 : null,
              ]),
              h('div', { key: 'act', className: '__dk_iact __dk_iact--bar' }, [
                dragEnabled ? h('button', {
@@ -3595,7 +3804,15 @@ window.__ModuleLoader__.load({
                    const full = await run('secret.get', { query: s.id })
                    if (!full || !full.result) return
                    hide(s.id)
-                   setEditing({ id: s.id, title: s.title, body: secretText(full.result), collection: s.collection || '' })
+                   setEditing({
+                     id: s.id,
+                     title: s.title,
+                     body: secretText(full.result),
+                     collection: s.collection || '',
+                     files: full.result.files || [],
+                     removed: [],
+                     added: [],
+                   })
                  },
                }, h(Ico, { name: 'edit', size: 14 })),
                h('button', {
@@ -3630,6 +3847,9 @@ window.__ModuleLoader__.load({
            h('div', { key: 'h', className: '__dk_note' }, secrets.length
              ? '点「新条目」加一个,或者在上面切回全部。'
              : '点「新条目」把账号密码、备用码整段贴进去,本地加密,不联网。'),
+           !openAdd ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'nw', className: '__dk_btn', onClick: startAdd }, '新增条目'),
+           ]) : null,
          ]),
        shown.length < matched.length
          ? h('div', { key: 'more', className: '__dk_more' }, h('button', {
@@ -3905,107 +4125,150 @@ window.__ModuleLoader__.load({
 
    function Settings({ state, run, sidebarReady }) {
      const s = state.settings || {};
+     const [copiedRoot, setCopiedRoot] = useState(false);
+     const [exportErr, setExportErr] = useState('');
      const update = (newS) => run('settings.update', newS);
+     const copyRoot = () => {
+       if (!state.root) return;
+       if (copy(state.root)) {
+         setCopiedRoot(true);
+         setTimeout(() => setCopiedRoot(false), 1800);
+       }
+     };
      return h(React.Fragment, null, [
-       h('div', { key: 's1', className: '__dk_sec' }, [h('span', { key: 'a' }, '入口'), h('span', { key: 'b' })]),
-       h('div', { key: 'v', className: '__dk_setrow' }, [h('span', { key: 'l' }, '版本'), h('span', { key: 'r', className: '__dk_hint' }, VERSION)]),
-       h('div', { key: 'fab', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '浮标快捷入口'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (floatEnabled(state, sidebarReady) ? ' on' : ''),
-           onClick: () => run('settings.update', { floatFab: !floatEnabled(state, sidebarReady) }),
-         }),
-       ]),
-       h('div', { key: 'entry', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '入口在哪'),
-         h('span', { key: 'r', className: '__dk_hint' }, '主入口是侧边栏的「随手台」标签页(要装 dsh-better-sidebar);另外有会话顶栏图标和 Ctrl/Cmd+Shift+K。浮标默认让位,没装侧栏插件时自动兜底。'),
-       ]),
-       h('div', { key: 'd', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '数据目录'),
-         h('span', { key: 'r', className: '__dk_hint' }, state.root || ''),
-       ]),
-       h('div', { key: 'snd', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '提示音'),
-         h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', { key: 'try', className: '__dk_chip', title: '试听一下', onClick: () => playChime() }, '试听'),
+       h('div', { key: 's1', className: '__dk_sec' }, [h('span', { key: 'a' }, '入口与环境')]),
+       h('div', { key: 'g1', className: '__dk_setgroup' }, [
+         h('div', { key: 'v', className: '__dk_setrow' }, [h('span', { key: 'l' }, '版本'), h('span', { key: 'r', className: '__dk_hint' }, VERSION)]),
+         h('div', { key: 'fab', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '浮标快捷入口'),
            h('button', {
-             key: 'b', className: '__dk_switch' + (s.sound !== false ? ' on' : ''),
-             title: s.sound === false ? '打开提示音' : '关闭提示音',
-             onClick: () => update({ sound: s.sound === false }),
+             key: 'b', className: '__dk_switch' + (floatEnabled(state, sidebarReady) ? ' on' : ''),
+             onClick: () => run('settings.update', { floatFab: !floatEnabled(state, sidebarReady) }),
            }),
          ]),
+         h('div', { key: 'fabhide', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '浮标贴边自动隐藏'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.fabAutoHide !== false ? ' on' : ''),
+             title: '闲置时缩入屏幕边缘,鼠标靠近滑出',
+             onClick: () => update({ fabAutoHide: s.fabAutoHide === false }),
+           }),
+         ]),
+         h('div', { key: 'dball', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '桌面悬浮球 (独立置顶)'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.desktopBall ? ' on' : ''),
+             title: '在系统桌面边缘停靠一个置顶随手球,不依赖浏览器窗口 (Ctrl+Alt+K)',
+             onClick: () => update({ desktopBall: !s.desktopBall }),
+           }),
+         ]),
+         h('div', { key: 'entry', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '入口在哪'),
+           h('span', { key: 'r', className: '__dk_hint' }, '主入口是侧边栏的「随手台」标签页(要装 dsh-better-sidebar);另外有会话顶栏图标和 Ctrl/Cmd+Shift+K。浮标默认让位,没装侧栏插件时自动兜底。'),
+         ]),
+         h('div', { key: 'd', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '数据目录' + (copiedRoot ? ' · 已复制' : '')),
+           h('button', {
+             key: 'r', type: 'button', className: '__dk_copybtn',
+             title: state.root ? '点一下复制路径' : '',
+             onClick: copyRoot,
+           }, state.root || '—'),
+         ]),
        ]),
-       h('div', { key: 'fav', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '网页用网站图标'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (s.linkFavicons ? ' on' : ''),
-           title: s.linkFavicons ? '改回首字色块(不联网)' : '去取网站图标(会联网)',
-           onClick: () => update({ linkFavicons: !s.linkFavicons }),
+
+       h('div', { key: 's1b', className: '__dk_sec' }, [h('span', { key: 'a' }, '提醒与网页')]),
+       h('div', { key: 'g2', className: '__dk_setgroup' }, [
+         h('div', { key: 'snd', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '提示音'),
+           h('div', { key: 'r', className: '__dk_frow', style: { marginTop: 0 } }, [
+             h('button', { key: 'try', className: '__dk_chip', title: '试听一下', onClick: () => playChime() }, '试听'),
+             h('button', {
+               key: 'b', className: '__dk_switch' + (s.sound !== false ? ' on' : ''),
+               title: s.sound === false ? '打开提示音' : '关闭提示音',
+               onClick: () => update({ sound: s.sound === false }),
+             }),
+           ]),
+         ]),
+         h('div', { key: 'm', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '静音提醒'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (state.settings && state.settings.muted ? ' on' : ''),
+             onClick: () => run('settings.update', { muted: !(state.settings && state.settings.muted) }),
+           }),
+         ]),
+         h('div', { key: 'fav', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '网页用网站图标'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.linkFavicons ? ' on' : ''),
+             title: s.linkFavicons ? '改回首字色块(不联网)' : '去取网站图标(会联网)',
+             onClick: () => update({ linkFavicons: !s.linkFavicons }),
+           }),
+         ]),
+         h('div', { key: 'favh', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'r', className: '__dk_hint' },
+             s.linkFavicons
+               ? '现在会去 icons.duckduckgo.com 取图标 —— 等于把域名告诉它。不想联网就关掉,改用「首字 + 按域名算的底色」。'
+               : '关着:用「首字 + 按域名算出来的底色」,不联网也能一眼认。打开才会去第三方取图标。'),
+         ]),
+         h('div', { key: 'h', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '怎么用'),
+           h('span', { key: 'r', className: '__dk_hint' }, '首页说一句话自动分类;要精确控制就点下方对应的分类页手动加。'),
+         ]),
+       ]),
+
+       h('div', { key: 's2', className: '__dk_sec' }, [h('span', { key: 'a' }, '模型')]),
+       h('div', { key: 'g3', className: '__dk_card' }, [
+         h(ModelPicker, {
+           key: 'mp-classify',
+           label: '分类模型(首页说一句话时用)',
+           hint: '选一个纯文字模型即可;它只负责把你的话判成 提醒/便签/保险库。不选就走本地规则。',
+           providerKey: 'classifyProvider',
+           modelKey: 'classifyModel',
+           settings: s, onUpdate: update,
          }),
        ]),
-       h('div', { key: 'favh', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'r', className: '__dk_hint' },
-           s.linkFavicons
-             ? '现在会去 icons.duckduckgo.com 取图标 —— 等于把域名告诉它。不想联网就关掉,改用「首字 + 按域名算的底色」。'
-             : '关着:用「首字 + 按域名算出来的底色」,不联网也能一眼认。打开才会去第三方取图标。'),
-       ]),
-       h('div', { key: 'm', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '静音提醒'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (state.settings && state.settings.muted ? ' on' : ''),
-           onClick: () => run('settings.update', { muted: !(state.settings && state.settings.muted) }),
-         }),
-       ]),
-       h('div', { key: 'h', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '怎么用'),
-         h('span', { key: 'r', className: '__dk_hint' }, '首页说一句话自动分类;要精确控制就点下方对应的分类页手动加。'),
-       ]),
-       h('div', { key: 's2', className: '__dk_sec' }, [h('span', { key: 'a' }, '模型'), h('span', { key: 'b' })]),
-       h(ModelPicker, {
-         key: 'mp-classify',
-         label: '分类模型(首页说一句话时用)',
-         hint: '选一个纯文字模型即可;它只负责把你的话判成 提醒/便签/保险库。不选就走本地规则。',
-         providerKey: 'classifyProvider',
-         modelKey: 'classifyModel',
-         settings: s, onUpdate: update,
-       }),
-       h('div', { key: 's3', className: '__dk_sec' }, [h('span', { key: 'a' }, '数据'), h('span', { key: 'b' })]),
-       h('div', { key: 'cnt', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '现在存了'),
-         h('span', { key: 'r', className: '__dk_hint' },
-           (state.reminderCounts ? state.reminderCounts.active : (state.reminders || []).length) + ' 条提醒 · '
-           + (state.notes || []).filter((n) => !((n.deletedAt || 0) > 0)).length + ' 条便签 · '
-           + (state.links || []).length + ' 个网页 · '
-           + (state.secrets || []).length + ' 条保险库'),
+
+       h('div', { key: 's3', className: '__dk_sec' }, [h('span', { key: 'a' }, '数据与备份')]),
+       h('div', { key: 'g4', className: '__dk_setgroup' }, [
+         h('div', { key: 'cnt', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '现在存了'),
+           h('span', { key: 'r', className: '__dk_hint' },
+             (state.reminderCounts ? state.reminderCounts.active : (state.reminders || []).length) + ' 条提醒 · '
+             + (state.notes || []).filter((n) => !((n.deletedAt || 0) > 0)).length + ' 条便签 · '
+             + (state.links || []).length + ' 个网页 · '
+             + (state.secrets || []).length + ' 条保险库'),
+         ]),
+         h(ImportRow, { key: 'import', run }),
+         h('div', { key: 'bk', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '导出备份'),
+           h('div', { key: 'r', className: '__dk_frow' }, [
+             h('button', {
+               key: 'b', className: '__dk_btn',
+               onClick: async () => {
+                 setExportErr('')
+                 try {
+                   const r = await fetch(API + '/export', { headers: HEAD })
+                   const body = await r.json()
+                   if (!body || !body.ok) throw new Error((body && body.error) || '导出失败')
+                   const text = JSON.stringify(body.backup, null, 2)
+                   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+                   const a = document.createElement('a')
+                   a.href = url
+                   a.download = 'desk-kit-' + new Date().toISOString().slice(0, 10) + '.json'
+                   document.body.appendChild(a)
+                   a.click()
+                   setTimeout(() => { URL.revokeObjectURL(url); a.remove() }, 0)
+                 } catch (e) {
+                   setExportErr('导出没成功:' + (e && e.message ? e.message : e) + ',可稍后重试')
+                 }
+               },
+             }, [h(Ico, { key: 'i', name: 'download', size: 14 }), ' 导出为 JSON']),
+           ]),
+           exportErr ? h('div', { key: 'err', className: '__dk_aerr', role: 'alert' }, exportErr) : null,
+           h('span', { key: 'h', className: '__dk_hint' }, '提醒和便签是明文;保险库导出的是密文,要连 vault.key 一起拷才解得开;附件原件不在 JSON 里,还得拷数据目录的 blobs/。'),
+         ]),
        ]),
        h(CleanupCard, { key: 'cleanup', state, run }),
-       h(ImportRow, { key: 'import', run }),
-       h('div', { key: 'bk', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '导出备份'),
-         h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', {
-             key: 'b', className: '__dk_btn',
-             onClick: async () => {
-               try {
-                 const r = await fetch(API + '/export', { headers: HEAD })
-                 const body = await r.json()
-                 if (!body || !body.ok) throw new Error((body && body.error) || '导出失败')
-                 const text = JSON.stringify(body.backup, null, 2)
-                 const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-                 const a = document.createElement('a')
-                 a.href = url
-                 a.download = 'desk-kit-' + new Date().toISOString().slice(0, 10) + '.json'
-                 document.body.appendChild(a)
-                 a.click()
-                 setTimeout(() => { URL.revokeObjectURL(url); a.remove() }, 0)
-               } catch (e) {
-                 if (window.alert) window.alert('导出没成功:' + (e && e.message ? e.message : e))
-               }
-             },
-           }, [h(Ico, { key: 'i', name: 'download', size: 14 }), ' 导出为 JSON']),
-         ]),
-         h('span', { key: 'h', className: '__dk_hint' }, '提醒和便签是明文;保险库导出的是密文,要连 vault.key 一起拷才解得开;附件原件不在 JSON 里,还得拷数据目录的 blobs/。'),
-       ]),
      ])
    }
 
@@ -4150,7 +4413,7 @@ window.__ModuleLoader__.load({
          }, '完成'),
          h('button', {
            key: 's', className: '__dk_tbtn', title: '晚点再提醒', onClick: () => setMenu((v) => !v),
-         }, menu ? '稍后 ▴' : '稍后 ▾'),
+         }, [h('span', { key: 't' }, '稍后'), h(Ico, { key: 'i', name: menu ? 'chevronUp' : 'chevronDown', size: 12 })]),
          onOpen ? h('button', { key: 'o', className: '__dk_tbtn', title: '打开随手台', onClick: onOpen }, '打开') : null,
        ]),
        menu
@@ -4280,6 +4543,9 @@ window.__ModuleLoader__.load({
      const [fabRect, setFabRect] = useState(null)
      const [panelShift, setPanelShift] = useState({ dx: 0, dy: 0 })
      const shiftTries = useRef(0)
+     const [fabHover, setFabHover] = useState(false)
+     const [fabTucked, setFabTucked] = useState(false)
+     const fabHideTimer = useRef(null)
      const drag = useRef(null)
      const fabEl = useRef(null)
      const panelEl = useRef(null)
@@ -4395,8 +4661,7 @@ window.__ModuleLoader__.load({
       const list = Array.from(files || []).slice(0, 8)
       if (!list.length) return
       try {
-        const metas = []
-        for (const f of list) metas.push(await uploadFile(f, shotName(f)))
+        const metas = await Promise.all(list.map((f) => uploadFile(f, pickFileName(f))))
         await saveMetas(metas)
       } catch (err) {
         showReply('没存上:' + String((err && err.message) || err))
@@ -4592,11 +4857,25 @@ window.__ModuleLoader__.load({
        showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
+     const fabAutoHide = !(state && state.settings && state.settings.fabAutoHide === false)
+     useEffect(() => {
+       if (fabHideTimer.current) { clearTimeout(fabHideTimer.current); fabHideTimer.current = null }
+       if (!fabAutoHide || open || dragging || fabHover) {
+         setFabTucked(false)
+         return undefined
+       }
+       fabHideTimer.current = setTimeout(() => setFabTucked(true), 1500)
+       return () => { if (fabHideTimer.current) { clearTimeout(fabHideTimer.current); fabHideTimer.current = null } }
+     }, [fabAutoHide, open, dragging, fabHover, fab.x, fab.y])
+
      const fabStyle = { left: Math.round(fab.x) + 'px', top: Math.round(fab.y) + 'px' }
+     const fabSide = fab.side === 'left' ? ' __dk_fab--left' : ' __dk_fab--right'
      const fabNode = h('button', {
        key: 'fab', ref: fabEl,
-       className: '__dk_fab' + (dragging ? ' __dk_dragging' : ''),
+       className: '__dk_fab' + fabSide + (dragging ? ' __dk_dragging' : '') + (fabTucked ? ' __dk_fab--tucked' : ''),
        title: '随手台 · 按住可拖动,松手吸边;点一下开合',
+       onPointerEnter: () => setFabHover(true),
+       onPointerLeave: () => setFabHover(false),
        onPointerDown: onFabDown, onPointerMove: onFabMove, onPointerUp: onFabUp, onPointerCancel: onFabUp,
      }, [h(Ico, { key: 'i', name: 'clipboard', size: 21 }), (state ? dueCount(state) : 0) ? h('span', { key: 'b', className: '__dk_badge' }, String(dueCount(state))) : null])
 
@@ -4618,10 +4897,10 @@ window.__ModuleLoader__.load({
      const lv = LEVELS[page] || LEVELS.home
      const body = (() => {
        const notify = showReply
-       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
-       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify })]
+       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
+       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
-       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify })]
+       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify, focus })]
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()
@@ -4848,9 +5127,45 @@ window.__ModuleLoader__.load({
        showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
+     const intake = useCallback(async (files) => {
+       const list = Array.from(files || []).slice(0, 8)
+       if (!list.length) return
+       try {
+         const metas = await Promise.all(list.map((f) => uploadFile(f, pickFileName(f))))
+         const r = await run('note.add', { text: '', files: metas.map((m) => m.id) })
+         if (r && r.result) showReply('已存下 ' + metas.length + ' 个附件,在便签里', { action: 'note.purge', payload: { id: r.result.id } }, null, { label: '便签', title: metas.length + ' 个附件', goPage: 'notes' })
+         else showReply('没存上,再试一次', null, null, { label: '保存失败', tone: 'err' })
+       } catch (err) {
+         showReply('没存上:' + String((err && err.message) || err), null, null, { label: '保存失败', tone: 'err' })
+       }
+     }, [run, showReply])
+
+     const intakePaste = useCallback(async (src) => {
+       if (!src) return
+       if (src.files) return intake(src.files)
+       if (src.localPath) { showReply(LOCAL_PASTE_TIP); return }
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file))
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url)
+         }
+         if (meta) {
+           const r = await run('note.add', { text: '', files: [meta.id] })
+           if (r && r.result) showReply('已存下 1 个附件,在便签里', { action: 'note.purge', payload: { id: r.result.id } }, null, { label: '便签', title: meta.name || '图片附件', goPage: 'notes' })
+           else showReply('没存上,再试一次', null, null, { label: '保存失败', tone: 'err' })
+         }
+       } catch (err) {
+         showReply('图片没贴进来:' + String((err && err.message) || err), null, null, { label: '保存失败', tone: 'err' })
+       }
+     }, [intake, run, showReply])
+
      return h(SidebarView, {
        state, page, seq, reply, err, run, bridge, onRetry: load,
        focus, onGo: go, onCaptureDone, onCaptureFail, onLink,
+       onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
        seed,
@@ -4859,7 +5174,7 @@ window.__ModuleLoader__.load({
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus }) {
+   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
      if (!state) {
@@ -4872,10 +5187,10 @@ window.__ModuleLoader__.load({
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
-       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
-       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify })]
+       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
+       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
-       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify })]
+       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify, focus })]
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()
@@ -4894,7 +5209,22 @@ window.__ModuleLoader__.load({
            fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办')),
        ]),
        h('div', { key: 'nav', className: '__dk_spnav' }, tabs),
-       h('div', { key: 'body', className: '__dk_spbody' }, [
+       h('div', {
+         key: 'body', className: '__dk_spbody',
+         onPaste: onIntakePaste ? (e) => {
+           const src = clipboardImage(e.clipboardData)
+           if (!src) return
+           e.preventDefault()
+           onIntakePaste(src)
+         } : undefined,
+         onDragOver: onIntake ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+         onDrop: onIntake ? (e) => {
+           const files = filesFromDataTransfer(e.dataTransfer)
+           if (!files.length) return
+           e.preventDefault()
+           onIntake(files)
+         } : undefined,
+       }, [
          // 提醒主视觉在右下角提醒坞;这里只留一条紧凑状态条,不重复堆卡片
          h(AlertInline, { key: 'alerts', alerts, run }),
          h(ReplyBar, { key: 'reply', reply, run, onClear: onClearReply, onSay: notify || null, onGo: goTo }),
@@ -5125,12 +5455,12 @@ window.__ModuleLoader__.load({
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, HeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,
      SidebarPage, SidebarView, SidebarIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,
      LinksPage, LinkTile, linkInitial, linkHue, linkHost, MoveChips, ReplyMove, MOVE_TARGETS, PluginCard,
-     FileChip, FileGrid, Lightbox, isImage, fmtSize, extOf, filesFromDataTransfer, shotName,
+     FileChip, FileGrid, Lightbox, isImage, fmtSize, extOf, filesFromDataTransfer, shotName, pickFileName,
      clipboardImage, fileFromDataUrl, uploadFromUrl, LOCAL_PASTE_TIP,
      CleanupCard, daysText, ImportRow,
      AlertDock, AlertCard, AlertInline, DOCK_MAX, DOCK_ROTATE_MS, dockSlice, fmtDay, alertMeta,

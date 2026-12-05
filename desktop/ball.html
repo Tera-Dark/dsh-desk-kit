@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>随手球</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 76px;
+    height: 76px;
+    overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", sans-serif;
+  }
+  .stage {
+    position: relative;
+    width: 76px;
+    height: 76px;
+  }
+
+  /* 拖动靠近屏边时的实时磁吸预判光条:松手前就知道会不会吸附贴边 */
+  .magnet {
+    position: absolute;
+    background: #0071E3;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: 0 0 8px rgba(0, 113, 227, 0.55);
+    transition: opacity 140ms ease;
+  }
+  .magnet.m-right { right: 0; top: 14px; width: 3px; height: 48px; }
+  .magnet.m-left { left: 0; top: 14px; width: 3px; height: 48px; }
+  .magnet.m-top { top: 0; left: 14px; width: 48px; height: 3px; }
+  .magnet.m-bottom { bottom: 0; left: 14px; width: 48px; height: 3px; }
+  body.mag-right .magnet.m-right,
+  body.mag-left .magnet.m-left,
+  body.mag-top .magnet.m-top,
+  body.mag-bottom .magnet.m-bottom { opacity: 0.95; }
+
+  /* 悬浮球本体:双层黑白相交结构(白外细边 + 墨黑表圈 + 高光纯白内芯) */
+  .orb {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    background: linear-gradient(145deg, #2B2B30 0%, #101012 100%);
+    box-shadow:
+      0 0 0 1.5px rgba(255, 255, 255, 0.94),
+      0 6px 12px rgba(0, 0, 0, 0.24),
+      0 2px 4px rgba(0, 0, 0, 0.16);
+    transform-origin: center;
+    transition:
+      left 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease;
+    will-change: left, top, width, height, transform;
+  }
+  .orb.dragging {
+    cursor: grabbing;
+    transition: transform 90ms ease, box-shadow 120ms ease;
+    transform: scale(0.93);
+    box-shadow:
+      0 0 0 1.5px #FFFFFF,
+      0 9px 14px rgba(0, 0, 0, 0.30);
+  }
+
+  /* 加速球感外环动态分段光弧 */
+  .orbit {
+    position: absolute;
+    inset: -3px;
+    width: 54px;
+    height: 54px;
+    pointer-events: none;
+    opacity: 0.45;
+    transition: opacity 180ms ease;
+  }
+  .orbit-ring {
+    transform-origin: 27px 27px;
+    animation: dk-spin 10s linear infinite;
+  }
+  body.hovering .orbit,
+  body.panel-open .orbit { opacity: 0.92; }
+  .orb.dragging .orbit { opacity: 1; }
+  .orb.dragging .orbit-ring { animation-duration: 1.5s; }
+  body.tucked .orbit { opacity: 0; }
+
+  /* 贴边落锁瞬间的脉冲环 */
+  .pulse {
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 2px solid #0071E3;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .orb.dock-flash .pulse {
+    animation: dk-dock-pulse 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* 内层高光白芯 */
+  .core {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 34% 26%, #FFFFFF 0%, #F3F4F7 78%, #E4E6EC 100%);
+    color: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.96),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.08),
+      0 1px 2px rgba(0, 0, 0, 0.36);
+    transition:
+      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms ease;
+  }
+  .ico {
+    transition: transform 180ms ease, opacity 140ms ease;
+  }
+
+  /* 悬停与展开反馈 */
+  body.hovering:not(.tucked) .orb:not(.dragging) {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 1.5px #FFFFFF,
+      0 8px 14px rgba(0, 0, 0, 0.28),
+      0 2px 4px rgba(0, 0, 0, 0.16);
+  }
+  body.panel-open .orb {
+    box-shadow:
+      0 0 0 2px #0071E3,
+      0 0 0 4px rgba(0, 113, 227, 0.22),
+      0 8px 14px rgba(0, 0, 0, 0.24);
+  }
+
+  /* ==================== 0px 无缝贴边 D 形收纳把手 ==================== */
+  /* 窗口紧贴屏边不动,球体在窗口内顺滑收缩并无缝贴合显示器物理边缘 */
+  body.tucked.edge-right .orb {
+    left: 56px;
+    top: 12px;
+    width: 20px;
+    height: 52px;
+    border-radius: 13px 0 0 13px;
+    justify-content: flex-end;
+    box-shadow:
+      -1.5px 0 0 rgba(255, 255, 255, 0.95),
+      0 -1.5px 0 rgba(255, 255, 255, 0.95),
+      0 1.5px 0 rgba(255, 255, 255, 0.95),
+      -3px 2px 10px rgba(0, 0, 0, 0.26);
+  }
+  body.tucked.edge-left .orb {
+    left: 0;
+    top: 12px;
+    width: 20px;
+    height: 52px;
+    border-radius: 0 13px 13px 0;
+    justify-content: flex-start;
+    box-shadow:
+      1.5px 0 0 rgba(255, 255, 255, 0.95),
+      0 -1.5px 0 rgba(255, 255, 255, 0.95),
+      0 1.5px 0 rgba(255, 255, 255, 0.95),
+      3px 2px 10px rgba(0, 0, 0, 0.26);
+  }
+  body.tucked.edge-top .orb {
+    left: 12px;
+    top: 0;
+    width: 52px;
+    height: 20px;
+    border-radius: 0 0 13px 13px;
+    align-items: flex-start;
+    box-shadow:
+      -1.5px 0 0 rgba(255, 255, 255, 0.95),
+      1.5px 0 0 rgba(255, 255, 255, 0.95),
+      0 1.5px 0 rgba(255, 255, 255, 0.95),
+      0 3px 10px rgba(0, 0, 0, 0.26);
+  }
+  body.tucked.edge-bottom .orb {
+    left: 12px;
+    top: 56px;
+    width: 52px;
+    height: 20px;
+    border-radius: 13px 13px 0 0;
+    align-items: flex-end;
+    box-shadow:
+      -1.5px 0 0 rgba(255, 255, 255, 0.95),
+      1.5px 0 0 rgba(255, 255, 255, 0.95),
+      0 -1.5px 0 rgba(255, 255, 255, 0.95),
+      0 -3px 10px rgba(0, 0, 0, 0.26);
+  }
+
+  body.tucked.edge-right .core {
+    width: 13px;
+    height: 38px;
+    border-radius: 8px 0 0 8px;
+    border-right: none;
+  }
+  body.tucked.edge-left .core {
+    width: 13px;
+    height: 38px;
+    border-radius: 0 8px 8px 0;
+    border-left: none;
+  }
+  body.tucked.edge-top .core {
+    width: 38px;
+    height: 13px;
+    border-radius: 0 0 8px 8px;
+    border-top: none;
+  }
+  body.tucked.edge-bottom .core {
+    width: 38px;
+    height: 13px;
+    border-radius: 8px 8px 0 0;
+    border-bottom: none;
+  }
+  body.tucked .ico { opacity: 0; transform: scale(0.4); }
+
+  /* 贴边把手内侧高反差指示条(常态深黑,有待办亮红) */
+  .grip {
+    position: absolute;
+    width: 3.5px;
+    height: 16px;
+    border-radius: 999px;
+    background: #141416;
+    opacity: 0;
+    transition: opacity 180ms ease, background 180ms ease;
+  }
+  body.tucked .grip { opacity: 1; }
+  body.tucked.edge-top .grip,
+  body.tucked.edge-bottom .grip { width: 16px; height: 3.5px; }
+  body.has-due.tucked .grip { background: #D70015; }
+
+  /* 待办角标 */
+  .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #D70015;
+    color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.26);
+    display: none;
+  }
+  .badge.on { display: block; }
+  body.tucked.edge-right .badge { left: -6px; right: auto; top: -4px; }
+  body.tucked.edge-left .badge { right: -6px; left: auto; top: -4px; }
+  body.tucked.edge-top .badge { bottom: -6px; top: auto; right: -4px; }
+  body.tucked.edge-bottom .badge { top: -6px; bottom: auto; right: -4px; }
+
+  @keyframes dk-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes dk-dock-pulse {
+    0% { transform: scale(0.96); opacity: 0.78; }
+    100% { transform: scale(1.34); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .core, .ico, .orbit-ring, .pulse, .magnet { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body class="edge-right">
+  <div class="stage">
+    <div class="magnet m-right"></div>
+    <div class="magnet m-left"></div>
+    <div class="magnet m-top"></div>
+    <div class="magnet m-bottom"></div>
+    <div class="orb" id="orb" title="随手台 · 点击速记，拖动任意摆放或靠边吸附">
+      <svg class="orbit" viewBox="0 0 54 54" fill="none" aria-hidden="true">
+        <g class="orbit-ring">
+          <circle cx="27" cy="27" r="25" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1.25" stroke-dasharray="15 14 5 14" stroke-linecap="round"></circle>
+          <circle cx="27" cy="27" r="25" stroke="#0071E3" stroke-opacity="0.82" stroke-width="1.25" stroke-dasharray="10 70" stroke-dashoffset="16" stroke-linecap="round"></circle>
+        </g>
+      </svg>
+      <div class="pulse"></div>
+      <div class="core">
+        <svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4h6v3H9z"></path>
+          <path d="M8 5H6v16h12V5h-2"></path>
+          <path d="M9 12h6"></path>
+          <path d="M9 16h4"></path>
+        </svg>
+        <div class="grip" aria-hidden="true"></div>
+      </div>
+      <span class="badge" id="badge"></span>
+    </div>
+  </div>
+<script>
+  const api = window.__DK_DESKTOP__
+  const orb = document.getElementById('orb')
+  const badge = document.getElementById('badge')
+  let down = false
+  let lastDockAt = 0
+
+  orb.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    down = true
+    try { orb.setPointerCapture(e.pointerId) } catch {}
+    orb.classList.add('dragging')
+    api.dragStart()
+  })
+  const finishDrag = () => {
+    if (!down) return
+    down = false
+    orb.classList.remove('dragging')
+    api.dragEnd()
+  }
+  orb.addEventListener('pointerup', finishDrag)
+  orb.addEventListener('pointercancel', finishDrag)
+  window.addEventListener('pointerup', finishDrag)
+
+  orb.addEventListener('contextmenu', (e) => {
+    e.preventDefault()
+    api.ballMenu()
+  })
+
+  api.onBallState((s) => {
+    if (!s) return
+    document.body.classList.toggle('dark', !!s.dark)
+    document.body.classList.toggle('tucked', !!s.tucked)
+    document.body.classList.toggle('panel-open', !!s.panelOpen)
+    document.body.classList.toggle('hovering', !!s.hovering)
+    document.body.classList.remove('edge-left', 'edge-right', 'edge-top', 'edge-bottom', 'edge-none')
+    document.body.classList.add('edge-' + (s.edge || 'none'))
+
+    document.body.classList.remove('mag-left', 'mag-right', 'mag-top', 'mag-bottom')
+    if (s.magnetEdge) document.body.classList.add('mag-' + s.magnetEdge)
+
+    if (s.dockAt && s.dockAt !== lastDockAt) {
+      lastDockAt = s.dockAt
+      orb.classList.remove('dock-flash')
+      void orb.offsetWidth
+      orb.classList.add('dock-flash')
+    }
+
+    const due = Number(s.due) || 0
+    document.body.classList.toggle('has-due', due > 0)
+    badge.textContent = due > 99 ? '99+' : String(due)
+    badge.classList.toggle('on', due > 0)
+  })
+</script>
+</body>
+</html>

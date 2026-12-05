@@ -17,6 +17,7 @@ import { localDefineTool } from './tool.js'
 import { parseCapture, describeCapture, parseLeadMin, cleanTitle } from './capture.js'
 import { downloadImage, imageNameFrom } from './paste.js'
 import { recentErrors, recordError } from './errors.js'
+import { createDesktopBridge } from './desktop/bridge-host.js'
 
 /** 版本号只从 package.json 读:不在代码里再写一份,发版时不会三处对不齐。 */
 const PLUGIN_VERSION = (() => {
@@ -66,8 +67,11 @@ function persistParsed(s, parsed, rawText) {
       username: parsed.username,
       password: parsed.password,
       url: parsed.url,
-      // 一句话里认出来的备用码/恢复码当成独立字段存(加密),不要剩在标题里
+      collection: parsed.collection || '',
+      // 一句话里认出来的备用码/恢复码/2FA/辅助邮箱当成独立字段存(加密),不要剩在标题里
       fields: parsed.fields,
+      body: parsed.body,
+      files: Array.isArray(parsed.files) ? parsed.files : undefined,
       note: parsed.note,
     })
     return { parsed, reply: describeCapture(parsed), item, created: { kind: 'secret', id: item.id } }
@@ -97,7 +101,7 @@ function persistParsed(s, parsed, rawText) {
     const reply = (past ? base + ' · 不过这天已经过去了,不会响;要改时间直接编辑它' : base) + later
     return { parsed, reply, item: r, created: { kind: 'reminder', id: r.id, deduped: !!r.deduped } }
   }
-  const note = s.addNote({ text: parsed.text || rawText })
+  const note = s.addNote({ text: parsed.text || rawText, files: Array.isArray(parsed.files) ? parsed.files : undefined })
   const reply = note.deduped
     ? '这条刚才就存过,已经帮你顶到最前面了'
     : parsed.missingTime
@@ -269,20 +273,34 @@ function shouldAskAI(local, text) {
   return TODO_HINT.test(t) || TIME_HINT.test(t) || SECRET_HINT.test(t)
 }
 
-async function applyCaptureSmart(ctx, s, text) {
+async function applyCaptureSmart(ctx, s, text, opts = {}) {
+  const forceKind = opts && typeof opts.forceKind === 'string' ? opts.forceKind : ''
+  const files = Array.isArray(opts && opts.files) ? opts.files : []
+  const rawText = String(text || '').trim()
+  if (!rawText && files.length) {
+    if (forceKind === 'secret') {
+      const item = s.addSecret({ title: '加密图片附件', files })
+      return { parsed: { kind: 'secret', title: item.title, files }, reply: '已加密存进保险库', item, created: { kind: 'secret', id: item.id } }
+    }
+    const note = s.addNote({ text: '', files })
+    return { parsed: { kind: 'note', text: '', files }, reply: '已收进便签(' + files.length + ' 个附件)', item: note, created: { kind: 'note', id: note.id } }
+  }
   const sel = classifySelectionOf(s)
-  const local = parseCapture(text)
-  if (!sel || !shouldAskAI(local, text)) return persistParsed(s, local, text)
+  const local = parseCapture(rawText, new Date(), { forceKind })
+  if (files.length) local.files = files
+  if (forceKind || !sel || !shouldAskAI(local, rawText)) return persistParsed(s, local, rawText)
   if (sel) {
-    const ai = await aiClassify(ctx, text, sel)
+    const ai = await aiClassify(ctx, rawText, sel)
     if (ai) {
       try {
-        const out2 = persistParsed(s, normalizeAI(ai, text), text)
+        const norm = normalizeAI(ai, rawText)
+        if (files.length) norm.files = files
+        const out2 = persistParsed(s, norm, rawText)
         return { ...out2, viaAI: true, model: sel.provider + '/' + sel.model }
       } catch (e) { /* 落盘失败也回退 */ }
     }
   }
-  return applyCapture(s, text)
+  return persistParsed(s, local, rawText)
 }
 
 /**
@@ -382,6 +400,11 @@ function json(res, code, body) {
  */
 function etagOf(state) {
   const json = typeof state === 'string' ? state : JSON.stringify(state)
+  // snapshot() 首字段恒为 {"now":<digits>,...}:直接切片跳过 now 字段,避免对 300KB–1MB 快照整串正则拷贝
+  if (json.startsWith('{"now":')) {
+    const comma = json.indexOf(',')
+    if (comma > 0) return '"' + createHash('sha1').update(json.slice(comma)).digest('hex').slice(0, 20) + '"'
+  }
   const stable = json.replace(/"now":\d+/, '"now":0')
   return '"' + createHash('sha1').update(stable).digest('hex').slice(0, 20) + '"'
 }
@@ -578,6 +601,8 @@ const SETTINGS_SPEC = {
   sound: { type: 'boolean' },
   linkFavicons: { type: 'boolean' },
   floatFab: { type: 'boolean' },
+  fabAutoHide: { type: 'boolean' },
+  desktopBall: { type: 'boolean' },
   recognizeProvider: { type: 'string', max: 200 },
   recognizeModel: { type: 'string', max: 200 },
   classifyProvider: { type: 'string', max: 200 },
@@ -624,7 +649,7 @@ function cleanupNow(s, keepDays) {
 /** 动作分发:ctx 与 store 都由调用方显式传入,不依赖模块级状态。 */
 async function act(ctx, s, action, payload) {
   switch (action) {
-    case 'capture': return await applyCaptureSmart(ctx, s, payload.text)
+    case 'capture': return await applyCaptureSmart(ctx, s, payload.text, { forceKind: payload.forceKind, files: payload.files })
     case 'note.add': return s.addNote(payload)
     // 附件:上传走 POST /desk-kit-api/files(字节流),这里只做「删」和「重新挂」
     case 'file.delete': return { deleted: s.dropFiles([String(payload.id || '')]) }
@@ -672,6 +697,7 @@ async function act(ctx, s, action, payload) {
     case 'link.restore': return s.restoreLink(payload.id)
     case 'link.purge': return s.purgeLink(payload.id)       // 彻底删除
     case 'link.touch': return s.touchLink(payload.id)       // 打开一次,记一笔
+    case 'link.autoGroup': return s.autoGroupLinks()        // 按功能一键归类未分类网页
     // 分错了自己挪:便签 ⇄ 网页 ⇄ 保险库 ⇄ 提醒
     case 'item.convert': {
       const r = s.convertItem(payload.kind, payload.id, payload.to)
@@ -683,6 +709,7 @@ async function act(ctx, s, action, payload) {
     case 'secret.add': return s.addSecret(payload)
     case 'secret.update': return s.updateSecret(payload.query || payload.id, payload)
     case 'secret.reorder': return s.reorderSecrets(payload.collection || '', payload.ids || [])
+    case 'secret.autoOrganize': return s.autoOrganizeSecrets()
     case 'secret.delete': return s.deleteSecret(payload.query || payload.id)
     case 'secret.get': {
       const found = s.getSecret(payload.query || payload.id)
@@ -700,6 +727,29 @@ async function act(ctx, s, action, payload) {
   }
 }
 
+async function listLlmProviders(ctx) {
+  const llm = ctx.get('llm')
+  const providers = []
+  if (llm && typeof llm.listProviders === 'function') {
+    for (const p of llm.listProviders()) {
+      const id = String((p && p.id) || '').trim()
+      if (!id) continue
+      try {
+        const list = typeof llm.listModels === 'function' ? await llm.listModels(id) : []
+        const models = (Array.isArray(list) ? list : []).map((m) => ({
+          id: String((m && m.id) || '').trim(),
+          name: String((m && m.name) || (m && m.id) || '').trim(),
+          image: Array.isArray(m && m.inputModalities) ? m.inputModalities.includes('image') : null,
+        })).filter((m) => m.id)
+        if (models.length) {
+          providers.push({ id, name: String((p && p.name) || id).trim() || id, models })
+        }
+      } catch (e) { /* 这个 provider 拉不到,跳过 */ }
+    }
+  }
+  return providers
+}
+
 export function apply(ctx) {
   let s
   try {
@@ -709,6 +759,14 @@ export function apply(ctx) {
     return
   }
 
+  let desktopBridge = null
+  const syncDesktopBall = () => {
+    try { if (desktopBridge) desktopBridge.sync(!!(s.data.settings && s.data.settings.desktopBall)) } catch { }
+  }
+  const pushDesktopState = (st) => {
+    try { if (desktopBridge && desktopBridge.isRunning()) desktopBridge.pushState(st || s.snapshot()) } catch { }
+  }
+
   // 不再给新用户凭空塞一条提醒。
   // 以前会种一条 21:00 的「每日打卡」:装完当天晚上就为一件自己没安排的事弹提醒(还带声音),
   // 用户第一反应是「这什么?」。空面板 + 一句怎么开始,比一条假数据诚实。
@@ -716,7 +774,10 @@ export function apply(ctx) {
   // ---- 定时器:每 15 秒算一次该不该弹提醒 ----
   ctx.effect(() => {
     const tick = () => {
-      try { s.tick() } catch (error) {
+      try {
+        s.tick()
+        pushDesktopState()
+      } catch (error) {
         recordError('tick', error)
         try { ctx.logger && ctx.logger.error && ctx.logger.error('[desk-kit] tick 失败: ' + String(error && error.message)) } catch { }
       }
@@ -729,6 +790,78 @@ export function apply(ctx) {
     if (timer.unref) timer.unref()
     return () => clearInterval(timer)
   }, 'desk-kit: reminder tick')
+
+  // ---- 桌面独立悬浮球 Helper 生命周期 ----
+  ctx.effect(() => {
+    desktopBridge = createDesktopBridge({
+      storeRoot: storeRoot(),
+      logger: ctx.logger,
+      async onRequest(msg) {
+        switch (msg.method) {
+          case 'snapshot':
+            s.refresh()
+            s.tick()
+            return s.snapshot()
+          case 'act': {
+            s.refresh()
+            s.tick()
+            const result = await act(ctx, s, String(msg.action || ''), msg.payload || {})
+            const state = s.snapshot()
+            syncDesktopBall()
+            return { result, state }
+          }
+          case 'models':
+            return { providers: await listLlmProviders(ctx) }
+          case 'export':
+            s.refresh()
+            return { backup: s.exportAll() }
+          case 'import': {
+            s.refresh()
+            const report = s.importBackup(msg.backup, { mode: msg.mode, confirm: msg.confirm === true })
+            s.tick()
+            return { report, state: s.snapshot() }
+          }
+          case 'readFile': {
+            s.refresh()
+            const { rec, bytes } = s.readFileBytes(msg.id)
+            return { rec, bytesBase64: bytes.toString('base64') }
+          }
+          case 'uploadFromUrl': {
+            s.refresh()
+            const got = await downloadImage(msg.url, MAX_FILE_BYTES)
+            const used = s.storage().bytes.blobs
+            if (used + got.buffer.length > MAX_BLOB_BYTES) {
+              throw new Error('附件总量到上限了(已用 ' + DeskStore.humanBytes(used) + ',上限 ' + DeskStore.humanBytes(MAX_BLOB_BYTES) + ')')
+            }
+            const file = s.addFile({ buffer: got.buffer, name: imageNameFrom(got.url, got.mime), mime: got.mime, secret: !!msg.secret })
+            s.tick()
+            return { file, state: s.snapshot() }
+          }
+          case 'uploadFile': {
+            s.refresh()
+            const bytes = Buffer.from(String(msg.bytesBase64 || ''), 'base64')
+            if (!bytes.length) throw new Error('空文件')
+            if (bytes.length > MAX_FILE_BYTES) throw new Error('单个附件超过 24MB 上限')
+            const used = s.storage().bytes.blobs
+            if (used + bytes.length > MAX_BLOB_BYTES) {
+              throw new Error('附件总量到上限了(已用 ' + DeskStore.humanBytes(used) + ',上限 ' + DeskStore.humanBytes(MAX_BLOB_BYTES) + ')')
+            }
+            const file = s.addFile({ buffer: bytes, name: msg.name, mime: msg.mime, secret: !!msg.secret })
+            s.tick()
+            return { file, state: s.snapshot() }
+          }
+          default:
+            throw new Error('未知桌面桥接方法: ' + String(msg.method))
+        }
+      },
+    })
+    syncDesktopBall()
+    return () => {
+      const b = desktopBridge
+      desktopBridge = null
+      if (b) b.stop()
+    }
+  }, 'desk-kit: desktop ball')
 
   // ---- Agent 工具:注册交回的 disposer 归本插件所有,dispose 时统一释放 ----
   const toolDisposers = []
@@ -1233,26 +1366,7 @@ export function apply(ctx) {
       try {
         // 模型目录:给设置页的「识图模型」下拉用(只读,只认 GET)
         if (method === 'GET' && url.pathname === ROUTE + '/models') {
-          const llm = ctx.get('llm')
-          const providers = []
-          if (llm && typeof llm.listProviders === 'function') {
-            for (const p of llm.listProviders()) {
-              const id = String((p && p.id) || '').trim()
-              if (!id) continue
-              try {
-                const list = typeof llm.listModels === 'function' ? await llm.listModels(id) : []
-                const models = (Array.isArray(list) ? list : []).map((m) => ({
-                  id: String((m && m.id) || '').trim(),
-                  name: String((m && m.name) || (m && m.id) || '').trim(),
-                  image: Array.isArray(m && m.inputModalities) ? m.inputModalities.includes('image') : null,
-                })).filter((m) => m.id)
-                if (models.length) {
-                  providers.push({ id, name: String((p && p.name) || id).trim() || id, models })
-                }
-              } catch (e) { /* 这个 provider 拉不到,跳过 */ }
-            }
-          }
-          json(res, 200, { ok: true, providers })
+          json(res, 200, { ok: true, providers: await listLlmProviders(ctx) })
           return
         }
         // 取附件原件。注意:这里是 GET 且要能被 <img src> 直接用,所以不要求 x-desk-kit 头;
@@ -1276,7 +1390,7 @@ export function apply(ctx) {
             })
             return
           }
-          const file = s.addFile({ buffer: got.buffer, name: imageNameFrom(got.url, got.mime), mime: got.mime })
+          const file = s.addFile({ buffer: got.buffer, name: imageNameFrom(got.url, got.mime), mime: got.mime, secret: body.secret === true })
           s.tick()
           json(res, 200, { ok: true, file, state: s.snapshot() })
           return
@@ -1290,6 +1404,7 @@ export function apply(ctx) {
           const bytes = await readRawBody(req, MAX_FILE_BYTES + 1024)
           if (!bytes.length) { json(res, 400, { ok: false, error: '空文件' }); return }
           const mime = String(req.headers['content-type'] || '').split(';')[0].trim()
+          const secret = String(req.headers['x-file-secret'] || '') === '1'
           // 配额:别让插件变成网盘。超了给一句「先清理」,而不是写满磁盘
           const used = s.storage().bytes.blobs
           if (used + bytes.length > MAX_BLOB_BYTES) {
@@ -1299,7 +1414,7 @@ export function apply(ctx) {
             })
             return
           }
-          const file = s.addFile({ buffer: bytes, name, mime })
+          const file = s.addFile({ buffer: bytes, name, mime, secret })
           s.tick()
           json(res, 200, { ok: true, file, state: s.snapshot() })
           return
@@ -1346,6 +1461,8 @@ export function apply(ctx) {
           // 写操作也回一份 ETag:客户端拿到后写进 lastEtag,下一次轮询就能命中 304,
           // 不必为「刚改过的那条」再拉一次整份快照。
           const state = s2.snapshot()
+          syncDesktopBall()
+          pushDesktopState(state)
           const payload = JSON.stringify({ ok: true, result, state })
           res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', etag: etagOf(state) })
           res.end(payload)

@@ -188,16 +188,26 @@
    }
 
    /** 附件:**原件走字节流**,元信息在快照里。传完拿到 id,再挂到便签/条目上。 */
-   async function uploadFile(file, name) {
-     const res = await fetch(API + '/files', {
-       method: 'POST',
-       headers: {
-         ...HEAD,
-         'content-type': (file && file.type) || 'application/octet-stream',
-         'x-file-name': encodeURIComponent(name || (file && file.name) || '未命名'),
-       },
-       body: file,
-     })
+   const MAX_CLIENT_FILE_BYTES = 24 * 1024 * 1024
+   function pickFileName(file) {
+     const raw = String((file && file.name) || '').trim()
+     if (raw && !/^image\.(png|jpe?g|webp|gif|bmp)$/i.test(raw)) return raw
+     return shotName(file)
+   }
+   async function uploadFile(file, name, opts) {
+     if (file && Number(file.size) > MAX_CLIENT_FILE_BYTES) {
+       throw new Error('单个附件不能超过 24MB(当前 ' + fmtSize(file.size) + ')')
+     }
+     const headers = {
+       ...HEAD,
+       'content-type': (file && file.type) || 'application/octet-stream',
+       'x-file-name': encodeURIComponent(name || pickFileName(file)),
+     }
+     if (opts && opts.secret) headers['x-file-secret'] = '1'
+     let res
+     try {
+       res = await fetch(API + '/files', { method: 'POST', headers, body: file })
+     } catch (e) { throw netError(e) }
      const body = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }))
      if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status))
      return body.file
@@ -273,15 +283,48 @@
    }
 
    /** 网页上的图片:交给宿主下载后落盘,避开浏览器跨域限制。 */
-   async function uploadFromUrl(url) {
-     const res = await fetch(API + '/files/from-url', {
-       method: 'POST',
-       headers: { ...HEAD, 'content-type': 'application/json' },
-       body: JSON.stringify({ url: String(url || '') }),
-     })
+   async function uploadFromUrl(url, opts) {
+     let res
+     try {
+       res = await fetch(API + '/files/from-url', {
+         method: 'POST',
+         headers: { ...HEAD, 'content-type': 'application/json' },
+         body: JSON.stringify({ url: String(url || ''), secret: !!(opts && opts.secret) }),
+       })
+     } catch (e) { throw netError(e) }
      const body = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }))
      if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status))
      return body.file
+   }
+
+   /** 把已保存的图片附件复制到系统剪贴板(自动转 PNG 以兼容 Chromium ClipboardItem)。 */
+   async function copyImageToClipboard(file) {
+     if (!file || !isImage(file)) throw new Error('只有图片支持直接复制')
+     if (typeof ClipboardItem === 'undefined' || !navigator.clipboard || !navigator.clipboard.write) {
+       throw new Error('当前环境不支持复制图片到剪贴板')
+     }
+     let res
+     try { res = await fetch(fileUrl(file.id)) } catch (e) { throw netError(e) }
+     if (!res.ok) throw new Error('读取图片失败 HTTP ' + res.status)
+     let blob = await res.blob()
+     if (blob.type !== 'image/png') {
+       const bmpUrl = URL.createObjectURL(blob)
+       try {
+         const img = await new Promise((resolve, reject) => {
+           const el = new Image()
+           el.onload = () => resolve(el)
+           el.onerror = () => reject(new Error('图片解码失败'))
+           el.src = bmpUrl
+         })
+         const canvas = document.createElement('canvas')
+         canvas.width = img.naturalWidth || img.width || 1
+         canvas.height = img.naturalHeight || img.height || 1
+         canvas.getContext('2d').drawImage(img, 0, 0)
+         blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('转换 PNG 失败'))), 'image/png'))
+       } finally { URL.revokeObjectURL(bmpUrl) }
+     }
+     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+     return true
    }
 
    /** 剪贴板里只有本地路径时,浏览器读不到文件;给一句能照着做的提示。 */
@@ -300,19 +343,22 @@
        onRetry ? h('button', { key: 'r', type: 'button', className: '__dk_btn', onClick: onRetry }, '重试') : null,
      ])
    }
-   /** 附件格子:图片显示缩略图,其它显示扩展名。点开看大图/下载,可带一个「移掉」。 */
+   /** 附件格子:图片显示缩略图,其它显示扩展名。支持上传中占位与点击看大图/移掉。 */
    function FileChip({ file, onOpen, onRemove }) {
      const img = isImage(file)
+     const pending = !!file.uploading
+     const imgSrc = pending ? (file.previewUrl || '') : fileUrl(file.id)
      return h('div', {
-       className: '__dk_fchip' + (img ? ' __dk_fchip--img' : ''),
-       title: file.name + ' · ' + fmtSize(file.size) + (file.w ? ' · ' + file.w + '×' + file.h : ''),
-       onClick: () => onOpen && onOpen(file),
+       className: '__dk_fchip' + (img ? ' __dk_fchip--img' : '') + (pending ? ' __dk_fchip--busy' : ''),
+       title: (pending ? '上传中 · ' : '') + file.name + (file.size ? ' · ' + fmtSize(file.size) : '') + (file.w ? ' · ' + file.w + '×' + file.h : ''),
+       onClick: () => { if (!pending && onOpen) onOpen(file) },
      }, [
-       img
-         ? h('img', { key: 'i', src: fileUrl(file.id), alt: file.name, loading: 'lazy', draggable: false })
-         : h('div', { key: 'e', className: '__dk_fext' }, extOf(file.name)),
-       img ? null : h('div', { key: 'n', className: '__dk_fname' }, file.name),
-       onRemove
+       img && imgSrc
+         ? h('img', { key: 'i', src: imgSrc, alt: file.name, loading: 'lazy', draggable: false })
+         : h('div', { key: 'e', className: '__dk_fext' }, pending ? '…' : extOf(file.name)),
+       img && imgSrc ? null : h('div', { key: 'n', className: '__dk_fname' }, pending ? '上传中…' : file.name),
+       pending ? h('div', { key: 'ov', className: '__dk_fbusy' }, '上传中') : null,
+       !pending && onRemove
          ? h('button', {
            key: 'x', className: '__dk_fdel', title: '移掉', 'aria-label': '移掉这个附件',
            onClick: (e) => { e.stopPropagation(); onRemove(file) },
@@ -327,8 +373,10 @@
        h(FileChip, { key: f.id, file: f, onOpen, onRemove })))
    }
 
-   /** 看大图:点背景或 Esc 关掉。非图片直接走下载。 */
+   /** 看大图:点背景或 Esc 关掉。图片支持一键复制到剪贴板、下载原图。 */
    function Lightbox({ file, onClose }) {
+     const [copied, setCopied] = useState('')
+     useEffect(() => { setCopied('') }, [file && file.id])
      useEffect(() => {
        if (!file) return undefined
        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
@@ -336,6 +384,16 @@
        return () => window.removeEventListener('keydown', onKey, true)
      }, [file, onClose])
      if (!file) return null
+     const doCopy = async () => {
+       try {
+         await copyImageToClipboard(file)
+         setCopied('已复制图片')
+         setTimeout(() => setCopied(''), 2200)
+       } catch (e) {
+         setCopied(String((e && e.message) || '复制失败'))
+         setTimeout(() => setCopied(''), 2800)
+       }
+     }
      return h('div', { className: '__dk_light', onClick: onClose }, [
        isImage(file)
          ? h('img', { key: 'i', className: '__dk_lightimg', src: fileUrl(file.id), alt: file.name, loading: 'lazy', decoding: 'async', onClick: (e) => e.stopPropagation() })
@@ -345,6 +403,9 @@
          ]),
        h('div', { key: 'b', className: '__dk_lightbar', onClick: (e) => e.stopPropagation() }, [
          h('span', { key: 'h', className: '__dk_lighthint' }, file.name + ' · ' + fmtSize(file.size) + (file.w ? ' · ' + file.w + '×' + file.h : '')),
+         isImage(file)
+           ? h('button', { key: 'cp', type: 'button', className: '__dk_btn', onClick: doCopy }, copied || '复制图片')
+           : null,
          h('a', { key: 'd', className: '__dk_btn', href: fileUrl(file.id), download: file.name }, '下载'),
          h('button', { key: 'c', className: '__dk_btn', onClick: onClose }, '关闭'),
        ]),

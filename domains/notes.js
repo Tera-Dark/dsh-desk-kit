@@ -4,7 +4,7 @@
  * 便签的读写方法,靠 mixin 挂到 DeskStore.prototype 上:
  * this.data / this.save() / 附件方法全部照旧,调用方一行都不用改。
  */
-import { byAttention } from '../rank.js'
+import { sortByAttention } from '../rank.js'
 import { MAX_NOTES, uid } from '../store.js'
 
 /**
@@ -159,25 +159,27 @@ export const notes = {
     else if (view === 'long') rows = base.filter((n) => open(n) && isLong(n) && (includeArchived || !n.archived))
     else if (view === 'all') rows = base.filter(alive)
     else rows = base.filter((n) => open(n) && !isLong(n) && (includeArchived || !n.archived))
-    return rows
+    const filtered = rows
       // 用 String 兜底:手改过的 data.json 里可能有缺 text 的旧记录,
       // 一处 throw 会让整个搜索/快照永久报错。
       .filter((n) => !q || String(n.text || '').toLowerCase().includes(q) || (n.tags || []).join(' ').toLowerCase().includes(q))
-      // 置顶 → 常用/新近 → 时间。搜索结果也走这一套:常查的那几条本来就该在上面。
-      .sort((a, b) => byAttention(a, b, Date.now()))
+    // 置顶 → 常用/新近 → 时间(O(N) 预计算权重后排序,消除 O(N log N) 次 Math.pow + Date.now)
+    return sortByAttention(filtered, Date.now())
   },
 
-  /** 三个分类的条数,给界面显示小红点/角标用。 */
+  /** 三个分类的条数,给界面显示小红点/角标用(单次遍历)。 */
   noteCounts() {
-    const notes = this.data.notes
-    const alive = (n) => !((n.deletedAt || 0) > 0)
-    const open = (n) => alive(n) && !((n.completedAt || 0) > 0)
-    return {
-      active: notes.filter((n) => open(n) && n.shelf !== 'long').length,
-      long: notes.filter((n) => open(n) && n.shelf === 'long').length,
-      done: notes.filter((n) => alive(n) && (n.completedAt || 0) > 0).length,
-      trash: notes.filter((n) => (n.deletedAt || 0) > 0).length,
+    let active = 0
+    let long = 0
+    let done = 0
+    let trash = 0
+    for (const n of this.data.notes) {
+      if ((n.deletedAt || 0) > 0) { trash++; continue }
+      if ((n.completedAt || 0) > 0) { done++; continue }
+      if (n.shelf === 'long') long++
+      else active++
     }
+    return { active, long, done, trash }
   },
 
   /**

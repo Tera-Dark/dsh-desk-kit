@@ -7,19 +7,56 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
 // DeskStore 只在调用时取静态规则(合集名归一化),那时 store.js 已经装配完毕。
-import { DeskStore, readJson, uid, writeJson } from '../store.js'
+import { DeskStore, readJson, stampOf, uid, writeJson } from '../store.js'
+import { parseSecretEntry, inferSecretCollection } from '../capture.js'
+
+/** 把自由文本智能拆成独立可复制字段(卡密/多行 Key:Value);普通自由说明则保留在 fields['内容']。 */
+function parseStructuredBody(bodyText) {
+  const raw = String(bodyText || '').trim()
+  if (!raw) return { fields: {}, note: '' }
+  const parsed = parseSecretEntry(raw)
+  if (!parsed || !parsed.structured) {
+    return { fields: { 内容: raw.slice(0, 8000) }, note: '' }
+  }
+  const fields = {}
+  if (parsed.username) fields['用户名'] = String(parsed.username).slice(0, 8000)
+  if (parsed.password) fields['密码'] = String(parsed.password).slice(0, 8000)
+  if (parsed.url) fields['网址'] = String(parsed.url).slice(0, 8000)
+  for (const [k, v] of Object.entries(parsed.fields || {})) {
+    if (v && !fields[k]) fields[k] = String(v).slice(0, 8000)
+  }
+  if (!Object.keys(fields).length) return { fields: { 内容: raw.slice(0, 8000) }, note: '' }
+  return { fields, note: String(parsed.note || '').slice(0, 4000), parsed }
+}
+
+const NOISY_TITLE_RE = /\n|以实际.*为准|自动发货|卡密为准|^✅\s*Order\s+[A-Z0-9]+|邮箱----/i
 
 export const vault = {
 
-  vaultRaw() {
+  vaultRaw(opts) {
+    const fresh = !!(opts && opts.fresh)
+    const st = stampOf(this.vaultFile)
+    if (!fresh && st && this._vaultCache && this._vaultStamp === st) {
+      return this._vaultCache
+    }
     const v = readJson(this.vaultFile, null)
     if (!v || v.v !== 1) {
-      const fresh = { v: 1, kdf: { alg: 'scrypt', salt: randomBytes(16).toString('base64') }, entries: [] }
-      writeJson(this.vaultFile, fresh)
-      return fresh
+      const init = { v: 1, kdf: { alg: 'scrypt', salt: randomBytes(16).toString('base64') }, entries: [] }
+      this.writeVault(init)
+      return init
     }
     if (!Array.isArray(v.entries)) v.entries = []
+    if (!fresh) {
+      this._vaultCache = v
+      this._vaultStamp = st
+    }
     return v
+  },
+
+  writeVault(vaultObj) {
+    writeJson(this.vaultFile, vaultObj)
+    this._vaultCache = vaultObj
+    this._vaultStamp = stampOf(this.vaultFile)
   },
 
   masterKey() {
@@ -90,18 +127,33 @@ export const vault = {
     for (const [k, v] of [['用户名', input.username], ['密码', input.password], ['网址', input.url]]) {
       if (v) fields[k] = String(v).slice(0, 8000)
     }
-    // 自由正文:整段存,不拆字段(用户说"正常需求很复杂")
+    // 自由正文:若是卡密/多行 Key:Value 自动拆成独立可复制字段;普通备忘整段存进「内容」
     const body = String(input.body || '').trim()
-    if (body && !Object.keys(fields).length) fields['内容'] = body.slice(0, 8000)
+    let bodyNote = ''
+    let bodyParsed = null
+    if (body && !Object.keys(fields).length) {
+      const out = parseStructuredBody(body)
+      Object.assign(fields, out.fields)
+      bodyNote = out.note || ''
+      bodyParsed = out.parsed || null
+    }
     const fileIds = this.pickFileIds(input.files)
-    const noteText = String(input.note || '').slice(0, 4000)
+    const noteText = (String(input.note || '').trim() || bodyNote).slice(0, 4000)
     // 只有附件、或只有一段说明,也算一条(一张截图 + 标题就是很多人的记法);
     // 转存进来的条目往往就是「标题 + 说明」,不能在这里被拦下
     if (!Object.keys(fields).length && !fileIds.length && !noteText.trim()) throw new Error('至少要有一点内容')
-    const vault = this.vaultRaw()
+    const vault = this.vaultRaw({ fresh: true })
     const now = Date.now()
-    const blob = this.encryptPayload({ fields, note: String(input.note || '').slice(0, 4000), files: fileIds })
-    const collection = DeskStore.normalizeCollection(input.collection)
+    const blob = this.encryptPayload({ fields, note: noteText, files: fileIds })
+    const rawColl = DeskStore.normalizeCollection(input.collection)
+    const collection = rawColl || DeskStore.normalizeCollection(
+      inferSecretCollection(
+        title,
+        fields['网址'] || input.url || '',
+        body + ' ' + noteText,
+        fields['用户名'] || input.username || (bodyParsed && bodyParsed.username) || '',
+      ),
+    )
     const entry = {
       id: uid('s-'),
       title: title.slice(0, 120),
@@ -114,7 +166,7 @@ export const vault = {
       ...blob,
     }
     vault.entries.unshift(entry)
-    writeJson(this.vaultFile, vault)
+    this.writeVault(vault)
     // 附件在写密文成功之后才加密搬迁:先建后改,失败也不丢原件
     for (const id of fileIds) {
       try { this.setFileSecret(id, true); this.attachFiles('secret', entry.id, [id]) } catch { /* 搬不动就留在外面,数据还在 */ }
@@ -162,9 +214,9 @@ export const vault = {
     if (!entry) throw new Error('找不到条目 ' + query)
     let fileIds = []
     try { fileIds = this.decryptPayload(entry).files || [] } catch { /* 解不开就按记录里的归属清 */ }
-    const vault = this.vaultRaw()
+    const vault = this.vaultRaw({ fresh: true })
     vault.entries = vault.entries.filter((e) => e.id !== entry.id)
-    writeJson(this.vaultFile, vault)
+    this.writeVault(vault)
     // 只删「还挂在这条名下」的附件:转存时已经搬到别处的不算,不能跟着一起清
     const owned = (this.data.files || [])
       .filter((f) => (f.kind === 'secret' && f.ownerId === entry.id) || (!f.kind && fileIds.includes(f.id)))
@@ -176,7 +228,7 @@ export const vault = {
   updateSecret(query, patch = {}) {
     // 注意:必须在同一个 vault 对象里找条目并就地改 —— findSecret() 会重新读盘,
     // 改到的副本写不回去(踩过一次:更新成功但读回还是旧值)。
-    const vault = this.vaultRaw()
+    const vault = this.vaultRaw({ fresh: true })
     const q = String(query || '').trim().toLowerCase()
     const entry = vault.entries.find((e) => e.id === query)
       || vault.entries.find((e) => e.title.toLowerCase() === q)
@@ -190,12 +242,18 @@ export const vault = {
         else fields[String(k)] = String(v).slice(0, 8000)
       }
     }
-    // 编辑正文:整段替换字段(自由正文条目编辑后仍是一条「内容」)
+    // 编辑正文:保留结构化字段(Key: Value / 卡密),不再把用户名密码全部压扁成一条不可单独复制的「内容」
+    let parsedBodyNote = null
     if (typeof patch.body === 'string') {
       const body = patch.body.trim()
-      if (!body) throw new Error('内容不能为空')
+      const hasFilesAfter = Array.isArray(patch.files) ? patch.files.length > 0 : (Array.isArray(current.files) && current.files.length > 0)
+      if (!body && !hasFilesAfter) throw new Error('内容不能为空')
       for (const k of Object.keys(fields)) delete fields[k]
-      fields['内容'] = body.slice(0, 8000)
+      if (body) {
+        const out = parseStructuredBody(body)
+        Object.assign(fields, out.fields)
+        parsedBodyNote = out.note
+      }
     }
     if (patch.title) entry.title = String(patch.title).slice(0, 120)
     if (Array.isArray(patch.tags)) entry.tags = patch.tags.map(String).filter(Boolean).slice(0, 12)
@@ -207,18 +265,26 @@ export const vault = {
       }
     }
     if (patch.order !== undefined && Number.isFinite(Number(patch.order))) entry.order = Number(patch.order)
-    const note = typeof patch.note === 'string' ? patch.note.slice(0, 4000) : current.note || ''
+    const note = typeof patch.note === 'string'
+      ? patch.note.slice(0, 4000)
+      : (parsedBodyNote !== null ? parsedBodyNote.slice(0, 4000) : current.note || '')
+    const removeWanted = new Set(Array.isArray(patch.removeFiles) ? patch.removeFiles.map(String) : [])
     let fileIds = Array.isArray(current.files) ? current.files.slice() : []
     if (patch.files !== undefined) fileIds = this.pickFileIds(patch.files)
+    else if (removeWanted.size) fileIds = fileIds.filter((fid) => !removeWanted.has(fid))
     Object.assign(entry, this.encryptPayload({ fields, note, files: fileIds }))
     entry.updatedAt = Date.now()
-    writeJson(this.vaultFile, vault)
-    // 加进来的加密、被移出去的还回明文;两边都失败也只是留在原状态,不会丢
+    this.writeVault(vault)
+    // 加进来的加密、明确移掉的删除原件、脱钩未删的还回明文
     const before = new Set(Array.isArray(current.files) ? current.files : [])
     for (const id of fileIds) {
       try { this.setFileSecret(id, true); this.attachFiles('secret', entry.id, [id]) } catch { }
     }
-    for (const id of before) if (!fileIds.includes(id)) { try { this.setFileSecret(id, false) } catch { } }
+    const dropIds = [...removeWanted].filter((id) => before.has(id) && !fileIds.includes(id))
+    if (dropIds.length) this.dropFiles(dropIds)
+    for (const id of before) {
+      if (!fileIds.includes(id) && !removeWanted.has(id)) { try { this.setFileSecret(id, false) } catch { } }
+    }
     return { id: entry.id, title: entry.title }
   },
 
@@ -228,7 +294,7 @@ export const vault = {
    */
   reorderSecrets(collection, ids) {
     const target = DeskStore.normalizeCollection(collection)
-    const vault = this.vaultRaw()
+    const vault = this.vaultRaw({ fresh: true })
     const wanted = Array.isArray(ids) ? ids.map(String) : []
     const seen = new Set()
     for (const id of wanted) {
@@ -251,8 +317,117 @@ export const vault = {
       .filter((e) => DeskStore.normalizeCollection(e.collection) === target && !seen.has(e.id))
       .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
     for (const e of rest) e.order = next++
-    writeJson(this.vaultFile, vault)
+    this.writeVault(vault)
     return { collection: target, count: wanted.length }
+  },
+
+  /**
+   * 一键智能整理保险库(全程仅在本地内存加解密,返回统计不含任何明文凭据):
+   * 1) 为未分类条目自动归入合适合集(谷歌账号 / 梯子订阅 / AI 与 API / 开发与云 / 网盘与资源 / 邮箱与社交);
+   * 2) 清理多行/自动发货模板污染的标题(如「邮箱----，以实际自动发货卡密为准）\n...」);
+   * 3) 将单字段「内容」里未拆开的卡密/谷歌账号或识别错位的账号字段整理成清晰独立字段,保留原备忘不丢内容。
+   */
+  autoOrganizeSecrets() {
+    const vault = this.vaultRaw({ fresh: true })
+    const key = this.masterKey()
+    let changed = 0
+    let grouped = 0
+    let titled = 0
+    let structured = 0
+    let mutated = false
+
+    for (const entry of vault.entries) {
+      let payload = null
+      try { payload = this.decryptPayload(entry, key) } catch { continue }
+      const fields = (payload && payload.fields && typeof payload.fields === 'object') ? { ...payload.fields } : {}
+      let note = String((payload && payload.note) || '')
+      const files = Array.isArray(payload && payload.files) ? payload.files : []
+      let payloadChanged = false
+      let entryChanged = false
+
+      // 1) 修复字段误识别(例如把「以实际自动发货卡密为准」当用户名,或把卡密整段塞在「内容」里)
+      const combinedSource = [
+        fields['内容'] || '',
+        note || '',
+        entry.title || '',
+      ].filter(Boolean).join('\n')
+      const badUser = fields['用户名'] && /以实际|自动发货|卡密为准|----/.test(String(fields['用户名']))
+      const unparsedBlob = (Object.keys(fields).length === 1 && typeof fields['内容'] === 'string') || badUser
+      let reparsed = null
+      if (unparsedBlob && combinedSource.trim()) {
+        reparsed = parseSecretEntry(combinedSource)
+        if (reparsed && reparsed.structured) {
+          const nextFields = {}
+          if (reparsed.username) nextFields['用户名'] = reparsed.username
+          if (reparsed.password) nextFields['密码'] = reparsed.password
+          if (reparsed.url) nextFields['网址'] = reparsed.url
+          for (const [k, v] of Object.entries(reparsed.fields || {})) {
+            if (v && !nextFields[k]) nextFields[k] = v
+          }
+          if (Object.keys(nextFields).length >= 2 || (badUser && Object.keys(nextFields).length >= 1)) {
+            for (const k of Object.keys(fields)) delete fields[k]
+            Object.assign(fields, nextFields)
+            if (reparsed.note && reparsed.note !== note) note = reparsed.note
+            payloadChanged = true
+            structured++
+          }
+        }
+      }
+
+      // 2) 自动归入合集(仅补充未分类条目,绝不覆盖用户手动分好的合集)
+      const curColl = DeskStore.normalizeCollection(entry.collection)
+      if (!curColl) {
+        const guess = DeskStore.normalizeCollection(
+          inferSecretCollection(
+            entry.title,
+            fields['网址'] || '',
+            Object.values(fields).join(' ') + ' ' + note,
+            fields['用户名'] || (reparsed && reparsed.username) || '',
+          ),
+        )
+        if (guess) {
+          entry.collection = guess
+          entry.order = this.nextSecretOrder(guess, entry.id)
+          grouped++
+          entryChanged = true
+        }
+      }
+
+      // 3) 清理明显被多行/发货模板污染的标题(保留用户自己起的好标题)
+      if (NOISY_TITLE_RE.test(String(entry.title || ''))) {
+        const p = reparsed || parseSecretEntry(combinedSource)
+        const userEmail = fields['用户名'] || (p && p.username) || ''
+        let clean = ''
+        if (entry.collection === '谷歌账号' && userEmail) {
+          clean = '谷歌账号 · ' + userEmail
+        } else if (p && p.title && !NOISY_TITLE_RE.test(p.title) && !/@$/.test(p.title)) {
+          clean = p.title
+        } else if (userEmail) {
+          clean = userEmail
+        } else {
+          const first = String(entry.title || '').split(/\r?\n/).map((s) => s.trim()).find((s) => s && !/^https?:\/\//i.test(s) && !NOISY_TITLE_RE.test(s))
+          if (first) clean = first.slice(0, 60)
+        }
+        if (clean && clean !== entry.title) {
+          entry.title = clean.slice(0, 80)
+          titled++
+          entryChanged = true
+        }
+      }
+
+      if (payloadChanged) {
+        Object.assign(entry, this.encryptPayload({ fields, note, files }))
+        entryChanged = true
+      }
+      if (entryChanged) {
+        entry.updatedAt = Date.now()
+        changed++
+        mutated = true
+      }
+    }
+
+    if (mutated) this.writeVault(vault)
+    return { changed, updated: changed, grouped, retitled: titled, restructured: structured, titled, structured, total: vault.entries.length }
   },
 
 }

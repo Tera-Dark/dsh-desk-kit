@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面提醒</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", sans-serif;
+  }
+  :root {
+    --dsw-alias-bg-layer-1: #FFFFFF;
+    --dsw-alias-label-primary: #1D1D1F;
+    --dsw-alias-brand-primary: #0071E3;
+  }
+  body.dark {
+    --dsw-alias-bg-layer-1: #1C1C1E;
+    --dsw-alias-label-primary: #F5F5F7;
+    --dsw-alias-brand-primary: #0A84FF;
+  }
+  #root {
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  #root .__dk_dock {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+  }
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>window.__ModuleLoader__ = { load: (spec) => { window.__spec = spec } }</script>
+  <script src="/react.js"></script>
+  <script src="/react-dom.js"></script>
+  <script src="/client.js"></script>
+  <script>
+  (function () {
+    const api = window.__DK_DESKTOP__
+    const T = window.__spec.factory((n) => (n === 'react' ? React : ReactDOM)).__test
+    T.injectCss()
+    const h = React.createElement
+
+    function DesktopAlerts() {
+      const [alerts, setAlerts] = React.useState([])
+      React.useEffect(() => api.onAlerts((data) => {
+        if (!data) return
+        document.body.classList.toggle('dark', !!data.dark)
+        setAlerts(Array.isArray(data.alerts) ? data.alerts : [])
+      }), [])
+      const run = async (action, payload) => {
+        try {
+          return await T.apiPost(action, payload)
+        } catch {
+          return null
+        }
+      }
+      return h(T.AlertDock, {
+        alerts,
+        run,
+        onOpen: () => api.togglePanel(),
+        offsetBottom: 0,
+      })
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(h(DesktopAlerts))
+  })()
+  </script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>随手台桌面面板</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root {
+    --dsw-alias-bg-layer-1: #FFFFFF;
+    --dsw-alias-label-primary: #1D1D1F;
+    --dsw-alias-brand-primary: #0071E3;
+  }
+  body.dark {
+    --dsw-alias-bg-layer-1: #161618;
+    --dsw-alias-label-primary: #F5F5F7;
+    --dsw-alias-brand-primary: #0A84FF;
+  }
+  .shell {
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
+    margin: 6px;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: rgba(245, 245, 247, 0.96);
+    color: #1D1D1F;
+    border: 1px solid rgba(0, 0, 0, 0.09);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+  body.dark .shell {
+    background: rgba(22, 22, 24, 0.96);
+    color: #F5F5F7;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  .bar {
+    flex: none;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 12px 0 16px;
+    -webkit-app-region: drag;
+    background: transparent;
+  }
+  .bar-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(29, 29, 31, 0.56);
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  body.dark .bar-title { color: rgba(245, 245, 247, 0.56); }
+  .bar-acts {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    -webkit-app-region: no-drag;
+  }
+  .bar-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(29, 29, 31, 0.58);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  body.dark .bar-btn { color: rgba(245, 245, 247, 0.58); }
+  .bar-btn:hover { background: rgba(0, 0, 0, 0.06); color: #1D1D1F; }
+  body.dark .bar-btn:hover { background: rgba(255, 255, 255, 0.10); color: #F5F5F7; }
+  .bar-btn.on { color: #0071E3; background: rgba(0, 113, 227, 0.10); }
+  body.dark .bar-btn.on { color: #0A84FF; background: rgba(10, 132, 255, 0.18); }
+  .content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .content .__dk_sp { background: transparent; }
+  .content .__dk_sphead { padding-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="bar-title">桌面随手球 · Ctrl+Alt+K</div>
+      <div class="bar-acts">
+        <button class="bar-btn" id="pinBtn" title="固定在桌面(点击外部不自动收起)" aria-label="固定在桌面">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>
+        </button>
+        <button class="bar-btn" id="hideBtn" title="收起为桌面悬浮球 (Esc)" aria-label="收起">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="content" id="app"></div>
+  </div>
+  <script>window.__ModuleLoader__ = { load: (spec) => { window.__spec = spec } }</script>
+  <script src="/react.js"></script>
+  <script src="/react-dom.js"></script>
+  <script src="/client.js"></script>
+  <script>
+  (function () {
+    const api = window.__DK_DESKTOP__
+    const T = window.__spec.factory((n) => (n === 'react' ? React : ReactDOM)).__test
+    T.injectCss()
+    const h = React.createElement
+
+    // 用桌面 openExternal 拦截 window.open,保证点击外部链接交给系统默认浏览器打开
+    const origOpen = window.open
+    window.open = function (url) {
+      if (url && /^https?:\/\//i.test(String(url))) {
+        api.openExternal(String(url))
+        return { opener: null }
+      }
+      return origOpen ? origOpen.apply(window, arguments) : null
+    }
+
+    // 点 <input type="file"> 弹系统文件框时暂时抑制 blur 自动收起
+    document.addEventListener('click', (e) => {
+      const target = e.target
+      if (target && target.tagName === 'INPUT' && target.type === 'file') {
+        api.fileDialogState(true)
+        const reset = () => {
+          setTimeout(() => api.fileDialogState(false), 300)
+          window.removeEventListener('focus', reset)
+        }
+        window.addEventListener('focus', reset)
+      }
+    }, true)
+
+    // a[target="_blank"] 同样交由系统浏览器打开
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[href]') : null
+      if (!a) return
+      const href = a.getAttribute('href') || ''
+      if (/^https?:\/\//i.test(href) && !a.hasAttribute('download')) {
+        e.preventDefault()
+        api.openExternal(href)
+      }
+    })
+
+    const pinBtn = document.getElementById('pinBtn')
+    const hideBtn = document.getElementById('hideBtn')
+    pinBtn.addEventListener('click', async () => {
+      const res = await api.togglePin()
+      pinBtn.classList.toggle('on', !!(res && res.pinned))
+    })
+    hideBtn.addEventListener('click', () => api.hidePanel())
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        api.hidePanel()
+      }
+    })
+
+    api.onTheme((t) => {
+      document.body.classList.toggle('dark', !!(t && t.dark))
+      if (t && typeof t.pinned === 'boolean') pinBtn.classList.toggle('on', t.pinned)
+    })
+
+    const bridge = {
+      read: () => ({ ready: true, open: () => true }),
+      subscribe: () => () => {},
+    }
+
+    function DesktopApp() {
+      React.useEffect(() => api.onPanelFocus(() => {
+        setTimeout(() => {
+          const ta = document.querySelector('.__dk_capture textarea')
+          if (ta) { try { ta.focus() } catch {} }
+        }, 40)
+      }), [])
+      return h(T.SidebarPage, { visible: true, bridge })
+    }
+
+    ReactDOM.createRoot(document.getElementById('app')).render(h(DesktopApp))
+  })()
+  </script>
+</body>
+</html>

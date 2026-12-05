@@ -38,6 +38,8 @@
      return out
    }
 
+   /** 常用时间点:省得在原生 time 选择器里逐位敲数字。 */
+   const TIME_PRESETS = ['09:00', '12:00', '18:00', '21:00']
    /** 常用提前量:让人点一下,而不是算「4320 分钟是几天」。 */
    const LEAD_PRESETS = [
      [0, '准时'],
@@ -155,6 +157,12 @@
            h('span', { key: 'l', className: '__dk_gtip' }, '几点'),
            h('input', { key: 'tm', type: 'time', className: '__dk_input __dk_num __dk_num--wide', value: time, onChange: (e) => setTime(e.target.value) }),
          ]),
+         h('div', { key: 'tp', className: '__dk_chips' }, TIME_PRESETS.map((preset) =>
+           h('button', {
+             key: preset, type: 'button',
+             className: '__dk_chip' + (time === preset ? ' on' : ''),
+             onClick: () => setTime(preset),
+           }, preset))),
        ]),
 
        h('div', { key: 'g2', className: '__dk_group' }, [
@@ -184,11 +192,16 @@
      ])
    }
 
-   function RemindersPage({ state, run, notify }) {
+   function RemindersPage({ state, run, notify, focus }) {
      const [editing, setEditing] = useState('')
      const [adding, setAdding] = useState(false)
      const [view, setView] = useState('active')          // active | trash
      const [moveId, setMoveId] = useState('')            // 哪一条正在挑分类
+     const [filter, setFilter] = useState('all')         // all | today | paused
+     const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+     }, [focus && focus.query])
      const all = state.reminders || []
      const trashed = state.trashedReminders || []
      const rc = state.reminderCounts || { active: all.length, trash: trashed.length }
@@ -196,6 +209,17 @@
 
      // 暂停的沉到最下面:列表顺序也应该跟着「现在要不要管它」走
      const sorted = all.slice().sort((a, b) => (a.status === 'paused' ? 1 : 0) - (b.status === 'paused' ? 1 : 0))
+     const ql = q.trim().toLowerCase()
+     const variants = ql ? searchVariants(ql) : []
+     const isToday = (r) => r.status === 'pending' || r.status === 'done' || r.status === 'upcoming' || (r.status === 'silenced' && !r.startTomorrow)
+     const pausedCount = sorted.filter((r) => r.status === 'paused').length
+     const todayCount = sorted.filter(isToday).length
+     const filtered = sorted.filter((r) => {
+       if (filter === 'today' && !isToday(r)) return false
+       if (filter === 'paused' && r.status !== 'paused') return false
+       if (ql && !searchMatch(r.title, variants) && !searchMatch(r.note, variants)) return false
+       return true
+     })
 
      // 今天还没打卡的签到页:够两条才出「全部打开」,一条时行内「打开」就够了
      const links = checkinLinks(state)
@@ -251,10 +275,28 @@
        say(r ? '已保存修改' : '已加一条提醒')
      }
      return h(React.Fragment, null, [
+       all.length >= 6 || ql
+         ? h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
+           h('input', {
+             key: 'i', className: '__dk_input', type: 'search',
+             placeholder: '搜提醒标题或备注…', value: q,
+             onChange: (e) => setQ(e.target.value),
+             onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setQ('') } },
+           }),
+           q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
+         ]))
+         : null,
        h('div', { key: 'bar', className: '__dk_toolbar' }, [
          h('button', { key: 'a', className: '__dk_btn p', onClick: () => { setAdding(true); setEditing('') } }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), ' 新提醒']),
          h('span', { key: 'h', className: '__dk_hint' }, '全部 ' + all.length + ' 条'),
        ]),
+       all.length >= 3
+         ? h('div', { key: 'flt', className: '__dk_groupchips' }, [
+           h('button', { key: 'all', className: '__dk_chip' + (filter === 'all' ? ' on' : ''), onClick: () => setFilter('all') }, '全部 ' + all.length),
+           h('button', { key: 'td', className: '__dk_chip' + (filter === 'today' ? ' on' : ''), onClick: () => setFilter('today') }, '今天 ' + todayCount),
+           pausedCount ? h('button', { key: 'ps', className: '__dk_chip' + (filter === 'paused' ? ' on' : ''), onClick: () => setFilter('paused') }, '已暂停 ' + pausedCount) : null,
+         ])
+         : null,
        links.length >= 2
          ? h('div', { key: 'allin', className: '__dk_toolbar' }, [
            h('button', {
@@ -266,15 +308,15 @@
          ])
          : null,
        adding ? h(ReminderForm, { key: 'new', title: '新提醒', initial: {}, onSave: (v) => save(null, v), onCancel: () => setAdding(false) }) : null,
-       sorted.length
-         ? sorted.map((r) => h('div', { key: r.id, className: '__dk_item' + (r.status === 'expired' || r.status === 'paused' ? ' __dk_item--dim' : '') }, [
+       filtered.length
+         ? filtered.map((r) => h('div', { key: r.id, className: '__dk_item' + (r.status === 'expired' || r.status === 'paused' ? ' __dk_item--dim' : '') }, [
            editing === r.id
              ? h(ReminderForm, { key: 'f', title: '编辑', initial: r, onSave: (v) => save(r, v), onCancel: () => setEditing('') })
              : h(React.Fragment, { key: 'v' }, [
                h('div', { key: 't', className: '__dk_itop' }, [
                  h('button', { key: 'c', className: '__dk_check' + (r.done ? ' on' : ''), title: r.done ? '取消完成' : '标记完成', onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }) }, r.done ? h(Ico, { name: 'check', size: 12 }) : null),
                  h('div', { key: 'm', className: '__dk_itext' }, [
-                   h('div', { key: 'a' }, r.title),
+                   h('div', { key: 'a' }, ql ? highlight(r.title, q.trim()) : r.title),
                    h('div', { key: 'b', className: '__dk_imeta' }, reminderMeta(r)),
                  ]),
                  r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
@@ -308,8 +350,13 @@
              ]),
          ]))
          : h('div', { key: 'e', className: '__dk_empty' }, [
-           h('div', { key: 't', className: '__dk_emptytitle' }, '还没有提醒'),
-           h('div', { key: 'h', className: '__dk_note' }, '点上面「新提醒」手动加;或者在首页说一句「每天 9 点提醒我吃药」。'),
+           h('div', { key: 't', className: '__dk_emptytitle' }, ql || filter !== 'all' ? '没有匹配的提醒' : '还没有提醒'),
+           h('div', { key: 'h', className: '__dk_note' }, ql || filter !== 'all' ? '换个关键词或切回「全部」试试。' : '点上面「新提醒」手动加;或者在首页说一句「每天 9 点提醒我吃药」。'),
+           !adding ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             ql || filter !== 'all'
+               ? h('button', { key: 'rs', className: '__dk_btn', onClick: () => { setQ(''); setFilter('all') } }, '看全部提醒')
+               : h('button', { key: 'nw', className: '__dk_btn', onClick: () => { setAdding(true); setEditing('') } }, '加一条提醒'),
+           ]) : null,
          ]),
        h('div', { key: 'foot', className: '__dk_foot' }, [
          h('span', { key: 'sp', className: '__dk_spacer' }),

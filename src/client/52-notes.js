@@ -1,6 +1,9 @@
    // ---------------------------------------------------------------- 便签页
    function NotesPage({ state, run, notify, onGo, focus }) {
      const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+     }, [focus && focus.query])
      const [kw, setKw] = useState('')                 // 防抖后的关键词(真正用来过滤的)
      const [draft, setDraft] = useState('')
      const [tags, setTags] = useState('')
@@ -93,8 +96,7 @@
        if (!picked.length) return
        setBusyFile(true)
        try {
-         const metas = []
-         for (const f of picked) metas.push(await uploadFile(f, nameOf ? nameOf(f) : shotName(f)))
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, nameOf ? nameOf(f) : pickFileName(f))))
          attachMetas(metas, target)
        } catch (e) {
          say('没存上:' + String((e && e.message) || e))
@@ -103,7 +105,7 @@
      /** 粘贴进来的可能是文件、data URL、网页图片地址,也可能只有一个本地路径。 */
      const addPaste = async (src, target = 'draft') => {
        if (!src) return
-       if (src.files) return addFiles(src.files, null, target)
+       if (src.files) return addFiles(src.files, shotName, target)
        if (src.localPath) { if (target === 'draft') setOpenAdd(true); say(LOCAL_PASTE_TIP); return }
        setBusyFile(true)
        try {
@@ -170,7 +172,7 @@
        const count = draftFiles.length
        setBusySave(true)
        try {
-         const body = await run('note.add', { text, tags: tags.split(/[s,，]+/).filter(Boolean), files: draftFiles.map((f) => f.id) })
+         const body = await run('note.add', { text, tags: tags.split(/[\s,，]+/).filter(Boolean), files: draftFiles.map((f) => f.id) })
          // 存失败时草稿一个字都不能清:清掉等于把人写的东西弄丢了
          if (!writeOk(body)) { say('没存上,草稿还留着,再点一次保存'); return }
          setDraft(''); setTags(''); setDraftFiles([]); setOpenAdd(false)
@@ -211,7 +213,7 @@
        const firstLine = String(n.text || '').split('\n')[0]
        // 纯图片便签不再用「（图片）」占位:缩略图本身就是内容,别再多一行假正文
        const previewText = isLong && !open
-         ? ((n.pinned ? '📌 ' : '') + firstLine).trim()
+         ? firstLine.trim()
          : (n.text || (filesOf(n).length ? '' : '（空）'))
        const actions = []
        if (mode === 'trash') {
@@ -261,8 +263,9 @@
              h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑便签'), h('span', { key: 'b' }, '图片和文字一起改')]),
              h('textarea', {
                key: 't', className: '__dk_input __dk_area', rows: 5, value: editText,
-               placeholder: '写点什么…(也可以只留图片)',
+               placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)',
                onChange: (e) => setEditText(e.target.value),
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(n) } },
              }),
              editFiles.length ? h('div', { key: 'f', className: '__dk_editsection' }, [
                h('div', { key: 'h', className: '__dk_editsectionh' }, [
@@ -305,19 +308,22 @@
                onClick: isLong ? () => setExpanded(open ? '' : n.id) : null,
                style: isLong ? { cursor: 'pointer' } : null,
                title: isLong && !open ? '点一下展开全文' : null,
-             }, mark ? highlight(previewText, mark) : previewText) : null,
+             }, [
+               n.pinned ? h('span', { key: 'pin', className: '__dk_pinico', title: '已置顶' }, h(Ico, { name: 'pin', size: 12 })) : null,
+               mark ? highlight(previewText, mark) : previewText,
+             ]) : null,
              filesOf(n).length
                ? h(FileGrid, { key: 'fg', files: filesOf(n), onOpen: (f) => setViewing(f) })
                : null,
              h('div', { key: 'm', className: '__dk_imeta' }, [
                h('span', { key: 'd' }, fmtWhen(n.updatedAt)),
-               filesOf(n).length ? h('span', { key: 'fc' }, filesOf(n).length + ' 个附件') : null,
+               filesOf(n).length ? h('span', { key: 'fc' }, '· ' + filesOf(n).length + ' 个附件') : null,
                // 在垃圾箱里:说清楚什么时候会被自动清掉
                (state.trash || []).find((t) => t.kind === 'note' && t.id === n.id)
-                 ? h('span', { key: 'tl', className: '__dk_expire' }, daysText((state.trash || []).find((t) => t.kind === 'note' && t.id === n.id).daysLeft))
+                 ? h('span', { key: 'tl', className: '__dk_expire' }, '· ' + daysText((state.trash || []).find((t) => t.kind === 'note' && t.id === n.id).daysLeft))
                  : null,
-               isLong && !open ? h('span', { key: 'sz' }, n.text.length + ' 字') : null,
-               ...(n.tags || []).map((tag) => h('span', { key: tag, className: '__dk_tag' }, tag)),
+               isLong && !open ? h('span', { key: 'sz' }, '· ' + n.text.length + ' 字') : null,
+               (n.tags && n.tags.length) ? h('span', { key: 'tags', className: '__dk_tag' }, '· ' + n.tags.join(' · ')) : null,
              ]),
              h('div', { key: 'act', className: '__dk_iact __dk_iact--bar' }, [
                h('button', {
@@ -354,7 +360,21 @@
      // ---- 垃圾箱视图 ----
      if (view === 'trash') {
        const list = buckets.trash.filter(hit)
-       return h(React.Fragment, null, [
+       return h('div', {
+       onPaste: !openAdd && !editing ? (e) => {
+         const src = clipboardImage(e.clipboardData)
+         if (!src) return
+         e.preventDefault(); e.stopPropagation()
+         addPaste(src, 'draft')
+       } : undefined,
+       onDragOver: !openAdd && !editing ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+       onDrop: !openAdd && !editing ? (e) => {
+         const files = filesFromDataTransfer(e.dataTransfer)
+         if (!files.length) return
+         e.preventDefault(); e.stopPropagation()
+         addFiles(files, null, 'draft')
+       } : undefined,
+     }, [
          h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
            h('input', { key: 'i', className: '__dk_input', placeholder: '搜索垃圾箱…', value: q, onChange: (e) => setQ(e.target.value) }),
            q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
@@ -372,7 +392,21 @@
        ])
      }
 
-     return h(React.Fragment, null, [
+     return h('div', {
+       onPaste: !openAdd && !editing ? (e) => {
+         const src = clipboardImage(e.clipboardData)
+         if (!src) return
+         e.preventDefault(); e.stopPropagation()
+         addPaste(src, 'draft')
+       } : undefined,
+       onDragOver: !openAdd && !editing ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+       onDrop: !openAdd && !editing ? (e) => {
+         const files = filesFromDataTransfer(e.dataTransfer)
+         if (!files.length) return
+         e.preventDefault(); e.stopPropagation()
+         addFiles(files, null, 'draft')
+       } : undefined,
+     }, [
        // 搜索在最上面:人找东西第一反应是搜
        h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
          h('input', {
@@ -384,7 +418,7 @@
          q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空搜索', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
        ])),
        kw ? h('div', { key: 'qh', className: '__dk_qhint' }, '「' + q.trim() + '」· 命中 ' + (found ? found.total : 0) + ' 条') : null,
-       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null) }),
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
        h('div', { key: 'bar', className: '__dk_toolbar' }, [
          h('button', { key: 'a', className: '__dk_btn p', onClick: () => setOpenAdd((v) => !v) }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), openAdd ? ' 收起' : ' 新便签']),
          h('button', {
@@ -534,7 +568,10 @@
        kw ? null : (buckets.active.length === 0 && buckets.long.length === 0
          ? h('div', { key: 'e', className: '__dk_empty' }, [
            h('div', { key: 't', className: '__dk_emptytitle' }, '还没有便签'),
-           h('div', { key: 'h', className: '__dk_note' }, '点「新便签」写一条;或者在首页说一句「把这段存起来」。'),
+           h('div', { key: 'h', className: '__dk_note' }, '点「新便签」写一条,或直接在页面上 Ctrl+V 贴一张截图。'),
+           !openAdd ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'nw', className: '__dk_btn', onClick: () => setOpenAdd(true) }, '写一条便签'),
+           ]) : null,
          ])
          : null),
 

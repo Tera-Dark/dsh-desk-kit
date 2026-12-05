@@ -42,11 +42,23 @@ function searchVariants(query) {
   return [...out]
 }
 
+const SEP_RE = /[\s\-_./]/
+const SEP_RE_G = /[\s\-_./]+/g
+
 function searchMatch(text, variants) {
-  const hay = String(text || '').toLowerCase()
+  if (!text) return false
+  const hay = String(text).toLowerCase()
   if (!hay) return false
-  const flat = hay.replace(/[\s\-_./]+/g, '')
-  return variants.some((v) => hay.includes(v) || flat.includes(v))
+  for (let i = 0; i < variants.length; i++) {
+    if (hay.includes(variants[i])) return true
+  }
+  // 只有未直接命中且正文确实含分隔符时才做正则扁平化,避免对绝大多数条目分配正则新串
+  if (!SEP_RE.test(hay)) return false
+  const flat = hay.replace(SEP_RE_G, '')
+  for (let i = 0; i < variants.length; i++) {
+    if (flat.includes(variants[i])) return true
+  }
+  return false
 }
 
 export const search = {

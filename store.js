@@ -94,7 +94,7 @@ export function uid(prefix = '') {
 const backedUp = new Set()
 
 /** 文件指纹(修改时间 + 大小);读不到返回空串。 */
-function stampOf(file) {
+export function stampOf(file) {
   try {
     const st = statSync(file)
     return st.mtimeMs + ':' + st.size

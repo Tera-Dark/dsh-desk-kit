@@ -256,7 +256,7 @@ export const backup = {
     // 保险库:密文逐条试解,解得开才收
     const vin = backup.vault && Array.isArray(backup.vault.entries) ? backup.vault : null
     if (vin) {
-      const vault = this.vaultRaw()
+      const vault = this.vaultRaw({ fresh: true })
       // 保险库的盐在 vault.json 里,密钥材料在 vault.key。还原到一台新机器时,
       // 本机密钥是新生成的 —— 只有把备份的盐一并接手,用户拷过来的 vault.key 才对得上。
       // 本机已有条目时绝不能换盐(会把它们变成解不开的废文)。
@@ -267,7 +267,7 @@ export const backup = {
           this._mk = null
           this._mkSalt = ''
           // 先落盘:masterKey() 是重新读盘的,不写下去校验用的还是旧盐
-          writeJson(this.vaultFile, vault)
+          this.writeVault(vault)
         }
       }
       const seen = new Set(vault.entries.map((e) => e.id))
@@ -287,7 +287,7 @@ export const backup = {
         seen.add(entry.id)
         report.added.secrets++
       }
-      writeJson(this.vaultFile, vault)
+      this.writeVault(vault)
     }
 
     this.save()

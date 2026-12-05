@@ -70,7 +70,7 @@
          }, '完成'),
          h('button', {
            key: 's', className: '__dk_tbtn', title: '晚点再提醒', onClick: () => setMenu((v) => !v),
-         }, menu ? '稍后 ▴' : '稍后 ▾'),
+         }, [h('span', { key: 't' }, '稍后'), h(Ico, { key: 'i', name: menu ? 'chevronUp' : 'chevronDown', size: 12 })]),
          onOpen ? h('button', { key: 'o', className: '__dk_tbtn', title: '打开随手台', onClick: onOpen }, '打开') : null,
        ]),
        menu
@@ -200,6 +200,9 @@
      const [fabRect, setFabRect] = useState(null)
      const [panelShift, setPanelShift] = useState({ dx: 0, dy: 0 })
      const shiftTries = useRef(0)
+     const [fabHover, setFabHover] = useState(false)
+     const [fabTucked, setFabTucked] = useState(false)
+     const fabHideTimer = useRef(null)
      const drag = useRef(null)
      const fabEl = useRef(null)
      const panelEl = useRef(null)
@@ -315,8 +318,7 @@
       const list = Array.from(files || []).slice(0, 8)
       if (!list.length) return
       try {
-        const metas = []
-        for (const f of list) metas.push(await uploadFile(f, shotName(f)))
+        const metas = await Promise.all(list.map((f) => uploadFile(f, pickFileName(f))))
         await saveMetas(metas)
       } catch (err) {
         showReply('没存上:' + String((err && err.message) || err))
@@ -512,11 +514,25 @@
        showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
+     const fabAutoHide = !(state && state.settings && state.settings.fabAutoHide === false)
+     useEffect(() => {
+       if (fabHideTimer.current) { clearTimeout(fabHideTimer.current); fabHideTimer.current = null }
+       if (!fabAutoHide || open || dragging || fabHover) {
+         setFabTucked(false)
+         return undefined
+       }
+       fabHideTimer.current = setTimeout(() => setFabTucked(true), 1500)
+       return () => { if (fabHideTimer.current) { clearTimeout(fabHideTimer.current); fabHideTimer.current = null } }
+     }, [fabAutoHide, open, dragging, fabHover, fab.x, fab.y])
+
      const fabStyle = { left: Math.round(fab.x) + 'px', top: Math.round(fab.y) + 'px' }
+     const fabSide = fab.side === 'left' ? ' __dk_fab--left' : ' __dk_fab--right'
      const fabNode = h('button', {
        key: 'fab', ref: fabEl,
-       className: '__dk_fab' + (dragging ? ' __dk_dragging' : ''),
+       className: '__dk_fab' + fabSide + (dragging ? ' __dk_dragging' : '') + (fabTucked ? ' __dk_fab--tucked' : ''),
        title: '随手台 · 按住可拖动,松手吸边;点一下开合',
+       onPointerEnter: () => setFabHover(true),
+       onPointerLeave: () => setFabHover(false),
        onPointerDown: onFabDown, onPointerMove: onFabMove, onPointerUp: onFabUp, onPointerCancel: onFabUp,
      }, [h(Ico, { key: 'i', name: 'clipboard', size: 21 }), (state ? dueCount(state) : 0) ? h('span', { key: 'b', className: '__dk_badge' }, String(dueCount(state))) : null])
 
@@ -538,10 +554,10 @@
      const lv = LEVELS[page] || LEVELS.home
      const body = (() => {
        const notify = showReply
-       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
-       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify })]
+       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
+       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
-       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify })]
+       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify, focus })]
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()

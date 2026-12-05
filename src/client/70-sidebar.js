@@ -143,9 +143,45 @@
        showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
+     const intake = useCallback(async (files) => {
+       const list = Array.from(files || []).slice(0, 8)
+       if (!list.length) return
+       try {
+         const metas = await Promise.all(list.map((f) => uploadFile(f, pickFileName(f))))
+         const r = await run('note.add', { text: '', files: metas.map((m) => m.id) })
+         if (r && r.result) showReply('已存下 ' + metas.length + ' 个附件,在便签里', { action: 'note.purge', payload: { id: r.result.id } }, null, { label: '便签', title: metas.length + ' 个附件', goPage: 'notes' })
+         else showReply('没存上,再试一次', null, null, { label: '保存失败', tone: 'err' })
+       } catch (err) {
+         showReply('没存上:' + String((err && err.message) || err), null, null, { label: '保存失败', tone: 'err' })
+       }
+     }, [run, showReply])
+
+     const intakePaste = useCallback(async (src) => {
+       if (!src) return
+       if (src.files) return intake(src.files)
+       if (src.localPath) { showReply(LOCAL_PASTE_TIP); return }
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file))
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url)
+         }
+         if (meta) {
+           const r = await run('note.add', { text: '', files: [meta.id] })
+           if (r && r.result) showReply('已存下 1 个附件,在便签里', { action: 'note.purge', payload: { id: r.result.id } }, null, { label: '便签', title: meta.name || '图片附件', goPage: 'notes' })
+           else showReply('没存上,再试一次', null, null, { label: '保存失败', tone: 'err' })
+         }
+       } catch (err) {
+         showReply('图片没贴进来:' + String((err && err.message) || err), null, null, { label: '保存失败', tone: 'err' })
+       }
+     }, [intake, run, showReply])
+
      return h(SidebarView, {
        state, page, seq, reply, err, run, bridge, onRetry: load,
        focus, onGo: go, onCaptureDone, onCaptureFail, onLink,
+       onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
        seed,
@@ -154,7 +190,7 @@
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus }) {
+   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
      if (!state) {
@@ -167,10 +203,10 @@
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
-       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
-       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify })]
+       if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
+       if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
-       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify })]
+       if (page === 'links') return [h(LinksPage, { key: 'w', state, run, notify, focus })]
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()
@@ -189,7 +225,22 @@
            fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办')),
        ]),
        h('div', { key: 'nav', className: '__dk_spnav' }, tabs),
-       h('div', { key: 'body', className: '__dk_spbody' }, [
+       h('div', {
+         key: 'body', className: '__dk_spbody',
+         onPaste: onIntakePaste ? (e) => {
+           const src = clipboardImage(e.clipboardData)
+           if (!src) return
+           e.preventDefault()
+           onIntakePaste(src)
+         } : undefined,
+         onDragOver: onIntake ? (e) => { if (filesFromDataTransfer(e.dataTransfer).length) e.preventDefault() } : undefined,
+         onDrop: onIntake ? (e) => {
+           const files = filesFromDataTransfer(e.dataTransfer)
+           if (!files.length) return
+           e.preventDefault()
+           onIntake(files)
+         } : undefined,
+       }, [
          // 提醒主视觉在右下角提醒坞;这里只留一条紧凑状态条,不重复堆卡片
          h(AlertInline, { key: 'alerts', alerts, run }),
          h(ReplyBar, { key: 'reply', reply, run, onClear: onClearReply, onSay: notify || null, onGo: goTo }),
@@ -420,12 +471,12 @@
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, HeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,
      SidebarPage, SidebarView, SidebarIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,
      LinksPage, LinkTile, linkInitial, linkHue, linkHost, MoveChips, ReplyMove, MOVE_TARGETS, PluginCard,
-     FileChip, FileGrid, Lightbox, isImage, fmtSize, extOf, filesFromDataTransfer, shotName,
+     FileChip, FileGrid, Lightbox, isImage, fmtSize, extOf, filesFromDataTransfer, shotName, pickFileName,
      clipboardImage, fileFromDataUrl, uploadFromUrl, LOCAL_PASTE_TIP,
      CleanupCard, daysText, ImportRow,
      AlertDock, AlertCard, AlertInline, DOCK_MAX, DOCK_ROTATE_MS, dockSlice, fmtDay, alertMeta,

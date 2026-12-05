@@ -264,107 +264,150 @@
 
    function Settings({ state, run, sidebarReady }) {
      const s = state.settings || {};
+     const [copiedRoot, setCopiedRoot] = useState(false);
+     const [exportErr, setExportErr] = useState('');
      const update = (newS) => run('settings.update', newS);
+     const copyRoot = () => {
+       if (!state.root) return;
+       if (copy(state.root)) {
+         setCopiedRoot(true);
+         setTimeout(() => setCopiedRoot(false), 1800);
+       }
+     };
      return h(React.Fragment, null, [
-       h('div', { key: 's1', className: '__dk_sec' }, [h('span', { key: 'a' }, '入口'), h('span', { key: 'b' })]),
-       h('div', { key: 'v', className: '__dk_setrow' }, [h('span', { key: 'l' }, '版本'), h('span', { key: 'r', className: '__dk_hint' }, VERSION)]),
-       h('div', { key: 'fab', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '浮标快捷入口'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (floatEnabled(state, sidebarReady) ? ' on' : ''),
-           onClick: () => run('settings.update', { floatFab: !floatEnabled(state, sidebarReady) }),
-         }),
-       ]),
-       h('div', { key: 'entry', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '入口在哪'),
-         h('span', { key: 'r', className: '__dk_hint' }, '主入口是侧边栏的「随手台」标签页(要装 dsh-better-sidebar);另外有会话顶栏图标和 Ctrl/Cmd+Shift+K。浮标默认让位,没装侧栏插件时自动兜底。'),
-       ]),
-       h('div', { key: 'd', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '数据目录'),
-         h('span', { key: 'r', className: '__dk_hint' }, state.root || ''),
-       ]),
-       h('div', { key: 'snd', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '提示音'),
-         h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', { key: 'try', className: '__dk_chip', title: '试听一下', onClick: () => playChime() }, '试听'),
+       h('div', { key: 's1', className: '__dk_sec' }, [h('span', { key: 'a' }, '入口与环境')]),
+       h('div', { key: 'g1', className: '__dk_setgroup' }, [
+         h('div', { key: 'v', className: '__dk_setrow' }, [h('span', { key: 'l' }, '版本'), h('span', { key: 'r', className: '__dk_hint' }, VERSION)]),
+         h('div', { key: 'fab', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '浮标快捷入口'),
            h('button', {
-             key: 'b', className: '__dk_switch' + (s.sound !== false ? ' on' : ''),
-             title: s.sound === false ? '打开提示音' : '关闭提示音',
-             onClick: () => update({ sound: s.sound === false }),
+             key: 'b', className: '__dk_switch' + (floatEnabled(state, sidebarReady) ? ' on' : ''),
+             onClick: () => run('settings.update', { floatFab: !floatEnabled(state, sidebarReady) }),
            }),
          ]),
+         h('div', { key: 'fabhide', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '浮标贴边自动隐藏'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.fabAutoHide !== false ? ' on' : ''),
+             title: '闲置时缩入屏幕边缘,鼠标靠近滑出',
+             onClick: () => update({ fabAutoHide: s.fabAutoHide === false }),
+           }),
+         ]),
+         h('div', { key: 'dball', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '桌面悬浮球 (独立置顶)'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.desktopBall ? ' on' : ''),
+             title: '在系统桌面边缘停靠一个置顶随手球,不依赖浏览器窗口 (Ctrl+Alt+K)',
+             onClick: () => update({ desktopBall: !s.desktopBall }),
+           }),
+         ]),
+         h('div', { key: 'entry', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '入口在哪'),
+           h('span', { key: 'r', className: '__dk_hint' }, '主入口是侧边栏的「随手台」标签页(要装 dsh-better-sidebar);另外有会话顶栏图标和 Ctrl/Cmd+Shift+K。浮标默认让位,没装侧栏插件时自动兜底。'),
+         ]),
+         h('div', { key: 'd', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '数据目录' + (copiedRoot ? ' · 已复制' : '')),
+           h('button', {
+             key: 'r', type: 'button', className: '__dk_copybtn',
+             title: state.root ? '点一下复制路径' : '',
+             onClick: copyRoot,
+           }, state.root || '—'),
+         ]),
        ]),
-       h('div', { key: 'fav', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '网页用网站图标'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (s.linkFavicons ? ' on' : ''),
-           title: s.linkFavicons ? '改回首字色块(不联网)' : '去取网站图标(会联网)',
-           onClick: () => update({ linkFavicons: !s.linkFavicons }),
+
+       h('div', { key: 's1b', className: '__dk_sec' }, [h('span', { key: 'a' }, '提醒与网页')]),
+       h('div', { key: 'g2', className: '__dk_setgroup' }, [
+         h('div', { key: 'snd', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '提示音'),
+           h('div', { key: 'r', className: '__dk_frow', style: { marginTop: 0 } }, [
+             h('button', { key: 'try', className: '__dk_chip', title: '试听一下', onClick: () => playChime() }, '试听'),
+             h('button', {
+               key: 'b', className: '__dk_switch' + (s.sound !== false ? ' on' : ''),
+               title: s.sound === false ? '打开提示音' : '关闭提示音',
+               onClick: () => update({ sound: s.sound === false }),
+             }),
+           ]),
+         ]),
+         h('div', { key: 'm', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '静音提醒'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (state.settings && state.settings.muted ? ' on' : ''),
+             onClick: () => run('settings.update', { muted: !(state.settings && state.settings.muted) }),
+           }),
+         ]),
+         h('div', { key: 'fav', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '网页用网站图标'),
+           h('button', {
+             key: 'b', className: '__dk_switch' + (s.linkFavicons ? ' on' : ''),
+             title: s.linkFavicons ? '改回首字色块(不联网)' : '去取网站图标(会联网)',
+             onClick: () => update({ linkFavicons: !s.linkFavicons }),
+           }),
+         ]),
+         h('div', { key: 'favh', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'r', className: '__dk_hint' },
+             s.linkFavicons
+               ? '现在会去 icons.duckduckgo.com 取图标 —— 等于把域名告诉它。不想联网就关掉,改用「首字 + 按域名算的底色」。'
+               : '关着:用「首字 + 按域名算出来的底色」,不联网也能一眼认。打开才会去第三方取图标。'),
+         ]),
+         h('div', { key: 'h', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '怎么用'),
+           h('span', { key: 'r', className: '__dk_hint' }, '首页说一句话自动分类;要精确控制就点下方对应的分类页手动加。'),
+         ]),
+       ]),
+
+       h('div', { key: 's2', className: '__dk_sec' }, [h('span', { key: 'a' }, '模型')]),
+       h('div', { key: 'g3', className: '__dk_card' }, [
+         h(ModelPicker, {
+           key: 'mp-classify',
+           label: '分类模型(首页说一句话时用)',
+           hint: '选一个纯文字模型即可;它只负责把你的话判成 提醒/便签/保险库。不选就走本地规则。',
+           providerKey: 'classifyProvider',
+           modelKey: 'classifyModel',
+           settings: s, onUpdate: update,
          }),
        ]),
-       h('div', { key: 'favh', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'r', className: '__dk_hint' },
-           s.linkFavicons
-             ? '现在会去 icons.duckduckgo.com 取图标 —— 等于把域名告诉它。不想联网就关掉,改用「首字 + 按域名算的底色」。'
-             : '关着:用「首字 + 按域名算出来的底色」,不联网也能一眼认。打开才会去第三方取图标。'),
-       ]),
-       h('div', { key: 'm', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '静音提醒'),
-         h('button', {
-           key: 'b', className: '__dk_switch' + (state.settings && state.settings.muted ? ' on' : ''),
-           onClick: () => run('settings.update', { muted: !(state.settings && state.settings.muted) }),
-         }),
-       ]),
-       h('div', { key: 'h', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '怎么用'),
-         h('span', { key: 'r', className: '__dk_hint' }, '首页说一句话自动分类;要精确控制就点下方对应的分类页手动加。'),
-       ]),
-       h('div', { key: 's2', className: '__dk_sec' }, [h('span', { key: 'a' }, '模型'), h('span', { key: 'b' })]),
-       h(ModelPicker, {
-         key: 'mp-classify',
-         label: '分类模型(首页说一句话时用)',
-         hint: '选一个纯文字模型即可;它只负责把你的话判成 提醒/便签/保险库。不选就走本地规则。',
-         providerKey: 'classifyProvider',
-         modelKey: 'classifyModel',
-         settings: s, onUpdate: update,
-       }),
-       h('div', { key: 's3', className: '__dk_sec' }, [h('span', { key: 'a' }, '数据'), h('span', { key: 'b' })]),
-       h('div', { key: 'cnt', className: '__dk_setrow' }, [
-         h('span', { key: 'l' }, '现在存了'),
-         h('span', { key: 'r', className: '__dk_hint' },
-           (state.reminderCounts ? state.reminderCounts.active : (state.reminders || []).length) + ' 条提醒 · '
-           + (state.notes || []).filter((n) => !((n.deletedAt || 0) > 0)).length + ' 条便签 · '
-           + (state.links || []).length + ' 个网页 · '
-           + (state.secrets || []).length + ' 条保险库'),
+
+       h('div', { key: 's3', className: '__dk_sec' }, [h('span', { key: 'a' }, '数据与备份')]),
+       h('div', { key: 'g4', className: '__dk_setgroup' }, [
+         h('div', { key: 'cnt', className: '__dk_setrow' }, [
+           h('span', { key: 'l' }, '现在存了'),
+           h('span', { key: 'r', className: '__dk_hint' },
+             (state.reminderCounts ? state.reminderCounts.active : (state.reminders || []).length) + ' 条提醒 · '
+             + (state.notes || []).filter((n) => !((n.deletedAt || 0) > 0)).length + ' 条便签 · '
+             + (state.links || []).length + ' 个网页 · '
+             + (state.secrets || []).length + ' 条保险库'),
+         ]),
+         h(ImportRow, { key: 'import', run }),
+         h('div', { key: 'bk', className: '__dk_setrow __dk_setrow--col' }, [
+           h('span', { key: 'l' }, '导出备份'),
+           h('div', { key: 'r', className: '__dk_frow' }, [
+             h('button', {
+               key: 'b', className: '__dk_btn',
+               onClick: async () => {
+                 setExportErr('')
+                 try {
+                   const r = await fetch(API + '/export', { headers: HEAD })
+                   const body = await r.json()
+                   if (!body || !body.ok) throw new Error((body && body.error) || '导出失败')
+                   const text = JSON.stringify(body.backup, null, 2)
+                   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+                   const a = document.createElement('a')
+                   a.href = url
+                   a.download = 'desk-kit-' + new Date().toISOString().slice(0, 10) + '.json'
+                   document.body.appendChild(a)
+                   a.click()
+                   setTimeout(() => { URL.revokeObjectURL(url); a.remove() }, 0)
+                 } catch (e) {
+                   setExportErr('导出没成功:' + (e && e.message ? e.message : e) + ',可稍后重试')
+                 }
+               },
+             }, [h(Ico, { key: 'i', name: 'download', size: 14 }), ' 导出为 JSON']),
+           ]),
+           exportErr ? h('div', { key: 'err', className: '__dk_aerr', role: 'alert' }, exportErr) : null,
+           h('span', { key: 'h', className: '__dk_hint' }, '提醒和便签是明文;保险库导出的是密文,要连 vault.key 一起拷才解得开;附件原件不在 JSON 里,还得拷数据目录的 blobs/。'),
+         ]),
        ]),
        h(CleanupCard, { key: 'cleanup', state, run }),
-       h(ImportRow, { key: 'import', run }),
-       h('div', { key: 'bk', className: '__dk_setrow __dk_setrow--col' }, [
-         h('span', { key: 'l' }, '导出备份'),
-         h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', {
-             key: 'b', className: '__dk_btn',
-             onClick: async () => {
-               try {
-                 const r = await fetch(API + '/export', { headers: HEAD })
-                 const body = await r.json()
-                 if (!body || !body.ok) throw new Error((body && body.error) || '导出失败')
-                 const text = JSON.stringify(body.backup, null, 2)
-                 const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-                 const a = document.createElement('a')
-                 a.href = url
-                 a.download = 'desk-kit-' + new Date().toISOString().slice(0, 10) + '.json'
-                 document.body.appendChild(a)
-                 a.click()
-                 setTimeout(() => { URL.revokeObjectURL(url); a.remove() }, 0)
-               } catch (e) {
-                 if (window.alert) window.alert('导出没成功:' + (e && e.message ? e.message : e))
-               }
-             },
-           }, [h(Ico, { key: 'i', name: 'download', size: 14 }), ' 导出为 JSON']),
-         ]),
-         h('span', { key: 'h', className: '__dk_hint' }, '提醒和便签是明文;保险库导出的是密文,要连 vault.key 一起拷才解得开;附件原件不在 JSON 里,还得拷数据目录的 blobs/。'),
-       ]),
      ])
    }
 

@@ -198,18 +198,257 @@ function pickValue(text, names) {
     const rest = text.slice(idx + name.length).replace(/^[\s:：=是为]+/, '')
     const value = rest.split(/[\s,，;；、|]/)[0]
     // 「账号还没注册」「密码忘了」不是凭据值:以前会把「还没注册」当成用户名存进保险库
-    const notValue = /^(是|为|的|没|未|无|不|还|暂|待|空|等|忘|待定|不知道)/
-    if (value && !notValue.test(value) && value.length <= 64) return value.replace(/[。!！~～]+$/, '')
+    const notValue = /^(是|为|的|没|未|无|不|还|暂|待|空|等|忘|待定|不知道|----)/
+    if (value && !notValue.test(value) && value.length <= 128) return value.replace(/[。!！~～]+$/, '')
   }
   return ''
 }
 
-const SECRET_WORDS = ['密码', '密钥', '口令', 'token', 'api key', 'apikey', '卡号', '身份证', '账号', '账户', '用户名', 'username', '登录']
+const SECRET_WORDS = [
+  '密码', '密钥', '口令', 'token', 'api key', 'apikey', '卡号', '身份证',
+  '账号', '帐号', '账户', '用户名', 'username', 'password', 'pwd', '登录',
+  '辅助邮箱', '恢复邮箱', '密保邮箱', '备用码', '恢复码', '2fa', 'totp', '卡密', '提取码',
+]
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+const EMAIL_EXACT_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+const TEMPLATE_LINE_RE = /以实际.*为准|自动发货|卡密格式|发货格式|格式[:：\s]|注意[:：\s]|说明[:：\s]|下单|售后|质保|order\s+[A-Z0-9]+\s+delivered|^(?:邮箱|账号|帐号|用户名)\s*(?:----|\|)\s*(?:密码|口令)/i
+const BASE32_SECRET_RE = /^(?:[A-Z2-7]{4}[\s-]?){4,16}$/
+
+/** 判断一行是否为「邮箱----密码----辅助邮箱----2FA」这类卡密/账号发货分隔行。 */
+function parseDelimitedLine(line) {
+  const trimmed = String(line || '').trim()
+  if (!trimmed || TEMPLATE_LINE_RE.test(trimmed)) return null
+  let parts = null
+  if (/----+|---+/.test(trimmed)) parts = trimmed.split(/\s*---+\s*/)
+  else if (trimmed.includes('\t')) parts = trimmed.split(/\t+/)
+  else if (trimmed.includes('|')) parts = trimmed.split(/\s*\|\s*/)
+  if (!parts) return null
+  parts = parts.map((p) => p.trim()).filter(Boolean)
+  if (parts.length < 2) return null
+  // 全是中文说明词(例如 邮箱----密码----辅助邮箱)就不是真实数据行
+  if (/^(?:邮箱|账号|帐号|用户名|email|user)$/i.test(parts[0]) && /^(?:密码|口令|password|pass)$/i.test(parts[1])) {
+    return null
+  }
+  const hasEmail = parts.some((p) => EMAIL_EXACT_RE.test(p))
+  // 只有至少含邮箱,或使用 ---- 分隔且列值像凭据(不含中文句子)才按卡密行拆
+  if (!hasEmail && !/---+/.test(trimmed)) return null
+  if (!hasEmail && /[\u4e00-\u9fa5]{4,}/.test(parts[0])) return null
+
+  let username = ''
+  let password = ''
+  let url = ''
+  const fields = {}
+  const rest = []
+  for (const col of parts) {
+    if (!url && /^https?:\/\//i.test(col)) { url = col; continue }
+    if (EMAIL_EXACT_RE.test(col)) {
+      if (!username) username = col
+      else if (!fields['辅助邮箱']) fields['辅助邮箱'] = col
+      else rest.push(col)
+      continue
+    }
+    const compact = col.replace(/[\s-]+/g, '')
+    if (!fields['2FA 密钥'] && compact.length >= 16 && /^[A-Z2-7]{16,64}$/.test(compact) && (username || password)) {
+      fields['2FA 密钥'] = col
+      continue
+    }
+    if (!username && parts.indexOf(col) === 0 && !/[\u4e00-\u9fa5\s]/.test(col) && col.length <= 64) {
+      username = col
+      continue
+    }
+    if (!password) {
+      password = col
+      continue
+    }
+    rest.push(col)
+  }
+  if (!username && !password) return null
+  if (rest.length) {
+    const joined = rest.join(' · ')
+    if (!fields['2FA 密钥'] && BASE32_SECRET_RE.test(rest[0].toUpperCase())) fields['2FA 密钥'] = rest.shift()
+    if (rest.length) fields['备用码'] = rest.join(' · ')
+    else if (!fields['2FA 密钥']) fields['附加信息'] = joined
+  }
+  return { username, password, url, fields }
+}
+
+/** 识别多行「键: 值」结构化凭据(支持中英文 Google/GitHub/API/网盘常见字段)。 */
+const LABELED_FIELD_RULES = [
+  { key: '__username', labels: ['登录邮箱', '谷歌邮箱', 'google账号', '谷歌账号', '账号', '帐号', '账户', '用户名', '邮箱', 'email', 'gmail', 'mail', 'username', 'account', 'user', 'login', '手机号'] },
+  { key: '__password', labels: ['登录密码', '密码', '口令', 'password', 'passwd', 'pass', 'pwd'] },
+  { key: '辅助邮箱', labels: ['辅助邮箱', '恢复邮箱', '密保邮箱', '备用邮箱', '安全邮箱', 'recovery email', 'recovery mail', 'recovery', 'backup email'] },
+  { key: '2FA 密钥', labels: ['2fa密钥(totp)', '2fa 密钥(totp)', '2fa 密钥', '2fa密钥', '2fa秘钥', '2fa', 'totp', '二次验证密钥', '两步验证密钥', '双重验证', '验证密钥', '动态密钥', 'authenticator', 'secret key'] },
+  { key: '备用码', labels: ['备用码', '备份码', '恢复码', '救援码', '二次验证码', '两步验证码', '动态验证码', 'backup code', 'recovery code'] },
+  { key: 'API 密钥', labels: ['api key', 'apikey', 'api_key', 'api密钥', '密钥', '秘钥', 'token', 'access token', 'secret'] },
+  { key: '提取码', labels: ['提取码', '访问码', '解压密码'] },
+  { key: '订阅链接', labels: ['订阅链接', '订阅地址', '订阅', 'sub url', 'subscription'] },
+  { key: '__url', labels: ['网址', '链接', '地址', '登录地址', '官网', 'url', 'website', 'host'] },
+]
+
+function matchLabeledLine(line) {
+  const m = /^\s*([^:：=\n]{1,22}?)\s*[:：=]\s*(.+?)\s*$/.exec(line)
+  if (!m) return null
+  const rawKey = m[1].replace(/^[\-*•·\s]+/, '').trim()
+  const rawVal = m[2].trim()
+  if (!rawKey || !rawVal || TEMPLATE_LINE_RE.test(line)) return null
+  // 排除 URL 里的 http:// 被冒号误拆
+  if (/^https?$/i.test(rawKey) && rawVal.startsWith('//')) return null
+  const lk = rawKey.toLowerCase().replace(/\s+/g, ' ')
+  for (const rule of LABELED_FIELD_RULES) {
+    if (rule.labels.some((l) => lk === l || (l.length >= 2 && lk.endsWith(l)))) {
+      return { key: rule.key, label: rawKey, value: rawVal }
+    }
+  }
+  return { key: rawKey, label: rawKey, value: rawVal, custom: true }
+}
+
+/** 根据标题/网址/正文/邮箱自动推断保险库合集。 */
+export function inferSecretCollection(title = '', url = '', text = '', username = '') {
+  const all = [title, url, text, username].filter(Boolean).join(' ').toLowerCase()
+  if (/@gmail\.com|google|谷歌|gemini|youtube/.test(all)) return '谷歌账号'
+  if (/梯子|订阅|\.yaml\b|clash|v2ray|vmess|vless|trojan|节点|机场|proxy|vpn|crosswall|魔戒|流量站|公益节点/.test(all)) return '梯子订阅'
+  if (/api\s*key|apikey|\bsk-[a-z0-9]{8,}|openai|claude|anthropic|deepseek|openlux|teleapi|llm|模型接口|api\.|\bai\b/.test(all)) return 'AI 与 API'
+  if (/github|gitlab|cloudflare|vercel|netlify|aws|aliyun|阿里云|腾讯云|服务器|\bssh\b|docker|数据库|redis|postgres|mysql|项目|管理后台|测试环境/.test(all)) return '开发与云'
+  if (/pan\.baidu\.com|quark\.cn|aliyundrive|115\.com|提取码|网盘|百度云|steam|epic|破解|游戏/.test(all)) return '网盘与资源'
+  if (/@outlook\.|@hotmail\.|@icloud\.|@qq\.com|@163\.com|apple\s*id|苹果账号|telegram|twitter|facebook|discord|instagram|微信|微博/.test(all)) return '邮箱与社交'
+  return ''
+}
 
 /**
- * 一句话里能认出来的「额外凭据字段」。
- * 只认账号/密码的话,「GitHub 账号 x 密码 y 备用码 Z」会把备用码塞进标题,
- * 而那正是两步验证丢了最想找的一串。统一收进 fields['备用码'](加密)。
+ * 统一凭据解析器(首页速记 + 保险库手动录入/编辑共用):
+ * 同时兼容卡密分隔行(---- / | / Tab)、多行 Key:Value、单行口语(账号 x 密码 y 备用码 z)
+ * 以及 Google 账号自动发货文案(自动过滤「以实际自动发货卡密为准」等说明头)。
+ */
+export function parseSecretEntry(rawText) {
+  const text = String(rawText || '').trim()
+  if (!text) return null
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+
+  let username = ''
+  let password = ''
+  let url = ''
+  const fields = {}
+  const noteLines = []
+  let matchedDelimited = false
+  let labeledCount = 0
+
+  // 1) 逐行识别卡密分隔行与 Key: Value 行
+  for (const line of lines) {
+    if (TEMPLATE_LINE_RE.test(line)) continue
+    const delim = parseDelimitedLine(line)
+    if (delim) {
+      matchedDelimited = true
+      if (!username && delim.username) username = delim.username
+      if (!password && delim.password) password = delim.password
+      if (!url && delim.url) url = delim.url
+      for (const [k, v] of Object.entries(delim.fields || {})) {
+        if (v && !fields[k]) fields[k] = v
+      }
+      continue
+    }
+    const kv = matchLabeledLine(line)
+    // 单行口语(如「密码 = p@ss word 记一下」)里值后面常跟着中文备注,交给下面的 pickValue 取紧邻 token
+    const isColloquialSingle = lines.length === 1 && kv && /\s/.test(kv.value) && !/^[A-Z2-7\s-]{16,}$/.test(kv.value)
+    if (kv && !isColloquialSingle) {
+      if (kv.key === '__username') { if (!username) username = kv.value; else if (!fields['辅助邮箱'] && EMAIL_EXACT_RE.test(kv.value)) fields['辅助邮箱'] = kv.value; labeledCount++ }
+      else if (kv.key === '__password') { if (!password) password = kv.value; labeledCount++ }
+      else if (kv.key === '__url') { if (!url && /^https?:\/\//i.test(kv.value)) url = kv.value; else if (!fields['网址']) fields['网址'] = kv.value; labeledCount++ }
+      else if (!kv.custom) { if (!fields[kv.key]) fields[kv.key] = kv.value; labeledCount++ }
+      else if (lines.length >= 2 && kv.label.length <= 16) { fields[kv.label] = kv.value; labeledCount++ }
+      else noteLines.push(line)
+      continue
+    }
+    noteLines.push(line)
+  }
+
+  // 2) 单行口语兜底(保留原「某站点账号 demo_user 密码 abc123 备用码 Z」体验)
+  const cleanBody = lines.filter((l) => !TEMPLATE_LINE_RE.test(l)).join('\n') || text
+  if (!password) password = pickValue(cleanBody, ['登录密码', '密码', '口令', 'password', 'pwd', '密钥', 'token', 'api key', 'apikey'])
+  if (!username) username = pickValue(cleanBody, ['登录邮箱', '谷歌邮箱', '账号', '帐号', '账户', '用户名', '邮箱', 'email', 'username', 'user', '手机号'])
+  if (!fields['辅助邮箱']) {
+    const rec = pickValue(cleanBody, ['辅助邮箱', '恢复邮箱', '密保邮箱', '备用邮箱', 'recovery'])
+    if (rec && rec !== username) fields['辅助邮箱'] = rec
+  }
+  if (!fields['2FA 密钥']) {
+    const totp = pickValue(cleanBody, ['2fa密钥', '2fa', 'totp', '动态密钥', '验证密钥'])
+    if (totp && totp !== password) fields['2FA 密钥'] = totp
+  }
+  if (!fields['备用码']) {
+    const bk = pickValue(cleanBody, ['备用码', '备份码', '恢复码', '救援码', '二次验证码', '两步验证码', '动态验证码'])
+    if (bk) fields['备用码'] = bk
+  }
+  if (!fields['提取码']) {
+    const code = pickValue(cleanBody, ['提取码', '访问码', '解压密码'])
+    if (code) fields['提取码'] = code
+  }
+
+  // 3) 邮箱正则兜底:如果正文中明确有密码或凭据词,但未抽到账号,优先抓第一个邮箱当账号、第二个当辅助邮箱
+  const emails = [...new Set(cleanBody.match(EMAIL_RE) || [])]
+  if (emails.length && (password || matchedDelimited || SECRET_WORDS.some((w) => cleanBody.toLowerCase().includes(w)))) {
+    if (!username) username = emails[0]
+    for (const em of emails) {
+      if (em !== username && !fields['辅助邮箱']) { fields['辅助邮箱'] = em; break }
+    }
+  }
+
+  if (!url) {
+    url = (/(https?:\/\/[^\s,，]+)/.exec(cleanBody) || [])[1] || ''
+    if (!url) {
+      const bare = /(?:^|[\s「(（])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[\s/」)）]|$)/i.exec(cleanBody)
+      if (bare && !bare[1].includes('@') && /密钥|token|api|apikey|后台|站点|网站/i.test(cleanBody)) url = 'https://' + bare[1]
+    }
+  }
+
+  const hasCredential = !!(password || username || Object.keys(fields).length)
+  if (!hasCredential) return null
+
+  const structured = matchedDelimited || labeledCount >= 2 || (!!username && !!password) || Object.keys(fields).length > 0
+  const host = url ? String(url).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0] : ''
+
+  // 生成干净的单行标题(过滤发货模板/订单 emoji/凭据明文)
+  let cleaned = cleanBody
+    .replace(/(?:登录邮箱|谷歌邮箱|辅助邮箱|恢复邮箱|密保邮箱|备用邮箱|登录密码|账号|帐号|账户|用户名|邮箱|email|gmail|username|user|密码|口令|password|pwd|密钥|api\s*key|apikey|token|卡号|身份证|登陆|登录|备用码|备份码|恢复码|救援码|二次验证码|两步验证码|动态验证码|totp|2fa|提取码)(\s*[:：=]?\s*[^\s,，;；、|]+)?/gi, ' ')
+    .replace(/(网址|链接|地址)\s*[:：]?\s*\S*/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/✅|📦|🔥|👉|👇/g, ' ')
+    .replace(/^\s*Order\s+[A-Z0-9]+\s+delivered\b/gim, ' ')
+    .replace(/(请|帮我|麻烦|把|存一下|存起来|保存|记一下|记下|记)/g, ' ')
+  for (const v of [password, username, ...Object.values(fields)]) {
+    if (v && v.length >= 2) cleaned = cleaned.split(v).join(' ')
+  }
+  cleaned = cleaned
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s的是为和了给把,，。；:：\-—|]+|[\s,，。；!！~～\-—|]+$/g, '').trim())
+    .find((l) => l.length >= 2 && !TEMPLATE_LINE_RE.test(l) && !/^[A-Z0-9_-]{12,}$/.test(l)) || ''
+  cleaned = cleaned.replace(/\s{2,}/g, ' ').trim()
+
+  const collection = inferSecretCollection(cleaned, url, cleanBody, username)
+  let title = cleaned
+  if (!title || title.length < 2) {
+    if (collection === '谷歌账号' && username) title = '谷歌账号 · ' + username
+    else if (host) title = host
+    else if (username) title = username + ' 的账号'
+    else title = '一组凭据'
+  } else if (collection === '谷歌账号' && username && /^谷歌|google$/i.test(title)) {
+    title = '谷歌账号 · ' + username
+  }
+
+  return {
+    title: title.slice(0, 60),
+    username,
+    password,
+    url,
+    fields,
+    extra: fields['备用码'] ? { name: '备用码', value: fields['备用码'] } : (fields['2FA 密钥'] ? { name: '2FA 密钥', value: fields['2FA 密钥'] } : null),
+    collection,
+    structured,
+    note: noteLines.join('\n').trim(),
+  }
+}
+
+/**
+ * 一句话里能认出来的「额外凭据字段」(保留导出兼容)。
  */
 const EXTRA_SECRET_NAMES = ['备用码', '备份码', '恢复码', '救援码', '二次验证码', '两步验证码', '动态验证码', 'totp', '2fa']
 
@@ -221,14 +460,81 @@ export function pickExtraSecrets(text) {
   return null
 }
 
+/** 按功能维度为网页自动归类(开发代码 / AI 工具 / 设计素材 / 网络工具 / 效率工具 / 影音娱乐 / 学习资讯)。 */
+export function inferLinkGroup(url = '', title = '', note = '') {
+  const host = (() => {
+    try { return new URL(String(url || '')).hostname.toLowerCase().replace(/^www\./, '') }
+    catch { return String(url || '').toLowerCase() }
+  })()
+  const pathStr = (() => {
+    try { return new URL(String(url || '')).pathname.toLowerCase() }
+    catch { return '' }
+  })()
+  const all = [host, pathStr, title, note].filter(Boolean).join(' ').toLowerCase()
+
+  // 1) 已知域名优先判定(避免备注里出现「前端设计参考」把 awwwards.com 误归到开发代码)
+  if (/(?:^|\.)(?:awwwards|dribbble|behance|figma|mobbin|unsplash|pexels|iconify|lucide|coolors|pinterest|huaban|zcool|pixel-refiner)\b/.test(host)) {
+    return '设计素材'
+  }
+  if (/(?:^|\.)(?:openai|chatgpt|claude|anthropic|deepseek|huggingface|replicate|midjourney|civitai|perplexity|poe|aistudio|teleapi|openrouter|groq|together|atmeta)\b|^ai\d*\./.test(host)) {
+    return 'AI 工具'
+  }
+  if (/(?:^|\.)(?:github|gitlab|gitee|npmjs|pypi|crates|vercel|netlify|cloudflare|stackoverflow|developer\.mozilla|codepen|codesandbox|leetcode|docker)\b/.test(host)) {
+    return '开发代码'
+  }
+  if (/(?:^|\.)(?:huarun\.win)\b/.test(host)) return '网络工具'
+  if (/(?:^|\.)(?:bilibili|youtube|netflix|douban|bangumi|steam|spotify|music\.163|twitch|iqiyi|youku)\b/.test(host)) {
+    return '影音娱乐'
+  }
+  if (/(?:^|\.)(?:zhihu|juejin|linux\.do|v2ex|medium|substack|wikipedia|arxiv|news\.ycombinator|sspai|ruanyifeng)\b/.test(host)) {
+    return '学习资讯'
+  }
+  if (/(?:^|\.)(?:notion|linear|excalidraw|tinypng|squoosh)\b/.test(host)) {
+    return '效率工具'
+  }
+
+  // 2) 再按路径 / 标题 / 简介语义归类
+  if (/\/ai\b|大模型|生图|提示词|prompt|comfyui|ai\s*工具|人工智能|视频生成/.test(all)) {
+    return 'AI 工具'
+  }
+  if (/翻墙|梯子|代理|clash|v2ray|vpn|机场|节点|测速|订阅转换|科学上网|proxy/.test(all)) {
+    return '网络工具'
+  }
+  if (/像素画|像素|设计|灵感|配色|图标|字体|排版|素材|\bui\b|\bux\b/.test(all)) {
+    return '设计素材'
+  }
+  if (/开源|仓库|代码|框架|文档站|api\s*文档|前端|后端/.test(all)) {
+    return '开发代码'
+  }
+  if (/影视|电影|动漫|番剧|游戏|音乐|播客/.test(all)) {
+    return '影音娱乐'
+  }
+  if (/博客|教程|论文|论坛|社区|资讯|手册|wiki/.test(all)) {
+    return '学习资讯'
+  }
+  if (/工具|转换|压缩|pdf|格式|在线|编辑器|计算器/.test(all)) {
+    return '效率工具'
+  }
+  return ''
+}
+
+const GITHUB_RESERVED = new Set(['trending', 'explore', 'marketplace', 'topics', 'collections', 'events', 'sponsors', 'login', 'signup', 'settings', 'notifications', 'issues', 'pulls', 'search', 'features', 'pricing', 'about', 'new'])
+
 /**
- * 从一串网址里认出站点名(用于提醒标题)。
- * api.example.org → example ; new.example.dev → example ; example.com → example
+ * 从一串网址里认出站点名(用于提醒标题 / 网页默认名)。
+ * github.com/owner/repo → owner/repo ; api.example.org → Example
  */
 export function siteTitle(url) {
-  let host = ''
-  try { host = new URL(url).hostname } catch { host = String(url).replace(/^https?:\/\//, '').split('/')[0] }
+  let parsed = null
+  try { parsed = new URL(url) } catch { parsed = null }
+  let host = parsed ? parsed.hostname : String(url).replace(/^https?:\/\//, '').split('/')[0]
   host = host.toLowerCase().replace(/^www\./, '')
+  if (parsed && (host === 'github.com' || host === 'gitlab.com')) {
+    const segs = parsed.pathname.split('/').filter(Boolean)
+    if (segs.length >= 2 && !GITHUB_RESERVED.has(segs[0].toLowerCase())) {
+      return (segs[0] + '/' + segs[1]).slice(0, 60)
+    }
+  }
   const parts = host.split('.')
   // 常见子域前缀不值得当名字
   const junk = new Set(['api', 'up', 'new', 'console', 'dashboard', 'app', 'panel', 'www', 'm', 'profile'])
@@ -295,10 +601,12 @@ export function parseLink(text, now = new Date()) {
   if (!urlIn) return null
   let url = urlIn[1].replace(/[)。，,；;]+$/, '')
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url
-  // 说了「收藏/网页/书签/入口」才算网页;光贴一个链接还是便签(可能只是备忘)。
-  // 但**开头就写裸域名**是例外:「douban.com 豆瓣电影,查影评」是在说一个站,
-  // 不是随手贴的链接 —— 这种句子以前会掉进便签,用户还得自己加分类。
-  if (!LINK_WORDS.test(raw) && !bareDomainLead(raw)) return null
+  // 说了「收藏/网页/书签/入口」算网页;只贴单个纯网址,或开头写裸域名/单个网址配短用途(非「先记着」类备忘)也算网页。
+  const urlsAll = raw.match(/https?:\/\/[^\s,，、;；"'<>)\]]+/gi) || []
+  const pureSingleUrl = urlsAll.length === 1 && /^\s*https?:\/\/[^\s,，、;；"'<>)\]]+\s*$/i.test(raw)
+  const leadSingleUrl = urlsAll.length === 1 && /^\s*https?:\/\/[^\s,，、;；"'<>)\]]+\s+\S+/i.test(raw)
+    && !/(?:先记着|记着|记一下|记下|留着|先留着|待会|回头看|备忘|备注)/.test(raw)
+  if (!LINK_WORDS.test(raw) && !bareDomainLead(raw) && !pureSingleUrl && !leadSingleUrl) return null
   // 取分类:分类:xxx / 放到「xxx」/ 放进 xxx 分组
   let group = ''
   const gm = /(?:分类|分组|组)[:：\s]*[「"']?([^」"'\s,，。；]{1,24})/.exec(raw)
@@ -345,6 +653,7 @@ export function parseLink(text, now = new Date()) {
     .replace(/^[,，。；:：\-—\s]+|[,，。；:：\-—\s]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+  if (!group) group = inferLinkGroup(url, nice, looksDesc ? desc : note)
   return { kind: 'link', title: nice.slice(0, 40), note: looksDesc ? desc.slice(0, 300) : '', url, group, raw, extra }
 }
 
@@ -361,14 +670,43 @@ export function stripNotePrefix(text) {
   return out || raw.trim()
 }
 
-/** 一句话 → 分类 + 字段。 */
-export function parseCapture(raw, now = new Date()) {
+/** 一句话 → 分类 + 字段。支持 opts.forceKind 手动锁定分类(note/reminder/link/secret)。 */
+export function parseCapture(raw, now = new Date(), opts = {}) {
   const text = String(raw || '').trim()
   if (!text) throw new Error('说点什么再提交吧')
+  const forceKind = opts && ['note', 'reminder', 'link', 'secret'].includes(opts.forceKind) ? opts.forceKind : ''
+
+  if (forceKind === 'note') return { kind: 'note', text: stripNotePrefix(text), raw: text }
+  if (forceKind === 'secret') {
+    const sec = parseSecretEntry(text)
+    if (sec) {
+      return {
+        kind: 'secret',
+        title: sec.title,
+        username: sec.username,
+        password: sec.password,
+        url: sec.url,
+        collection: sec.collection,
+        fields: Object.keys(sec.fields || {}).length ? sec.fields : undefined,
+        extra: sec.extra,
+        note: sec.note || text,
+        raw: text,
+      }
+    }
+    const firstLine = text.split(/\r?\n/)[0].trim().slice(0, 40) || '一组凭据'
+    return { kind: 'secret', title: firstLine, body: text, collection: inferSecretCollection(firstLine, '', text, ''), note: '', raw: text }
+  }
+  if (forceKind === 'link') {
+    const forced = parseLink(text.includes('收藏') ? text : '收藏 ' + text, now)
+    if (forced) return forced
+    return { kind: 'note', text: stripNotePrefix(text), raw: text }
+  }
 
   // 0) 多站点批量签到:优先于一切(「这些站每天签到」这类)
-  const multi = parseMultiSite(text)
-  if (multi) return multi
+  if (!forceKind) {
+    const multi = parseMultiSite(text)
+    if (multi) return multi
+  }
 
   const clock = parseClock(text)
   const rel = parseRelative(text, now)
@@ -376,7 +714,8 @@ export function parseCapture(raw, now = new Date()) {
   const link = (/(https?:\/\/[^\s,，]+)/i.exec(text) || [])[1] || ''
   const birthday = parseBirthday(text, now)
   const wantsReminder = /提醒|叫我|记得|别忘|签到|打卡|上课|开会|交(费|表|作业)|截止|deadline|要交|吃药|复习/.test(text)
-  const wantsSecret = SECRET_WORDS.some((w) => text.toLowerCase().includes(w))
+  const hasDelimitedSecret = text.split(/\r?\n/).some((l) => !!parseDelimitedLine(l))
+  const wantsSecret = hasDelimitedSecret || SECRET_WORDS.some((w) => text.toLowerCase().includes(w))
 
   // 0) 生日:每年重复,公历或农历
   if (birthday) {
@@ -396,66 +735,38 @@ export function parseCapture(raw, now = new Date()) {
     }
   }
 
-  // 1) 保险库
-  if (wantsSecret) {
-    const password = pickValue(text, ['密码', '口令', 'password', 'pwd', '密钥', 'token', 'api key', 'apikey'])
-    const username = pickValue(text, ['账号', '账户', '用户名', 'username', 'user', '手机号'])
-    let url = (/(https?:\/\/[^\s,，]+)/.exec(text) || [])[1] || ''
-    // 「example.org 的 api 密钥」这类只说域名的,也补成能点的网址
-    if (!url) {
-      const bare = /(?:^|[\s「(（])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[\s/」)）]|$)/i.exec(text)
-      if (bare && /密钥|token|api|apikey|后台|站点|网站/i.test(text)) url = 'https://' + bare[1]
-    }
-    // 「这网站登录之后能干嘛」也会命中「登录」,但凭据得真有账号或密码。
+  // 1) 保险库(支持谷歌账号/卡密分隔行/多行 Key:Value/口语凭据,自动归类合集)
+  if (!forceKind && wantsSecret) {
+    const sec = parseSecretEntry(text)
+    // 「这网站登录之后能干嘛」也会命中「登录」,但凭据得真有账号、密码或卡密/备用码。
     // 只有网址没有凭据 = 在说一个网站,交给下面的网页分支。
-    if (password || username) {
-      const extra = pickExtraSecrets(text)
-      const title = text
-        .replace(/(账号|账户|用户名|username|user|密码|口令|password|pwd|密钥|token|api key|apikey|卡号|身份证|登陆|登录|备用码|备份码|恢复码|救援码|二次验证码|两步验证码|动态验证码|totp|2fa)(\s*[:：=]?\s*[^\s,，;；、|]+)?/gi, '')
-        .replace(/(网址|链接|地址)\s*[:：]?\s*\S*/gi, '')
-        .replace(/(请|帮我|麻烦|把|存一下|存起来|保存|记一下|记下|记)/g, '')
-        .replace(/^[,，。；:：\-—\s]+|[,，。；!！~～\s]+$/g, '')
-        .trim()
-      // 标题取「看得懂的那个」:自己写的名字 → 网址主机名 → 账号名 → 兜底
-      const host = url ? String(url).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0] : ''
-      const fallback = username ? username + ' 的账号' : '一组凭据'
-      // 只贴了个链接时,标题用主机名,别让整条 URL 占满列表
-      let cleaned = String(title || '').replace(/https?:\/\/\S+/gi, '')
-      // 密码/账号的值会残留在标题里(「密码是 abc」→「的 abc」),先摘掉
-      for (const v of [password, username]) if (v) cleaned = cleaned.split(v).join(' ')
-      if (extra) cleaned = cleaned.split(extra.value).join(' ')
-      cleaned = cleaned
-        .replace(/^[\s的是为和了给把,，。；:：\-—]+/, '')
-        .replace(/[。!！~～\s]+$/g, '')
-        .replace(/\s{2,}/g, ' ')
-        .trim()
+    if (sec && (sec.password || sec.username || Object.keys(sec.fields || {}).length)) {
       return {
         kind: 'secret',
-        title: (cleaned.length >= 2 ? cleaned : host || fallback).slice(0, 40),
-        username,
-        password,
-        url,
-        // 额外凭据(备用码/恢复码):当作保险库字段存,别混进标题
-        fields: extra ? { [extra.name]: extra.value } : undefined,
-        extra,
-        note: text,
+        title: sec.title,
+        username: sec.username,
+        password: sec.password,
+        url: sec.url,
+        collection: sec.collection,
+        fields: Object.keys(sec.fields || {}).length ? sec.fields : undefined,
+        extra: sec.extra,
+        note: sec.structured ? sec.note : text,
+        raw: text,
       }
     }
   }
 
   // 1.5) 网页收藏:带网址 + 「收藏/网页/书签」这类词
-  const asLink = parseLink(text, now)
-  if (asLink) return asLink
+  if (!forceKind) {
+    const asLink = parseLink(text, now)
+    if (asLink) return asLink
+  }
 
   // 2) 提醒:有明确时间点、相对时间、或「明天/周三/每月几号」这类有日期的说法
   const hasClock = !!clock
   const hasDate = !!rel || !!when.date || !!when.monthly || when.weekdays.length > 0
   const scheduled = hasClock || hasDate
-  // 「每月 15 号还信用卡」这种话里不会出现「提醒」两个字,但「每月几号」本身就是排期。
-  // 以前只认钟点/相对时间,于是它被降级成便签(口语里「几号」远比「几点」常见)。
-  // 只要给了明确钟点(「明天下午四点喂猫粮」),就按提醒处理;
-  // 不再要求句子里必须有「提醒/记得」——用户说「帮我记一下 + 时间」就是在排提醒。
-  if (scheduled && (wantsReminder || hasClock || rel || when.monthly)) {
+  if (forceKind === 'reminder' || (scheduled && (wantsReminder || hasClock || rel || when.monthly))) {
     const stripped = text
       .replace(/(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上)?\s*(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[:：点时]\s*(半|一刻|三刻|\d{1,2})?/g, '')
       .replace(/提前\s*(\d{1,4}|半|[一两二三四五六七八九十]{1,3})\s*个?\s*(分钟|分|小时|钟头)/g, '')
@@ -500,8 +811,11 @@ export function describeCapture(parsed) {
   }
   if (parsed.kind === 'secret') {
     const bits = [
+      parsed.collection && '合集 ' + parsed.collection,
       parsed.username && '账号 ' + parsed.username,
       parsed.password && '密码已加密',
+      parsed.fields && parsed.fields['辅助邮箱'] && '辅助邮箱已存',
+      parsed.fields && parsed.fields['2FA 密钥'] && '2FA 已加密',
       parsed.fields && parsed.fields['备用码'] && '备用码已加密',
       parsed.url && '网址已存',
     ].filter(Boolean)

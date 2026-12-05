@@ -41,21 +41,47 @@ export function monthDays(y, m) {
   return info(y) & (0x10000 >> m) ? 30 : 29
 }
 export function lunarYearDays(y) {
+  const idx = y - 1900
+  if (idx >= 0 && idx < YEAR_DAYS.length) return YEAR_DAYS[idx]
   let sum = 348
   for (let i = 0x8000; i > 0x8; i >>= 1) sum += info(y) & i ? 1 : 0
   return sum + leapDays(y)
 }
 
+// 预计算 1900–2100 每年天数与前缀和:solar2lunar / lunar2solar 从 O(year-1900) 降为 O(log 201) / O(1)
+const YEAR_DAYS = new Int16Array(LUNAR_INFO.length)
+const YEAR_PREFIX = new Int32Array(LUNAR_INFO.length + 1)
+for (let idx = 0; idx < LUNAR_INFO.length; idx++) {
+  const mask = LUNAR_INFO[idx]
+  let sum = 348
+  for (let bit = 0x8000; bit > 0x8; bit >>= 1) if (mask & bit) sum++
+  const lm = mask & 0xf
+  if (lm) sum += (mask & 0x10000) ? 30 : 29
+  YEAR_DAYS[idx] = sum
+  YEAR_PREFIX[idx + 1] = YEAR_PREFIX[idx] + sum
+}
+
 /** 公历 → 农历。@returns {{year,month,day,isLeap}} */
 export function solar2lunar(y, m, d) {
   let offset = Math.round((Date.UTC(y, m - 1, d) - BASE) / DAY)
-  let i
-  for (i = 1900; i < 2101 && offset > 0; i++) offset -= lunarYearDays(i)
-  if (offset < 0) {
-    offset += lunarYearDays(i - 1)
-    i -= 1
+  let year
+  if (offset <= 0) {
+    year = 1900
+  } else if (offset >= YEAR_PREFIX[LUNAR_INFO.length]) {
+    offset -= YEAR_PREFIX[LUNAR_INFO.length]
+    year = 1900 + LUNAR_INFO.length
+  } else {
+    // 二分查找最大 idx 使 YEAR_PREFIX[idx] <= offset
+    let lo = 0
+    let hi = LUNAR_INFO.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (YEAR_PREFIX[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    offset -= YEAR_PREFIX[lo]
+    year = 1900 + lo
   }
-  const year = i
   const leap = leapMonth(year)
   let isLeap = false
   let temp = 0
@@ -87,8 +113,11 @@ export function solar2lunar(y, m, d) {
 
 /** 农历 → 公历。isLeap 只在闰月有效。@returns {{y,m,d}} */
 export function lunar2solar(y, m, d, isLeap = false) {
-  let offset = 0
-  for (let i = 1900; i < y; i++) offset += lunarYearDays(i)
+  const idx = y - 1900
+  let offset = idx >= 0 && idx < YEAR_PREFIX.length ? YEAR_PREFIX[idx] : 0
+  if (idx < 0 || idx >= YEAR_PREFIX.length) {
+    for (let i = 1900; i < y; i++) offset += lunarYearDays(i)
+  }
   const leap = leapMonth(y)
   for (let i = 1; i < m; i++) {
     offset += monthDays(y, i)

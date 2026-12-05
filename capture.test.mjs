@@ -190,3 +190,49 @@ test('保险库:备用码/恢复码单独成字段,不塞进标题', () => {
   const b = parseCapture('某站 账号 demo 密码 abc 恢复码 11 22 33', now)
   assert.equal(b.fields['备用码'], '11', '恢复码同样认得')
 })
+
+test('保险库:谷歌账号卡密(含中文模板行)能准确拆出邮箱/密码/辅助邮箱/2FA 并归类', () => {
+  const raw = '邮箱----，以实际自动发货卡密为准）\nfoo.bar99@gmail.com----StrongPass#123----backup@outlook.com----JBSWY3DPEHPK3PXP'
+  const a = parseCapture(raw, now)
+  assert.equal(a.kind, 'secret')
+  assert.equal(a.username, 'foo.bar99@gmail.com')
+  assert.equal(a.password, 'StrongPass#123')
+  assert.equal(a.fields['辅助邮箱'], 'backup@outlook.com')
+  assert.equal(a.fields['2FA 密钥'], 'JBSWY3DPEHPK3PXP')
+  assert.equal(a.collection, '谷歌账号')
+  assert.ok(!a.title.includes('以实际自动发货卡密为准'), '模板噪声不进标题')
+  assert.ok(!a.title.includes('\n'), '标题保持单行干净')
+
+  // 多行 Key: Value 格式
+  const multi = 'Google 主号\n邮箱: alice@gmail.com\n密码: P@ssword99\n辅助邮箱: alice.bak@proton.me\n2FA: ABCD EFGH IJKL MNOP'
+  const b = parseCapture(multi, now)
+  assert.equal(b.kind, 'secret')
+  assert.equal(b.title, 'Google 主号')
+  assert.equal(b.username, 'alice@gmail.com')
+  assert.equal(b.password, 'P@ssword99')
+  assert.equal(b.fields['辅助邮箱'], 'alice.bak@proton.me')
+  assert.equal(b.fields['2FA 密钥'], 'ABCD EFGH IJKL MNOP')
+  assert.equal(b.collection, '谷歌账号')
+})
+
+test('一句话捕获:支持 forceKind 手动覆盖与网页按功能自动分类', () => {
+  const forcedNote = parseCapture('https://github.com/stablyai/orca 明天看一下', now, { forceKind: 'note' })
+  assert.equal(forcedNote.kind, 'note')
+
+  const gh = parseCapture('https://github.com/stablyai/orca', now)
+  assert.equal(gh.kind, 'link')
+  assert.equal(gh.title, 'stablyai/orca', 'GitHub 仓库页自动取 owner/repo')
+  assert.equal(gh.group, '开发代码')
+
+  const ai = parseCapture('https://ai01.teleapi.top/video AI 视频生成', now)
+  assert.equal(ai.kind, 'link')
+  assert.equal(ai.group, 'AI 工具')
+
+  const design = parseCapture('https://www.awwwards.com/websites/sites_of_the_month/ 设计灵感', now)
+  assert.equal(design.kind, 'link')
+  assert.equal(design.group, '设计素材')
+
+  const proxy = parseCapture('https://huarun.win/ 收录翻墙应用', now)
+  assert.equal(proxy.kind, 'link')
+  assert.equal(proxy.group, '网络工具')
+})

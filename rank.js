@@ -54,3 +54,32 @@ export function byAttention(a, b, now) {
   return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
 }
 
+/**
+ * 批量注意力排序(Schwartzian 预计算):
+ * 把 attentionScore 的 Math.pow/Math.log2 从 O(N log N) 次降到 O(N) 次,
+ * 排序结果与 items.sort((a, b) => byAttention(a, b, now)) 完全一致。
+ */
+export function sortByAttention(items, now = Date.now()) {
+  const n = items.length
+  if (n <= 1) return items
+  const wrapped = new Array(n)
+  for (let i = 0; i < n; i++) {
+    const x = items[i]
+    wrapped[i] = {
+      item: x,
+      pin: Number(x.pinned),
+      score: attentionScore(x, now),
+      created: Number(x.createdAt) || 0,
+    }
+  }
+  wrapped.sort((a, b) => {
+    const pin = b.pin - a.pin
+    if (pin) return pin
+    const d = b.score - a.score
+    if (Math.abs(d) > 1e-9) return d
+    return b.created - a.created
+  })
+  for (let i = 0; i < n; i++) items[i] = wrapped[i].item
+  return items
+}
+

@@ -8,6 +8,22 @@ import { localYmd } from './time.js'
 
 export const snapshot = {
   snapshot(now = new Date()) {
+    const rawFiles = this.data.files || []
+    const files = []
+    const fileCounts = { note: 0, reminder: 0, link: 0, secret: 0, bytes: 0 }
+    for (let i = 0; i < rawFiles.length; i++) {
+      const f = rawFiles[i]
+      if (!f.secret) files.push({ ...f })
+      else fileCounts.secret++
+      if (f.kind === 'note') fileCounts.note++
+      else if (f.kind === 'reminder') fileCounts.reminder++
+      else if (f.kind === 'link') fileCounts.link++
+      fileCounts.bytes += f.size || 0
+    }
+    let notesArchivedCount = 0
+    for (let i = 0; i < this.data.notes.length; i++) {
+      if (this.data.notes[i].archived) notesArchivedCount++
+    }
     return {
       now: now.getTime(),
       today: localYmd(now),
@@ -15,7 +31,7 @@ export const snapshot = {
       // 一次性给全(含已完成、垃圾箱),界面切 chip 就不用再请求
       notes: this.listNotes({ view: 'all', includeArchived: true }).concat(this.listNotes({ view: 'trash' })),
       noteCounts: this.noteCounts(),
-      notesArchivedCount: this.data.notes.filter((n) => n.archived).length,
+      notesArchivedCount,
       reminders: this.todayView(now),
       alerts: this.pendingAlerts(),
       reminderCounts: this.reminderCounts(),
@@ -27,14 +43,8 @@ export const snapshot = {
       linkGroups: this.linkGroups(),
       linkCounts: this.linkCounts(),
       // 附件元信息(名字/大小/宽高):保险库名下的不在这里露面,要看请先 reveal
-      files: (this.data.files || []).filter((f) => !f.secret).map((f) => ({ ...f })),
-      fileCounts: {
-        note: (this.data.files || []).filter((f) => f.kind === 'note').length,
-        reminder: (this.data.files || []).filter((f) => f.kind === 'reminder').length,
-        link: (this.data.files || []).filter((f) => f.kind === 'link').length,
-        secret: (this.data.files || []).filter((f) => f.secret).length,
-        bytes: (this.data.files || []).reduce((n, f) => n + (f.size || 0), 0),
-      },
+      files,
+      fileCounts,
       // 垃圾箱到期表:每条还有几天被自动清掉(0 天 = 已经到期,下次清理就没)
       trash: this.trashEntries(now.getTime()),
       trashKeepDays: Number(this.data.settings.trashKeepDays ?? 30),

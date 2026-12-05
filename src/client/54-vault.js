@@ -1,6 +1,7 @@
    // ---------------------------------------------------------------- 保险库页
    /** 明文在屏幕上停留多久自动收起。人看一眼就够,不该一直亮着。 */
    const VAULT_HIDE_MS = 30000
+   const VAULT_PRESET_COLLECTIONS = ['谷歌账号', '梯子订阅', 'AI 与 API', '开发与云', '网盘与资源', '邮箱与社交']
 
    /** 把解密后的条目摊平成一整段文本,给编辑用。 */
    function secretText(entry) {
@@ -32,6 +33,9 @@
      const [moving, setMoving] = useState('')
      const [openAdd, setOpenAdd] = useState(false)
      const [busySave, setBusySave] = useState(false)   // 加密写盘也是异步的:给个「保存中…」,别连点两次
+     const [busyFile, setBusyFile] = useState(false)
+     const [busyOrg, setBusyOrg] = useState(false)
+     const [dropOver, setDropOver] = useState('')      // '' | 'add' | 'edit'
      const [title, setTitle] = useState('')
      const [body, setBody] = useState('')
      const [addCollection, setAddCollection] = useState('')
@@ -42,14 +46,16 @@
      const [dragging, setDragging] = useState('')
      const [dragOver, setDragOver] = useState('')
      const [revealed, setRevealed] = useState({})
-     const [editing, setEditing] = useState(null)   // { id, title, body, collection }
+     const [editing, setEditing] = useState(null)   // { id, title, body, collection, files, removed, added }
      const [draftFiles, setDraftFiles] = useState([])
      const [viewing, setViewing] = useState(null)
      const filePicker = useRef(null)
+     const editPicker = useRef(null)
      const timers = useRef({})
      const secrets = state.secrets || []
      const say = (text, undo) => { if (notify) notify(text, undo) }
      const groups = secretCollections(secrets)
+     const collChoices = Array.from(new Set([...groups.list.map((g) => g.name), ...VAULT_PRESET_COLLECTIONS])).slice(0, 8)
      const collParam = collection === '\u0000' ? '' : collection
      const dragEnabled = !q.trim() && collection !== ''
      // 合集少时全铺开;多了先收一部分,把「全部/未分类」和常用入口留在第一屏。
@@ -71,18 +77,18 @@
      // 切换合集/搜索时回到第一页,别让人看见「显示更多」后面接着旧列表
      useEffect(() => { setLimit(30) }, [collection, q])
 
-     // 不逼用户拆字段:想怎么记就怎么记,整段加密
+     // 不逼用户拆字段:支持直接贴分栏卡密 / 键值行 / 自由文本,后台自动结构化并整段加密
      const add = async () => {
-       if (!title.trim() && !draftFiles.length) return
+       if ((!title.trim() && !draftFiles.length) || busySave || busyFile) return
        setBusySave(true)
        try {
-         const body = await run('secret.add', {
+         const res = await run('secret.add', {
            title: title.trim() || '未命名条目', body,
            collection: addCollection.trim(),
            files: draftFiles.map((f) => f.id),
          })
          // 加密写盘失败时别清空表单:内容只在输入框里,清掉就找不回来了
-         if (!writeOk(body)) { say('没存上,内容还在这里,再点一次加密保存'); return }
+         if (!writeOk(res)) { say('没存上,内容还在这里,再点一次加密保存'); return }
          setTitle(''); setBody(''); setAddCollection(''); setDraftFiles([]); setOpenAdd(false)
          say('已加密保存')
        } finally { setBusySave(false) }
@@ -91,38 +97,125 @@
        if (!metas || !metas.length) return
        setDraftFiles((cur) => [...cur, ...metas].slice(0, 12))
        setOpenAdd(true)
-       setAddCollection(collection && collection !== '\u0000' ? collection : '')
+       setAddCollection((cur) => cur || (collection && collection !== '\u0000' ? collection : ''))
      }
-     /** 保险库的附件:落盘前整块加密,点「显示」之后才列出来。 */
+     /** 保险库的附件:落盘前直接走 AES-256-GCM 加密,不留明文临时文件。 */
      const addFiles = async (list) => {
        const picked = Array.from(list || []).slice(0, 8)
        if (!picked.length) return
+       setBusyFile(true)
        try {
-         const metas = []
-         for (const f of picked) metas.push(await uploadFile(f, shotName(f)))
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, pickFileName(f), { secret: true })))
          attachMetas(metas)
        } catch (e) { say('没存上:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
      }
      /** 和便签一样:文件优先,其次 data URL / 网页图片;本地路径只提示,不粘文字。 */
      const addPaste = async (src) => {
        if (!src) return
        if (src.files) return addFiles(src.files)
        if (src.localPath) { setOpenAdd(true); say(LOCAL_PASTE_TIP); return }
+       setBusyFile(true)
        try {
          let meta = null
          if (src.dataUrl) {
            const file = await fileFromDataUrl(src.dataUrl)
-           meta = await uploadFile(file, shotName(file))
+           meta = await uploadFile(file, shotName(file), { secret: true })
          } else if (src.url) {
-           meta = await uploadFromUrl(src.url)
+           meta = await uploadFromUrl(src.url, { secret: true })
          }
          attachMetas(meta ? [meta] : [])
        } catch (e) { say('图片没贴进来:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const dropDraftFile = (f) => {
+       setDraftFiles((cur) => cur.filter((x) => x.id !== f.id))
+       if (f && f.id) run('file.delete', { id: f.id })
+     }
+     const cancelAdd = () => {
+       for (const f of draftFiles) { if (f && f.id) run('file.delete', { id: f.id }) }
+       setDraftFiles([])
+       setOpenAdd(false)
+     }
+     const addEditFiles = async (list) => {
+       const picked = Array.from(list || []).slice(0, 8)
+       if (!picked.length) return
+       setBusyFile(true)
+       try {
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, pickFileName(f), { secret: true })))
+         setEditing((cur) => cur ? {
+           ...cur,
+           files: [...(cur.files || []), ...metas].slice(0, 12),
+           added: [...(cur.added || []), ...metas.map((m) => m.id)],
+         } : cur)
+       } catch (e) { say('没存上:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const addEditPaste = async (src) => {
+       if (!src) return
+       if (src.files) return addEditFiles(src.files)
+       if (src.localPath) { say(LOCAL_PASTE_TIP); return }
+       setBusyFile(true)
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file), { secret: true })
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url, { secret: true })
+         }
+         if (meta) {
+           setEditing((cur) => cur ? {
+             ...cur,
+             files: [...(cur.files || []), meta].slice(0, 12),
+             added: [...(cur.added || []), meta.id],
+           } : cur)
+         }
+       } catch (e) { say('图片没贴进来:' + String((e && e.message) || e)) }
+       finally { setBusyFile(false) }
+     }
+     const dropEditFile = (f) => {
+       if (!f || !f.id) return
+       setEditing((cur) => {
+         if (!cur) return cur
+         const isNew = (cur.added || []).includes(f.id)
+         if (isNew) run('file.delete', { id: f.id })
+         return {
+           ...cur,
+           files: (cur.files || []).filter((x) => x.id !== f.id),
+           added: (cur.added || []).filter((id) => id !== f.id),
+           removed: isNew ? (cur.removed || []) : [...(cur.removed || []), f.id],
+         }
+       })
+     }
+     const cancelEdit = () => {
+       if (editing && editing.added) {
+         for (const id of editing.added) run('file.delete', { id })
+       }
+       setEditing(null)
+     }
+     const autoOrganize = async () => {
+       if (busyOrg) return
+       setBusyOrg(true)
+       try {
+         const res = await run('secret.autoOrganize', {})
+         if (!writeOk(res)) { say('整理失败,请再试一次'); return }
+         const r = res.result || {}
+         if (r.changed > 0) {
+           const parts = []
+           if (r.grouped) parts.push('归类 ' + r.grouped + ' 条')
+           if (r.retitled) parts.push('修正标题 ' + r.retitled + ' 条')
+           if (r.restructured) parts.push('拆分字段 ' + r.restructured + ' 条')
+           say('已智能整理:' + (parts.join(' · ') || ('整理 ' + r.changed + ' 条')))
+         } else {
+           say('保险库条目都已经整理得很整齐了')
+         }
+       } finally { setBusyOrg(false) }
      }
      const startAdd = () => {
-       const next = !openAdd
-       setOpenAdd(next)
-       if (next) setAddCollection(collection && collection !== '\u0000' ? collection : '')
+       if (openAdd) { cancelAdd(); return }
+       setOpenAdd(true)
+       setAddCollection(collection && collection !== '\u0000' ? collection : '')
      }
      const hide = (id) => {
        if (timers.current[id]) { clearTimeout(timers.current[id]); delete timers.current[id] }
@@ -190,23 +283,40 @@
        return () => clearTimeout(t)
      }, [focus && focus.secretId])
 
-     /** 合集输入框下面的快捷入口:比原生 datalist 的下拉更稳,也不会盖住正文。 */
+     /** 合集输入框下面的快捷入口:合并已有合集与常用预设,点一下直接选。 */
      const collectionSuggest = (value, onChange) => h('div', { className: '__dk_collpick' }, [
-       groups.list.length
-         ? h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选')
-         : h('span', { key: 'l', className: '__dk_hint' }, '还没有合集,填一个名字就会出现在这里'),
-       ...groups.list.slice(0, 6).map((g) => h('button', {
-         key: 'g-' + g.name, type: 'button',
-         className: '__dk_collbtn' + (String(value || '').trim() === g.name ? ' on' : ''),
-         onClick: () => onChange(g.name),
-       }, g.name)),
+       h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选'),
+       ...collChoices.map((name) => h('button', {
+         key: 'g-' + name, type: 'button',
+         className: '__dk_collbtn' + (String(value || '').trim() === name ? ' on' : ''),
+         onClick: () => onChange(name),
+       }, name)),
        String(value || '').trim()
          ? h('button', { key: 'clear', type: 'button', className: '__dk_collclear', onClick: () => onChange('') }, '清空')
          : null,
      ])
 
+     const saveEdit = async () => {
+       if (!editing || busySave || busyFile || !editing.title.trim()) return
+       if (!String(editing.body || '').trim() && !(editing.files && editing.files.length)) return
+       setBusySave(true)
+       try {
+         const res = await run('secret.update', {
+           query: editing.id,
+           title: editing.title.trim(),
+           body: editing.body,
+           collection: String(editing.collection || '').trim(),
+           files: (editing.files || []).map((f) => f.id),
+           removeFiles: editing.removed || [],
+         })
+         if (!writeOk(res)) { say('没存上,内容还在编辑框里,再点一次保存'); return }
+         setEditing(null)
+         say('已更新并重新加密')
+       } finally { setBusySave(false) }
+     }
+
      return h(React.Fragment, null, [
-       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null) }),
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
        h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
          h('input', {
            key: 'i', className: '__dk_input', placeholder: '搜保险库标题或合集…', value: q,
@@ -224,13 +334,20 @@
          h('div', { key: 'a', className: '__dk_vaultacts' }, [
            h('button', { key: 'a', className: '__dk_btn p', onClick: startAdd }, [h(Ico, { key: 'i', name: 'plus', size: 14 }), openAdd ? ' 收起' : ' 新条目']),
            h('button', {
-             key: 'af', className: '__dk_btn', title: '给新条目加附件(截图/文件,和正文一起加密)',
+             key: 'af', className: '__dk_btn', title: '给新条目加附件(截图/文件,落盘即加密)',
              onClick: () => {
                setOpenAdd(true)
-               setAddCollection(collection && collection !== '\u0000' ? collection : '')
+               setAddCollection((cur) => cur || (collection && collection !== '\u0000' ? collection : ''))
                setTimeout(() => filePicker.current && filePicker.current.click(), 30)
              },
            }, [h(Ico, { key: 'i', name: 'image', size: 13 }), ' 附件']),
+           secrets.length
+             ? h('button', {
+               key: 'org', className: '__dk_btn', disabled: busyOrg,
+               title: '自动归类未分类条目、修正卡密模板脏标题并拆分可复制字段',
+               onClick: autoOrganize,
+             }, [h(Ico, { key: 'i', name: 'grid', size: 13 }), busyOrg ? ' 整理中…' : ' 智能整理'])
+             : null,
          ]),
        ]),
        h('div', { key: 'chips', className: '__dk_groupchips' }, [
@@ -248,16 +365,40 @@
        h('div', { key: 'hint', className: '__dk_hint __dk_vaultsort' }, dragEnabled
          ? '拖动手柄上下排序;手机上可用 ↑↓ 按钮'
          : collection ? '清空搜索后可拖拽排序' : '选一个合集后可拖拽排序'),
-       editing ? h('div', { key: 'edit', className: '__dk_form', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(null) } }, }, [
+       editing ? h('div', {
+         key: 'edit', className: '__dk_form' + (dropOver === 'edit' ? ' __dk_drop_on' : ''),
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelEdit() } },
+         onPaste: (e) => {
+           const src = clipboardImage(e.clipboardData)
+           if (!src) return
+           e.preventDefault(); e.stopPropagation()
+           addEditPaste(src)
+         },
+         onDragOver: (e) => {
+           if (!filesFromDataTransfer(e.dataTransfer).length) return
+           e.preventDefault(); e.stopPropagation()
+           if (dropOver !== 'edit') setDropOver('edit')
+         },
+         onDragLeave: (e) => {
+           if (dropOver === 'edit' && !e.currentTarget.contains(e.relatedTarget)) setDropOver('')
+         },
+         onDrop: (e) => {
+           const files = filesFromDataTransfer(e.dataTransfer)
+           setDropOver('')
+           if (!files.length) return
+           e.preventDefault(); e.stopPropagation()
+           addEditFiles(files)
+         },
+       }, [
          h('div', { key: 'g', className: '__dk_group' }, [
-           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑条目'), h('span', { key: 'b' }, '保存后重新加密')]),
+           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '编辑条目'), h('span', { key: 'b' }, '保留字段结构 · 保存后重新加密')]),
            h('input', {
              key: 't', className: '__dk_input', autoFocus: true,
              value: editing.title,
              onChange: (e) => setEditing((cur) => ({ ...cur, title: e.target.value })),
            }),
            h('input', {
-             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「梯子订阅」)',
+             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「谷歌账号」「梯子订阅」)',
              value: editing.collection || '',
              onChange: (e) => setEditing((cur) => ({ ...cur, collection: e.target.value })),
            }),
@@ -267,30 +408,41 @@
              style: { resize: 'vertical', fontFamily: 'inherit' },
              value: editing.body,
              onChange: (e) => setEditing((cur) => ({ ...cur, body: e.target.value })),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit() } },
            }),
-           h('div', { key: 'tip', className: '__dk_gtip' }, '整段替换原内容(字段会合并成一段文本),标题可以单独改。'),
+           h('div', { key: 'tip', className: '__dk_gtip' }, '支持「字段: 值」或「邮箱----密码----辅助邮箱----2FA」格式,保存后自动拆分可一键复制;可直接贴图加附件,Ctrl/Cmd+Enter 保存。'),
          ]),
+         h('input', {
+           key: 'efi', ref: editPicker, type: 'file', multiple: true, style: { display: 'none' },
+           onChange: (e) => { addEditFiles(e.target.files); e.target.value = '' },
+         }),
+         ((editing.files && editing.files.length) || busyFile)
+           ? h('div', { key: 'edf', className: '__dk_draftfiles' }, [
+             h(FileGrid, {
+               key: 'g',
+               files: busyFile ? (editing.files || []).concat([{ id: '__dk_ebusy', name: '加密上传中…', uploading: true }]) : (editing.files || []),
+               onRemove: (f) => { if (!f.uploading) dropEditFile(f) },
+               onOpen: (f) => { if (!f.uploading) setViewing(f) },
+             }),
+             h('div', { key: 'h', className: '__dk_hint' }, (editing.files || []).length + ' 个加密附件'),
+           ])
+           : null,
          h('div', { key: 'r', className: '__dk_frow' }, [
            h('button', {
-             key: 's', className: '__dk_btn p', disabled: busySave || !editing.title.trim() || !String(editing.body || '').trim(),
-             onClick: async () => {
-               setBusySave(true)
-               try {
-                 const body = await run('secret.update', {
-                   query: editing.id, title: editing.title.trim(), body: editing.body,
-                   collection: String(editing.collection || '').trim(),
-                 })
-                 if (!writeOk(body)) { say('没存上,内容还在编辑框里,再点一次保存'); return }
-                 setEditing(null)
-                 say('已更新并重新加密')
-               } finally { setBusySave(false) }
-             },
+             key: 's', className: '__dk_btn p',
+             disabled: busySave || busyFile || !editing.title.trim() || (!String(editing.body || '').trim() && !(editing.files && editing.files.length)),
+             onClick: saveEdit,
            }, busySave ? '保存中…' : '保存'),
-           h('button', { key: 'c', className: '__dk_btn', onClick: () => setEditing(null) }, '取消'),
+           h('button', {
+             key: 'af', type: 'button', className: '__dk_btn', disabled: busyFile,
+             onClick: () => editPicker.current && editPicker.current.click(),
+           }, [h(Ico, { key: 'i', name: 'image', size: 13 }), ' 附件']),
+           h('button', { key: 'c', className: '__dk_btn', onClick: cancelEdit }, '取消'),
          ]),
        ]) : null,
        openAdd ? h('div', {
-         key: 'form', className: '__dk_form', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpenAdd(false) } }, 
+         key: 'form', className: '__dk_form' + (dropOver === 'add' ? ' __dk_drop_on' : ''),
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelAdd() } },
          // 保险库里也能直接粘贴截图:截完图 Ctrl+V 就挂在新条目上
          onPaste: (e) => {
            const src = clipboardImage(e.clipboardData)
@@ -298,23 +450,31 @@
            e.preventDefault(); e.stopPropagation()
            addPaste(src)
          },
-         onDragOver: (e) => { e.preventDefault() },
+         onDragOver: (e) => {
+           if (!filesFromDataTransfer(e.dataTransfer).length) return
+           e.preventDefault(); e.stopPropagation()
+           if (dropOver !== 'add') setDropOver('add')
+         },
+         onDragLeave: (e) => {
+           if (dropOver === 'add' && !e.currentTarget.contains(e.relatedTarget)) setDropOver('')
+         },
          onDrop: (e) => {
            const files = filesFromDataTransfer(e.dataTransfer)
+           setDropOver('')
            if (!files.length) return
            e.preventDefault(); e.stopPropagation()
            addFiles(files)
          },
        }, [
          h('div', { key: 'g', className: '__dk_group' }, [
-           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '新条目'), h('span', { key: 'b' }, '整段加密')]),
+           h('div', { key: 'h', className: '__dk_grouph' }, [h('span', { key: 'a' }, '新条目'), h('span', { key: 'b' }, '自动拆字段 · 整段加密')]),
            h('input', {
              key: 't', className: '__dk_input', autoFocus: true,
-             placeholder: '叫什么(如「家里 WiFi」「备用码」)',
+             placeholder: '叫什么(如「Google 主号」「家里 WiFi」「备用码」)',
              value: title, onChange: (e) => setTitle(e.target.value),
            }),
            h('input', {
-             key: 'c', className: '__dk_input', placeholder: '合集(可选,如「梯子订阅」)',
+             key: 'c', className: '__dk_input', placeholder: '合集(留空可自动识别,如「谷歌账号」「梯子订阅」)',
              value: addCollection,
              onChange: (e) => setAddCollection(e.target.value),
            }),
@@ -322,28 +482,30 @@
            h('textarea', {
              key: 'b', className: '__dk_input', rows: 6,
              style: { resize: 'vertical', fontFamily: 'inherit' },
-             placeholder: '想记什么就写什么:\n账号 demo_user 密码 abc123\n或者整段说明、备用码、恢复邮箱…\n不用拆字段,整段加密',
+             placeholder: '想记什么就写什么:\n账号 demo@gmail.com 密码 abc123\n或直接贴卡密: 邮箱----密码----辅助邮箱----2FA密钥\n保存时自动拆分字段并本地加密 (Ctrl/Cmd+Enter 保存)',
              value: body, onChange: (e) => setBody(e.target.value),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } },
            }),
-           h('div', { key: 'tip', className: '__dk_gtip' }, '提交后本地加密落盘,列表里只看到标题;要看内容点「显示」。'),
+           h('div', { key: 'tip', className: '__dk_gtip' }, '提交后本地加密落盘,列表里只看到标题;要看内容点「显示」。支持粘贴截图或拖入文件作为加密附件。'),
          ]),
          h('input', {
            key: 'fi', ref: filePicker, type: 'file', multiple: true, style: { display: 'none' },
            onChange: (e) => { addFiles(e.target.files); e.target.value = '' },
          }),
-         draftFiles.length
+         (draftFiles.length || busyFile)
            ? h('div', { key: 'df', className: '__dk_draftfiles' }, [
              h(FileGrid, {
-               key: 'g', files: draftFiles,
-               onRemove: (f) => setDraftFiles((cur) => cur.filter((x) => x.id !== f.id)),
-               onOpen: (f) => setViewing(f),
+               key: 'g',
+               files: busyFile ? draftFiles.concat([{ id: '__dk_abusy', name: '加密上传中…', uploading: true }]) : draftFiles,
+               onRemove: (f) => { if (!f.uploading) dropDraftFile(f) },
+               onOpen: (f) => { if (!f.uploading) setViewing(f) },
              }),
-             h('div', { key: 'h', className: '__dk_hint' }, draftFiles.length + ' 个附件,和正文一起加密'),
+             h('div', { key: 'h', className: '__dk_hint' }, draftFiles.length + ' 个附件,落盘前已加密'),
            ])
            : null,
          h('div', { key: 'r', className: '__dk_frow' }, [
-           h('button', { key: 's', className: '__dk_btn p', disabled: busySave || (!title.trim() && !draftFiles.length), onClick: add }, busySave ? '加密中…' : '加密保存'),
-           h('button', { key: 'c', className: '__dk_btn', onClick: () => setOpenAdd(false) }, '取消'),
+           h('button', { key: 's', className: '__dk_btn p', disabled: busySave || busyFile || (!title.trim() && !draftFiles.length), onClick: add }, busySave ? '加密中…' : '加密保存'),
+           h('button', { key: 'c', className: '__dk_btn', onClick: cancelAdd }, '取消'),
          ]),
        ]) : null,
        shown.length
@@ -385,8 +547,14 @@
              ]),
              h('div', { key: 'm', className: '__dk_imeta' }, [
                h('span', { key: 'd' }, fmtWhen(s.updatedAt || s.createdAt)),
-               s.collection && collection !== s.collection ? h('span', { key: 'c', className: '__dk_tag' }, s.collection) : null,
-               revealed[s.id] ? h('span', { key: 't' }, '30 秒后自动收起') : null,
+               s.collection && collection !== s.collection ? h('span', { key: 'c', className: '__dk_tag' }, '· ' + s.collection) : null,
+               revealed[s.id] ? h('span', { key: 't' }, '· 30 秒后自动收起') : null,
+               revealed[s.id] && Object.keys(revealed[s.id].fields || {}).length > 1
+                 ? h('button', {
+                   key: 'ca', type: 'button', className: '__dk_linkbtn',
+                   onClick: () => { if (copySecret(secretText(revealed[s.id]))) say('已复制全部内容,30 秒后自动清空剪贴板') },
+                 }, '· 复制全部')
+                 : null,
              ]),
              h('div', { key: 'act', className: '__dk_iact __dk_iact--bar' }, [
                dragEnabled ? h('button', {
@@ -404,7 +572,15 @@
                    const full = await run('secret.get', { query: s.id })
                    if (!full || !full.result) return
                    hide(s.id)
-                   setEditing({ id: s.id, title: s.title, body: secretText(full.result), collection: s.collection || '' })
+                   setEditing({
+                     id: s.id,
+                     title: s.title,
+                     body: secretText(full.result),
+                     collection: s.collection || '',
+                     files: full.result.files || [],
+                     removed: [],
+                     added: [],
+                   })
                  },
                }, h(Ico, { name: 'edit', size: 14 })),
                h('button', {
@@ -439,6 +615,9 @@
            h('div', { key: 'h', className: '__dk_note' }, secrets.length
              ? '点「新条目」加一个,或者在上面切回全部。'
              : '点「新条目」把账号密码、备用码整段贴进去,本地加密,不联网。'),
+           !openAdd ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             h('button', { key: 'nw', className: '__dk_btn', onClick: startAdd }, '新增条目'),
+           ]) : null,
          ]),
        shown.length < matched.length
          ? h('div', { key: 'more', className: '__dk_more' }, h('button', {

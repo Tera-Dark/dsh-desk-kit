@@ -5,8 +5,9 @@
  * normalizeUrl / normalizeGroup / normalizeCollection 是静态规则,
  * 仍以 DeskStore.xxx 的名字对外(导入归一化要用)。
  */
-import { byAttention } from '../rank.js'
+import { sortByAttention } from '../rank.js'
 import { hostOf, titleFromText, uid, urlInText } from '../store.js'
+import { inferLinkGroup, siteTitle } from '../capture.js'
 
 /** 网址归一化:没写协议补 https://,顺手把跟踪参数和末尾斜杠去掉。 */
 export function normalizeUrl(input) {
@@ -47,14 +48,18 @@ export const links = {
   addLink(input = {}) {
     const url = normalizeUrl(input.url)
     const now = Date.now()
-    const title = String(input.title || '').trim().slice(0, 80) || hostOf(url)
+    const inferredTitle = siteTitle(url)
+    const defaultTitle = (inferredTitle && inferredTitle.includes('/')) ? inferredTitle : hostOf(url)
+    const title = String(input.title || '').trim().slice(0, 80) || defaultTitle
+    const rawGroup = normalizeGroup(input.group)
+    const note = String(input.note || '').slice(0, 2000)
     const link = {
       id: uid('w-'),
       title,
       url,
-      group: normalizeGroup(input.group),
+      group: rawGroup || normalizeGroup(inferLinkGroup(url, title, note)),
       icon: String(input.icon || '').trim().slice(0, 400),
-      note: String(input.note || '').slice(0, 2000),
+      note,
       pinned: !!input.pinned,
       hits: 0,
       lastOpenedAt: 0,
@@ -291,18 +296,18 @@ export const links = {
 
   /** 活跃网页:置顶 → 最近打开 → 新收的在前。 */
   listLinks(view = 'all') {
-    const sort = (a, b) => byAttention(a, b, Date.now())
     if (view === 'trash') {
       return this.data.links.filter((l) => (l.deletedAt || 0) > 0).sort((a, b) => b.deletedAt - a.deletedAt)
     }
-    return this.data.links.filter((l) => !((l.deletedAt || 0) > 0)).sort(sort)
+    return sortByAttention(this.data.links.filter((l) => !((l.deletedAt || 0) > 0)), Date.now())
   },
 
-  /** 分类列表:按条数从多到少,未收分类的单独算。 */
+  /** 分类列表:按条数从多到少,未收分类的单独算(直接扫描,不再多余重排全量网页)。 */
   linkGroups() {
     const counts = new Map()
     let ungrouped = 0
-    for (const l of this.listLinks()) {
+    for (const l of this.data.links) {
+      if ((l.deletedAt || 0) > 0) continue
       const g = l.group || ''
       if (!g) { ungrouped++; continue }
       counts.set(g, (counts.get(g) || 0) + 1)
@@ -317,5 +322,43 @@ export const links = {
     const links = this.data.links
     const trash = links.filter((l) => (l.deletedAt || 0) > 0).length
     return { active: links.length - trash, trash }
-  }
+  },
+
+  /**
+   * 按功能维度一键归类未分类网页(AI 工具 / 开发代码 / 设计素材 / 网络工具 / 效率工具 / 影音娱乐 / 学习资讯),
+   * 并顺手把 github.com/owner/repo 的通用标题「Github / github.com」升级为清晰的 owner/repo。
+   */
+  autoGroupLinks() {
+    let changed = 0
+    let grouped = 0
+    let retitled = 0
+    const counts = {}
+    for (const l of this.data.links) {
+      if ((l.deletedAt || 0) > 0) continue
+      let dirty = false
+      if (!l.group) {
+        const g = normalizeGroup(inferLinkGroup(l.url, l.title, l.note))
+        if (g) {
+          l.group = g
+          grouped++
+          counts[g] = (counts[g] || 0) + 1
+          dirty = true
+        }
+      }
+      if (/^(?:github|github\.com|gitlab|gitlab\.com)$/i.test(String(l.title || '').trim())) {
+        const better = siteTitle(l.url)
+        if (better && better.includes('/')) {
+          l.title = better
+          retitled++
+          dirty = true
+        }
+      }
+      if (dirty) {
+        l.updatedAt = Date.now()
+        changed++
+      }
+    }
+    if (changed) this.save()
+    return { changed, updated: changed, grouped, retitled, titled: retitled, groups: counts }
+  },
 }

@@ -1154,3 +1154,80 @@ test('刚刚到点 / 明说了日期的一次性提醒,仍然照常提醒', () =
   assert.ok(!once.startTomorrow, '一次性提醒是用户指定的那一天,不替他跳过')
   assert.ok(s2.tick(now.getTime()) >= 1, '一次性提醒过了点仍然补一张')
 })
+
+test('保险库:结构化编辑不破坏字段,支持附件增删与一键智能整理', () => {
+  const s = fresh()
+  // 直接加密落盘(x-file-secret 模式):磁盘上绝不出现明文 .bin
+  const f1 = s.addFile({ buffer: PNG1, name: 'google-2fa.png', mime: 'image/png', secret: true })
+  const f2 = s.addFile({ buffer: PNG1, name: 'backup-codes.png', mime: 'image/png', secret: true })
+  assert.equal(f1.secret, true)
+  assert.ok(existsSync(join(s.blobDir, f1.id + '.enc')), '立即加密落盘 .enc')
+  assert.ok(!existsSync(join(s.blobDir, f1.id + '.bin')), '不留明文 .bin')
+
+  // 用带中文发货模板的卡密创建条目
+  const rawBody = '邮箱----，以实际自动发货卡密为准）\nuser1@gmail.com----Pass@123----rec@outlook.com----JBSWY3DPEHPK3PXP'
+  const sec = s.addSecret({ title: '邮箱----，以实际自动发货卡密为准）\nuser1@gmail', body: rawBody, files: [f1.id] })
+  const got1 = s.getSecret(sec.id)
+  assert.equal(got1.fields['用户名'], 'user1@gmail.com')
+  assert.equal(got1.fields['密码'], 'Pass@123')
+  assert.equal(got1.fields['辅助邮箱'], 'rec@outlook.com')
+  assert.equal(got1.fields['2FA 密钥'], 'JBSWY3DPEHPK3PXP')
+  assert.equal(got1.collection, '谷歌账号')
+
+  // 编辑时保留字段结构 + 增删附件
+  s.updateSecret(sec.id, {
+    title: 'Google 测试号',
+    body: '用户名: user1@gmail.com\n密码: NewPass#456\n辅助邮箱: rec@outlook.com',
+    collection: '谷歌账号',
+    files: [f2.id],
+    removeFiles: [f1.id],
+  })
+  const got2 = s.getSecret(sec.id)
+  assert.equal(got2.fields['用户名'], 'user1@gmail.com')
+  assert.equal(got2.fields['密码'], 'NewPass#456')
+  assert.equal(got2.fields['辅助邮箱'], 'rec@outlook.com')
+  assert.deepEqual(got2.files.map((x) => x.id), [f2.id])
+  assert.ok(!existsSync(join(s.blobDir, f1.id + '.enc')), '被移除的加密附件必须清盘')
+
+  // 智能整理:模拟早期未分类且未拆字段/脏标题的旧条目
+  const messy = s.addSecret({
+    title: '邮箱----，以实际自动发货卡密为准）\nfoo@gmail.com',
+    fields: { 内容: '邮箱----，以实际自动发货卡密为准）\nfoo@gmail.com----Abc999----bak@gmail.com' },
+    collection: '',
+  })
+  const apiEntry = s.addSecret({ title: 'api.openlux.ai', fields: { 内容: 'sk-test1234567890' }, collection: '' })
+  // 清空合集模拟历史老数据
+  s.updateSecret(messy.id, { collection: '' })
+  s.updateSecret(apiEntry.id, { collection: '' })
+  const org = s.autoOrganizeSecrets()
+  assert.ok(org.changed >= 2)
+  const messyAfter = s.getSecret(messy.id)
+  assert.equal(messyAfter.collection, '谷歌账号')
+  assert.equal(messyAfter.fields['用户名'], 'foo@gmail.com')
+  assert.equal(messyAfter.fields['密码'], 'Abc999')
+  assert.ok(!messyAfter.title.includes('以实际自动发货卡密为准'))
+  assert.equal(s.getSecret(apiEntry.id).collection, 'AI 与 API')
+})
+
+test('网页收藏:按功能自动分类与批量智能整理', () => {
+  const s = fresh()
+  // 模拟早期未分类且标题是泛称 Github 的记录
+  s.data.links.push({
+    id: 'l-old-1', title: 'Github', url: 'https://github.com/stablyai/orca',
+    group: '', icon: '', note: 'agent framework', pinned: false, hits: 0, lastOpenAt: 0,
+    createdAt: Date.now(), updatedAt: Date.now(), deletedAt: 0,
+  })
+  s.data.links.push({
+    id: 'l-old-2', title: 'pixel-refiner', url: 'https://pixel-refiner.app/',
+    group: '', icon: '', note: '像素画工具', pinned: false, hits: 0, lastOpenAt: 0,
+    createdAt: Date.now(), updatedAt: Date.now(), deletedAt: 0,
+  })
+  const rep = s.autoGroupLinks()
+  assert.equal(rep.grouped, 2)
+  assert.equal(rep.retitled, 1)
+  const l1 = s.listLinks().find((x) => x.id === 'l-old-1')
+  const l2 = s.listLinks().find((x) => x.id === 'l-old-2')
+  assert.equal(l1.title, 'stablyai/orca')
+  assert.equal(l1.group, '开发代码')
+  assert.equal(l2.group, '设计素材')
+})

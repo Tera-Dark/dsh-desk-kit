@@ -4,9 +4,9 @@ description: Apple 式玻璃与留白:石墨做动作,系统蓝只做选中与�
 colors:
   paper: "var(--dsw-alias-bg-layer-1)"
   ink: "var(--dsw-alias-label-primary)"
-  canvas: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 96%, #000)"
-  surface: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 93%, #fff)"
-  grouped: "color-mix(in srgb, var(--dsw-alias-label-primary) 6%, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 96%, #000))"
+  canvas: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, #000)"
+  surface: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 88%, #fff)"
+  grouped: "color-mix(in srgb, var(--dsw-alias-label-primary) 5.5%, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, #000))"
   ink-2: "color-mix(in srgb, var(--dsw-alias-label-primary) 66%, var(--dsw-alias-bg-layer-1))"
   ink-3: "color-mix(in srgb, var(--dsw-alias-label-primary) 42%, var(--dsw-alias-bg-layer-1))"
   rule: "color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent)"
@@ -15,7 +15,7 @@ colors:
   mat-thin: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 66%, transparent)"
   mat-regular: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 78%, transparent)"
   mat-thick: "color-mix(in srgb, var(--dsw-alias-bg-layer-1) 90%, transparent)"
-  mat-border: "color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent)"
+  mat-border: "color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent)"
   accent: "var(--dsw-alias-brand-primary)"
   accent-ink: "color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, var(--dsw-alias-label-primary))"
   danger: "color-mix(in srgb, #ff3b30 58%, var(--dsw-alias-label-primary))"
@@ -379,9 +379,8 @@ components:
 
 - 唯一真身在 `src/client/20-style.js` 末尾的「4.0 Apple」区块；改视觉改这里，再 `npm run build`。`client.js` 是生成物。
 - 本文 frontmatter 与 `--dk-*` 定义是同一份真相：改值必须两边同步。检测器读 frontmatter，所以这里的档位能反过来约束代码。
-- 历史层（1.x / 1.6 / 2.0 / 3.0）仍在文件里，靠"最后写入者胜"兜住。它是兼容债务，不是第二套设计：**新规则不得写进历史层**。
-- 迁移方向：删掉被 4.0 完全覆盖的历史规则；剩余冲突按这个顺序处理：`ink-3` 承载文字、`📌 ★ ⇄` 字符图标、历史层里的字面色值与描边按钮。
-- 当前体检：`npm run detect` 报 **0 条反模式**、37 条 advisory，全部落在历史层；4.0 层为 0。这个 37 是迁移进度的计数器，只准降不准升。
+- 历史层（1.x / 1.6 / 2.0 / 3.0）已收拢归零，全文件统一由 4.0 Apple 语义 token 与 Cupertino Craft 规则驱动。
+- 当前体检：`npm run detect` 报 **0 条反模式**、**0 条 advisory**。
 
 ## 审计门（改完 UI 后逐条跑）
 

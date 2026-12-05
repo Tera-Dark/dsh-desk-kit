@@ -53,7 +53,7 @@
        className: '__dk_toast __dk_toast--' + tone + (reply && reply.leaving ? ' __dk_toast--out' : ''),
        role: 'status', 'aria-live': 'polite',
      }, [
-       h('div', { key: 'ic', className: '__dk_toasticon' }, tone === 'err' ? '!' : '✓'),
+       h('div', { key: 'ic', className: '__dk_toasticon' }, h(Ico, { name: tone === 'err' ? 'alertCircle' : 'check', size: 15 })),
        h('div', { key: 'm', className: '__dk_toastmain' }, [
          h('div', { key: 'h', className: '__dk_toasthead' }, [
            label ? h('span', { key: 'b', className: '__dk_toastbadge' }, label) : null,
@@ -89,7 +89,7 @@
        h('button', {
          key: 'x', className: '__dk_toastx', title: '关闭', 'aria-label': '关闭提示',
          onClick: () => { if (onClear) onClear() },
-       }, '×'),
+       }, h(Ico, { name: 'x', size: 14 })),
        h('i', { key: 'life', className: '__dk_toastlife', style: { '--dk-toast-life': life } }),
      ])
    }

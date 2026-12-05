@@ -7,7 +7,7 @@
  * 约定:一律用本地时区(YYYY-MM-DD / 当天 HH:MM),
  * 绝不用 toISOString —— 那是 UTC,晚上会串日。
  */
-import { solar2lunar } from './lunar.js'
+import { solar2lunar, lunar2solar, leapMonth, leapDays, monthDays } from './lunar.js'
 
 /** YYYY-MM-DD 是不是真实存在的一天(2026-02-30 / 2026-13-01 都要拒绝)。 */
 export function isRealDate(ymd) {
@@ -121,32 +121,81 @@ export function nextOccurrence(reminder, now = new Date()) {
     return Number.isNaN(d.getTime()) ? null : at(d)
   }
 
-  if (reminder.lunar || reminder.annual) {
+  if (reminder.lunar) {
     // 手改数据把 lunar 写坏了:旧行为是「永远不匹配」,别在这里悄悄降级成每天
-    if (reminder.lunar && !lunarSpec(reminder)) return null
-    // 公历每年要扫 4 年多:2 月 29 日的生日隔 4 年才有一次,400 天扫不到就变成「没有下一次」,
-    // 那条提醒从此永远不响。农历一年一次,400 天足够。
-    const span = reminder.annual ? 1500 : 400
-    for (let i = 0; i < span; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
-      if (matchesDay(reminder, d)) return at(d)
+    const lunar = lunarSpec(reminder)
+    if (!lunar || lunar.month < 1 || lunar.month > 12 || lunar.day < 1 || lunar.day > 30) return null
+    // 直接用 lunar2solar 算当年/次年候选(<=4 次 O(1) 换算替代 400 天逐日遍历),
+    // 严格保持原 400 天向前窗口语义(含闰月同月同日与 30 号在小月跳过)。
+    const baseY = now.getFullYear()
+    const baseM = now.getMonth()
+    const baseD = now.getDate()
+    const todayUtc = Date.UTC(baseY, baseM, baseD)
+    const todayL = solar2lunar(baseY, baseM + 1, baseD)
+    let bestUtc = Infinity
+    let bestDate = null
+    for (let ly = todayL.year; ly <= todayL.year + 2 && ly <= 2100; ly++) {
+      if (ly < 1900) continue
+      const cands = []
+      if (lunar.day <= monthDays(ly, lunar.month)) cands.push(lunar2solar(ly, lunar.month, lunar.day, false))
+      if (leapMonth(ly) === lunar.month && lunar.day <= leapDays(ly)) cands.push(lunar2solar(ly, lunar.month, lunar.day, true))
+      for (const c of cands) {
+        const diffDays = Math.round((Date.UTC(c.y, c.m - 1, c.d) - todayUtc) / DAY_MS)
+        if (diffDays >= 0 && diffDays < 400) {
+          const u = Date.UTC(c.y, c.m - 1, c.d)
+          if (u < bestUtc) {
+            bestUtc = u
+            bestDate = new Date(c.y, c.m - 1, c.d, clock.h, clock.m, 0, 0)
+          }
+        }
+      }
+    }
+    return bestDate
+  }
+
+  if (reminder.annual) {
+    const am = /^(\d{2})-(\d{2})$/.exec(String(reminder.annual))
+    if (!am) return null
+    const m = Number(am[1])
+    const d = Number(am[2])
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null
+    const baseY = now.getFullYear()
+    const baseM = now.getMonth()
+    const baseD = now.getDate()
+    const todayUtc = Date.UTC(baseY, baseM, baseD)
+    // 公历每年最多跨 4 年(2 月 29 日),5 次 O(1) 判定替代 1500 天循环
+    for (let y = baseY; y <= baseY + 4; y++) {
+      const dt = new Date(y, m - 1, d, clock.h, clock.m, 0, 0)
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) continue
+      const diffDays = Math.round((Date.UTC(y, m - 1, d) - todayUtc) / DAY_MS)
+      if (diffDays >= 0 && diffDays < 1500) return dt
     }
     return null
   }
 
   if (Number.isFinite(reminder.monthly)) {
-    for (let i = 0; i < 62; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
-      if (matchesDay(reminder, d)) return at(d)
+    const baseY = now.getFullYear()
+    const baseM = now.getMonth()
+    const baseD = now.getDate()
+    const targetDay = reminder.monthly
+    if (targetDay < 1 || targetDay > 31) return null
+    for (let offset = 0; offset < 3; offset++) {
+      const y = baseY + Math.floor((baseM + offset) / 12)
+      const m = (baseM + offset) % 12
+      const lastDay = new Date(y, m + 1, 0).getDate()
+      const day = Math.min(targetDay, lastDay)
+      if (offset > 0 || day >= baseD) return new Date(y, m, day, clock.h, clock.m, 0, 0)
     }
     return null
   }
 
   const days = Array.isArray(reminder.weekdays) ? reminder.weekdays : []
   if (days.length) {
+    const curDow = now.getDay()
     for (let i = 0; i < 8; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
-      if (matchesDay(reminder, d)) return at(d)
+      if (days.includes((curDow + i) % 7)) {
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, clock.h, clock.m, 0, 0)
+      }
     }
     return null
   }
