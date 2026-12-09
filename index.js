@@ -603,6 +603,7 @@ const SETTINGS_SPEC = {
   floatFab: { type: 'boolean' },
   fabAutoHide: { type: 'boolean' },
   desktopBall: { type: 'boolean' },
+  promptAutoHide: { type: 'boolean' },
   recognizeProvider: { type: 'string', max: 200 },
   recognizeModel: { type: 'string', max: 200 },
   classifyProvider: { type: 'string', max: 200 },
@@ -698,6 +699,16 @@ async function act(ctx, s, action, payload) {
     case 'link.purge': return s.purgeLink(payload.id)       // 彻底删除
     case 'link.touch': return s.touchLink(payload.id)       // 打开一次,记一笔
     case 'link.autoGroup': return s.autoGroupLinks()        // 按功能一键归类未分类网页
+    // 跑图提示词工作台(工作模式)
+    case 'prompt.add': return s.addPrompt(payload)
+    case 'prompt.update': return s.updatePrompt(payload.id, payload)
+    case 'prompt.use': return s.usePrompt(payload.id)
+    case 'prompt.delete': return s.deletePrompt(payload.id)
+    case 'prompt.restore': return s.restorePrompt(payload.id)
+    case 'prompt.purge': return s.purgePrompt(payload.id)
+    case 'prompt.seed': return s.seedStarterPrompts()
+    case 'prompt.export': return s.exportPromptPack()
+    case 'prompt.import': return s.importPromptPack(payload.pack || payload)
     // 分错了自己挪:便签 ⇄ 网页 ⇄ 保险库 ⇄ 提醒
     case 'item.convert': {
       const r = s.convertItem(payload.kind, payload.id, payload.to)

@@ -177,6 +177,7 @@ export const files = {
       note: new Set(this.data.notes.map((n) => n.id)),
       reminder: new Set(this.data.reminders.map((r) => r.id)),
       link: new Set(this.data.links.map((l) => l.id)),
+      prompt: new Set((this.data.prompts || []).map((p) => p.id)),
       secret: new Set(this.data.files.filter((f) => f.secret).map((f) => f.ownerId)),
     }
     const dead = []

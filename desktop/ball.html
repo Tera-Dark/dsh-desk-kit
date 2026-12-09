@@ -58,22 +58,25 @@
       0 2px 4px rgba(0, 0, 0, 0.16);
     transform-origin: center;
     transition:
-      left 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      top 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      left 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      top 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      height 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-radius 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 160ms cubic-bezier(0.32, 0.72, 0, 1),
       box-shadow 180ms ease;
     will-change: left, top, width, height, transform;
   }
   .orb.dragging {
     cursor: grabbing;
-    transition: transform 90ms ease, box-shadow 120ms ease;
-    transform: scale(0.93);
+    transition: transform 80ms ease, box-shadow 120ms ease;
+    transform: scale(0.92);
     box-shadow:
       0 0 0 1.5px #FFFFFF,
       0 9px 14px rgba(0, 0, 0, 0.30);
+  }
+  .orb.dragging .core {
+    transform: scale(0.94);
   }
 
   /* 加速球感外环动态分段光弧 */
@@ -126,11 +129,11 @@
       inset 0 -2px 3px rgba(0, 0, 0, 0.08),
       0 1px 2px rgba(0, 0, 0, 0.36);
     transition:
-      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      margin 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 180ms ease;
+      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      height 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-radius 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
   }
   .ico {
     transition: transform 180ms ease, opacity 140ms ease;
@@ -243,6 +246,8 @@
     transition: opacity 180ms ease, background 180ms ease;
   }
   body.tucked .grip { opacity: 1; }
+  body.work-mode.tucked:not(.has-due) .grip { background: #0071E3; }
+  body.work-mode .orbit { opacity: 0.92; }
   body.tucked.edge-top .grip,
   body.tucked.edge-bottom .grip { width: 16px; height: 3.5px; }
   body.has-due.tucked .grip { background: #D70015; }
@@ -292,7 +297,7 @@
     <div class="magnet m-left"></div>
     <div class="magnet m-top"></div>
     <div class="magnet m-bottom"></div>
-    <div class="orb" id="orb" title="随手台 · 点击速记，拖动任意摆放或靠边吸附">
+    <div class="orb" id="orb" title="随手台 · 左键打开 · 中键直达跑图提示词 · 拖动任意摆放或靠边吸附">
       <svg class="orbit" viewBox="0 0 54 54" fill="none" aria-hidden="true">
         <g class="orbit-ring">
           <circle cx="27" cy="27" r="25" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1.25" stroke-dasharray="15 14 5 14" stroke-linecap="round"></circle>
@@ -320,6 +325,11 @@
   let lastDockAt = 0
 
   orb.addEventListener('pointerdown', (e) => {
+    if (e.button === 1) {
+      e.preventDefault()
+      if (api.openPrompts) api.openPrompts()
+      return
+    }
     if (e.button !== 0) return
     down = true
     try { orb.setPointerCapture(e.pointerId) } catch {}
@@ -347,6 +357,7 @@
     document.body.classList.toggle('tucked', !!s.tucked)
     document.body.classList.toggle('panel-open', !!s.panelOpen)
     document.body.classList.toggle('hovering', !!s.hovering)
+    document.body.classList.toggle('work-mode', s.mode === 'prompts')
     document.body.classList.remove('edge-left', 'edge-right', 'edge-top', 'edge-bottom', 'edge-none')
     document.body.classList.add('edge-' + (s.edge || 'none'))
 

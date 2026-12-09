@@ -1,7 +1,7 @@
 {
   "name": "dsh-desk-kit",
-  "version": "1.34.0",
-  "description": "定时提醒、随手便签(可带截图/文件)、网页收藏格子、加密保险库,支持独立桌面悬浮球与智能分类整理;全局搜索 + 定时清理,另有 27 个 Agent 工具",
+  "version": "1.35.0",
+  "description": "定时提醒、随手便签(可带截图/文件)、网页收藏格子、加密保险库与 AI 跑图提示词工作台，支持独立桌面悬浮球（Alt+K/Alt+P 热调出）与智能分类整理；全局搜索 + 定时清理，另有 27 个 Agent 工具",
   "type": "module",
   "main": "index.js",
   "exports": {

@@ -433,6 +433,12 @@
      ['steam', '蒸汽平台'],
      ['microsoft', '微软', 'outlook'],
      ['amazon', '亚马逊'],
+     ['pixel', '像素', '像素化', '16bit', '8bit'],
+     ['poster', '海报', '排版', '平面'],
+     ['portrait', '立绘', '人像', '角色'],
+     ['midjourney', 'mj'],
+     ['novelai', 'nai'],
+     ['upscale', '高清', '重绘', '修图'],
    ]
 
    /** 关键词 → 匹配词集合(原词 + 去掉空格/符号 + 同组别名)。 */
@@ -516,7 +522,18 @@
        if (searchMatch(s.collection, variants)) where.push('合集')
        if (where.length) add('secret', s.id, s.title, where.join('/'), { updatedAt: s.updatedAt || s.createdAt })
      }
-     const order = { note: 0, secret: 1, reminder: 2, link: 3, file: 4 }
+     for (const p of state.prompts || []) {
+       if ((p.deletedAt || 0) > 0) continue
+       const where = []
+       if (searchMatch(p.title, variants)) where.push('标题')
+       if (searchMatch(p.summary, variants)) where.push('用途')
+       if (searchMatch(p.category, variants)) where.push('分类')
+       if (searchMatch(p.model, variants)) where.push('模型')
+       if (searchMatch(p.prompt, variants)) where.push('提示词')
+       if ((p.tags || []).some((t) => searchMatch(t, variants))) where.push('标签')
+       if (where.length) add('prompt', p.id, p.title, where.join('/'), { updatedAt: p.updatedAt || p.createdAt, snippet: p.summary || p.prompt.slice(0, 72) })
+     }
+     const order = { prompt: 0, note: 1, secret: 2, reminder: 3, link: 4, file: 5 }
      hits.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (b.updatedAt || 0) - (a.updatedAt || 0))
      return { query: String(query || '').trim(), variants, hits, total: hits.length }
    }

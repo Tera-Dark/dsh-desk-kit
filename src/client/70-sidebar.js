@@ -41,10 +41,20 @@
      return h(Ico, { name: 'clipboard', size: size || 16 })
    }
 
+   const LS_MODE = 'desk-kit.mode'
+   const PROMPT_EVENT = 'desk-kit:prompts'
+   function readSavedMode() {
+     try { return window.localStorage.getItem(LS_MODE) === 'prompts' ? 'prompts' : 'daily' } catch { return 'daily' }
+   }
+   function writeSavedMode(mode) {
+     try { window.localStorage.setItem(LS_MODE, mode === 'prompts' ? 'prompts' : 'daily') } catch { /* 隐私模式忽略 */ }
+   }
+
    function SidebarPage({ visible, bridge }) {
      // 先用上次的快照画一帧,再在后台对一次;失败也不会退回空白
      const [state, setState] = useState(() => readSnapCache())
      const [err, setErr] = useState('')
+     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'prompts'
      const [page, setPage] = useState('home')
      const [seq, setSeq] = useState(0)
      const [focus, setFocus] = useState(null)
@@ -54,6 +64,19 @@
      const timer = useRef(null)
      const timerOut = useRef(null)
      const capToken = useRef('')
+
+     const switchMode = useCallback((nextMode, nextFocus) => {
+       const m = nextMode === 'prompts' ? 'prompts' : 'daily'
+       setMode(m)
+       writeSavedMode(m)
+       if (nextFocus !== undefined) setFocus(nextFocus)
+       setSeq((s) => s + 1)
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.setMode === 'function') {
+           window.__DK_DESKTOP__.setMode(m)
+         }
+       } catch { /* 非桌面壳忽略 */ }
+     }, [])
 
      const load = useCallback(async () => {
        try {
@@ -96,7 +119,45 @@
        }, life)
      }, [])
 
-     const go = useCallback((next, opts) => { setPage(next); setFocus(opts || null); setSeq((s) => s + 1) }, [])
+     const go = useCallback((next, opts) => {
+       if (next === 'prompts') {
+         switchMode('prompts', opts || { focusSearch: true, at: Date.now() })
+         return
+       }
+       setMode('daily')
+       writeSavedMode('daily')
+       setPage(next)
+       setFocus(opts || null)
+       setSeq((s) => s + 1)
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.setMode === 'function') {
+           window.__DK_DESKTOP__.setMode('daily')
+         }
+       } catch { /* 非桌面壳忽略 */ }
+     }, [switchMode])
+
+     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进跑图工作台并聚焦搜索框
+     useEffect(() => {
+       const onPrompts = (e) => {
+         const d = (e && e.detail) || {}
+         if (d.mode === 'daily') {
+           switchMode('daily', null)
+           return
+         }
+         switchMode('prompts', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', at: Date.now() })
+       }
+       window.addEventListener(PROMPT_EVENT, onPrompts)
+       return () => window.removeEventListener(PROMPT_EVENT, onPrompts)
+     }, [switchMode])
+
+     const onPromptCopied = useCallback(({ autoHide }) => {
+       if (!autoHide) return
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.hidePanel === 'function') {
+           setTimeout(() => { try { window.__DK_DESKTOP__.hidePanel() } catch {} }, 220)
+         }
+       } catch { /* ignore */ }
+     }, [])
 
      // 深链 ?dk=capture:已挂载的侧栏页直接落到首页输入框(浮标那份监听会跳过侧栏)
      useEffect(() => {
@@ -179,8 +240,8 @@
      }, [intake, run, showReply])
 
      return h(SidebarView, {
-       state, page, seq, reply, err, run, bridge, onRetry: load,
-       focus, onGo: go, onCaptureDone, onCaptureFail, onLink,
+       state, mode, onMode: switchMode, page, seq, reply, err, run, bridge, onRetry: load,
+       focus, onGo: go, onCaptureDone, onCaptureFail, onLink, onPromptCopied,
        onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
@@ -190,9 +251,10 @@
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
+   function SidebarView({ state, mode, onMode, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
+     const activeMode = mode === 'prompts' ? 'prompts' : 'daily'
      if (!state) {
        return h('div', { className: '__dk_sp' }, [
          h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h('div', { className: '__dk_hint' }, '正在读取…')),
@@ -200,8 +262,11 @@
      }
 
      const due = dueCount(state)
+     const promptTotal = (state.prompts || []).length
+     const promptCatCount = (state.promptCategories && state.promptCategories.categories ? state.promptCategories.categories.length : 0)
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
+       if (activeMode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
@@ -219,12 +284,31 @@
      }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
 
      return h('div', { className: '__dk_sp' }, [
-       h('div', { key: 'head', className: '__dk_sphead' }, [
-         h('div', { key: 't', className: '__dk_sptitle' }, '随手台'),
-         h('div', { key: 'v', className: '__dk_note', title: 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
-           fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办')),
+       h('div', { key: 'chrome', className: '__dk_spchrome' }, [
+         h('div', { key: 'head', className: '__dk_sphead' }, [
+           h('div', { key: 'tl', className: '__dk_sphead_l' }, [
+             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'prompts' ? '跑图工作台' : '随手台'),
+             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'prompts' ? '桌面热键 Ctrl+Alt+P 直达此处;空白处 Ctrl+V 直接粘贴新建' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
+               activeMode === 'prompts'
+                 ? (promptTotal ? promptTotal + ' 条预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建')
+                 : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))),
+           ]),
+           h('div', { key: 'md', className: '__dk_modebar', role: 'tablist', 'aria-label': '工作模式切换' }, [
+             h('button', {
+               key: 'd', type: 'button', role: 'tab', 'aria-selected': activeMode === 'daily',
+               className: '__dk_modebtn' + (activeMode === 'daily' ? ' on' : ''),
+               onClick: () => (onMode ? onMode('daily', null) : onGo && onGo('home')),
+             }, '日常'),
+             h('button', {
+               key: 'p', type: 'button', role: 'tab', 'aria-selected': activeMode === 'prompts',
+               className: '__dk_modebtn' + (activeMode === 'prompts' ? ' on' : ''),
+               title: '切换到跑图提示词工作模式 (Ctrl+Alt+P)',
+               onClick: () => (onMode ? onMode('prompts', { focusSearch: true, at: Date.now() }) : onGo && onGo('prompts')),
+             }, '跑图'),
+           ]),
+         ]),
+         activeMode === 'daily' ? h('div', { key: 'nav', className: '__dk_spnav' }, tabs) : null,
        ]),
-       h('div', { key: 'nav', className: '__dk_spnav' }, tabs),
        h('div', {
          key: 'body', className: '__dk_spbody',
          onPaste: onIntakePaste ? (e) => {
@@ -471,7 +555,8 @@
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
+     extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,
      SidebarPage, SidebarView, SidebarIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,

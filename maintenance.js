@@ -39,6 +39,7 @@ export const maintenance = {
     for (const n of this.data.notes) if ((n.deletedAt || 0) > 0) push('note', n)
     for (const r of this.data.reminders) if ((r.deletedAt || 0) > 0) push('reminder', r)
     for (const l of this.data.links) if ((l.deletedAt || 0) > 0) push('link', l)
+    for (const p of this.data.prompts || []) if ((p.deletedAt || 0) > 0) push('prompt', p)
     return out.sort((a, b) => (a.dueAt || 0) - (b.dueAt || 0))
   },
 
@@ -61,7 +62,7 @@ export const maintenance = {
     const orphans = (this.data.files || []).filter((f) => {
       if (!f.kind) return false
       const set = {
-        note: this.data.notes, reminder: this.data.reminders, link: this.data.links,
+        note: this.data.notes, reminder: this.data.reminders, link: this.data.links, prompt: this.data.prompts || [],
       }[f.kind]
       if (f.kind === 'secret') return false
       return !set || !set.some((x) => x.id === f.ownerId)
@@ -81,6 +82,8 @@ export const maintenance = {
         remindersTrashed: this.data.reminders.filter((r) => (r.deletedAt || 0) > 0).length,
         links: this.data.links.length,
         linksTrashed: this.data.links.filter((l) => (l.deletedAt || 0) > 0).length,
+        prompts: (this.data.prompts || []).length,
+        promptsTrashed: (this.data.prompts || []).filter((p) => (p.deletedAt || 0) > 0).length,
         secrets: this.vaultRaw().entries.length,
         files: (this.data.files || []).length,
         blobFiles: blobCount,
@@ -109,7 +112,7 @@ export const maintenance = {
   sweepTrash({ nowMs = Date.now(), keepDays = null } = {}) {
     const keep = Number.isFinite(Number(keepDays)) ? Number(keepDays) : Number(this.data.settings.trashKeepDays ?? 30)
     const cutoff = keep > 0 ? nowMs - keep * 86400000 : 0
-    const done = { notes: 0, reminders: 0, links: 0, alerts: 0, files: 0, bytes: 0, keepDays: keep }
+    const done = { notes: 0, reminders: 0, links: 0, prompts: 0, alerts: 0, files: 0, bytes: 0, keepDays: keep }
 
     const dropNote = (n) => {
       for (const id of n.files || []) {
@@ -143,6 +146,13 @@ export const maintenance = {
         else keepLinks.push(l)
       }
       this.data.links = keepLinks
+
+      const keepPrompts = []
+      for (const p of this.data.prompts || []) {
+        if ((p.deletedAt || 0) > 0 && p.deletedAt <= cutoff) { this.dropFiles(p.files); done.prompts++ }
+        else keepPrompts.push(p)
+      }
+      this.data.prompts = keepPrompts
     }
 
     // 告警本身也有寿命,顺手清
@@ -156,6 +166,7 @@ export const maintenance = {
       note: new Set(this.data.notes.map((n) => n.id)),
       reminder: new Set(this.data.reminders.map((r) => r.id)),
       link: new Set(this.data.links.map((l) => l.id)),
+      prompt: new Set((this.data.prompts || []).map((p) => p.id)),
     }
     const dead = []
     for (const f of this.data.files || []) {

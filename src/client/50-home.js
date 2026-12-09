@@ -23,7 +23,7 @@
      const rows = hits.concat(extra)
      const clampedIdx = rows.length ? Math.min(Math.max(0, activeIdx), rows.length - 1) : 0
      const hasSecretHit = found ? found.hits.some((h) => h.kind === 'secret') : false
-     const KIND = { note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
+     const KIND = { prompt: '跑图', note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
      const deepFind = async () => {
        const query = q.trim()
        if (!query || busy) return
@@ -37,7 +37,8 @@
      }
      const openHit = (hit) => {
        if (!onGo) return
-       if (hit.kind === 'secret') onGo('vault', { secretId: hit.id })
+       if (hit.kind === 'prompt') onGo('prompts', { promptId: hit.id, query: q.trim() })
+       else if (hit.kind === 'secret') onGo('vault', { secretId: hit.id })
        else if (hit.kind === 'note' || hit.kind === 'file') onGo('notes', { query: q.trim() })
        else if (hit.kind === 'reminder') onGo('reminders', { query: q.trim() })
        else onGo('links', { query: q.trim() })

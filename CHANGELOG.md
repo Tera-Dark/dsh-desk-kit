@@ -4,6 +4,35 @@
 
 每个版本的「为什么」和「验收」都写在下面,功能和用法看 [README](README.md)。
 
+## 1.35.0 · AI 跑图提示词工作台、Apple HIG / Liquid Glass 视觉升级与悬浮球全面提速
+
+### 为什么
+
+1. 高频 AI 跑图场景下需要大量复用「标准像素化、标准海报设计」等预设提示词，把它们混在日常便签里既难找又难一键调用，需要一套独立的「工作模式」并在桌面悬浮球中一键热调出。
+2. 录入提示词时，用户习惯先直接粘贴大段正文、再视需要补标题；此外旧版界面在材质层次、主操作色彩预算、360px 窄面板折行/截断等方面还不够符合 Apple HIG 质感。
+3. 桌面悬浮球此前需要等面板（React + client.js）全部加载完才显示，且贴边唤醒与悬停离开判定缺少滞回容错，动画曲线和近场轮询频率仍有提升空间。
+
+### 改成什么样
+
+- **AI 跑图提示词工作台（双模式架构 `日常` | `跑图`）**：
+  - 新增 `domains/prompts.js` 与 `src/client/56-prompts.js`，支持预设提示词增改查删、分类标签、模型/参数/负向词、参考封面图（含防误清孤儿清理保护）、常用度排序、回收站、词包 JSON 导入/导出及全局搜索中英别名互通。
+  - 支持 `{{变量:默认值}}` 动态槽位填表与实时渲染、一键复制（自动计次并支持「复制即收起」）、双击卡片正文快速复制、空白处 `Ctrl+V` 直接弹出新建并预填文本。
+  - **粘贴优先极简创建**：正文框置顶自动聚焦，标题选填——留空时由前后端一致的关键词提炼引擎（`inferPromptTitle` / `inferPromptTitleClient`）自动提取风格/题材作为标题，其余参数折叠收纳。
+  - **桌面热调出**：新增全局快捷键 `Ctrl+Alt+P`（macOS `Cmd+Alt+P`）、悬浮球中键单击与右键菜单直达跑图工作台，支持 `↑/↓` 键盘筛选 + `Enter` 复制即收起。
+- **Apple HIG / Liquid Glass 视觉与易用性打磨**：
+  - 统一 Apple System Blue (`#007AFF`) 主操作与 System Green (`#34C759`) 开关/复制成功反馈，收束中性胶囊色彩预算；顶部吸顶 Liquid Glass 磨砂条 + 滚动边缘渐隐；支持 `prefers-reduced-transparency` / `prefers-contrast: more` 与 `prefers-reduced-motion` 无障碍回退。
+  - 修复 360px 窄面板搜索占位符截断、卡片重复摘要、`line-clamp` 切半行以及首张卡片静止态常亮蓝框问题。
+- **桌面悬浮球加载机制、动画与判定范围全面升级**：
+  - **两阶段渐进启动**：先加载 10KB `ball.html` 立即显示悬浮球，再后台并发预热 `panelWin`（带 `panelReady` 竞态保护）、`alertWin` 与初始状态。
+  - **双层滞回判定区（`hitZoneForBall`）**：贴边收纳态沿屏边扩展 `±6px` 容错（`22×64` 且 0px 紧贴屏边不挡滚动条）；展开悬停后扩大为 `66×66` 留驻包络，彻底消除边缘抖动闪退。
+  - **近场自适应轮询与 83Hz 距离自适应滑行**：鼠标在球内 `24ms`、140px 近场 `28ms`、远离降频 `80ms`，贴边悬停唤醒缩至 `55ms`；拖放滑行按距离自适应 `130ms–280ms`（`ballGlideDuration`）配四次方缓出与苹果弹簧形变/面板轻弹入场动效。
+
+### 验证
+
+- `npm run build` / `npm run build:check`、`node scripts/check-docs.mjs`、`npm run detect`（0 反模式 / 0 建议项）全绿。
+- 8 套单元与桌面测试 106/106 全绿、`npm run test:host` 全绿、`npm run test:installed` 全绿、`client-test` 75/75 与 `entry.test` 全绿。
+- Electron 桌面悬浮球隔离冒烟验证（`ok: true`, `errors: []`）与 Playwright 真浏览器 `test/ui.e2e.mjs --auto` 36/36 全绿。
+
 ## 1.34.0 · 桌面悬浮球、Cupertino 美化、性能提速与高频日常 QoL 升级
 
 ### 为什么

@@ -21,7 +21,7 @@ dsh plugin --profile desktop add github:Tera-Dark/dsh-desk-kit
 | 入口 | 什么时候用 |
 |---|---|
 | 侧栏「随手台」标签页 | 日常主入口(需 `dsh-better-sidebar`) |
-| **桌面悬浮球（独立置顶）** | 在系统桌面上随手唤起面板，拖哪停哪、靠边磁吸贴边隐藏，全屏外零遮挡 |
+| **桌面悬浮球（独立置顶）** | 在系统桌面上随手唤起面板，两阶段秒开、拖哪停哪、双层滞回判定区；`Ctrl+Alt+K` 唤日常、`Ctrl+Alt+P` 或中键直达 **AI 跑图提示词工作台** |
 | 会话顶栏的剪贴板图标 | 正聊着天,顺手记一句 |
 | `Ctrl/Cmd + Shift + K` | 手已经在键盘上 |
 | 输入框敲 `/desk-kit` | 同上,不用记快捷键 |
@@ -243,5 +243,5 @@ npm run build:check  # 只看「产物是否与源码一致」,npm test 会自�
 
 ## 变更历史
 
-逐版本的「为什么 + 验收」都在 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.34.0**。
+逐版本的「为什么 + 验收」都在 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.35.0**。
 改过哪些问题、还剩哪些没修，看 [docs/ISSUES.md](docs/ISSUES.md)；界面基线与 token 约定见 [docs/DESIGN.md](docs/DESIGN.md)。

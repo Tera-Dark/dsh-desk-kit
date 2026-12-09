@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
    const LS_FAB = 'desk-kit.fab'
    const WEEK = ['日', '一', '二', '三', '四', '五', '六']
    // 构建时由 scripts/build-client.mjs 用 package.json 的版本号替换,不在源码里手写
-   const VERSION = '1.34.0'
+   const VERSION = '1.35.0'
    // 和底部导航同序:提醒 便签 [首页] 网页 保险库,设置在最右(滑动可到)
    const ORDER = ['reminders', 'notes', 'home', 'links', 'vault', 'settings']
    // 侧栏页面顶部分类条用(和浮标里的底部导航是同一批页面,只是横排)
@@ -93,6 +93,7 @@ window.__ModuleLoader__.load({
      search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16', 'M21 21l-4.3-4.3'],
      chevronRight: ['M9 5l7 7-7 7'],
      alertCircle: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18', 'M12 8v5', 'M12 16.2h.01'],
+     sparkles: ['M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9L12 3z', 'M18.5 3.5v3', 'M17 5h3', 'M5.5 16.5v2.5', 'M4.25 17.75h2.5'],
    }
    function Ico({ name, size, className }) {
      const paths = PATHS[name] || []
@@ -183,40 +184,43 @@ window.__ModuleLoader__.load({
      '@keyframes __dkToastIn{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}',
      '@keyframes __dkToastLife{from{transform:scaleX(1)}to{transform:scaleX(0)}}',
 
-     // 语义 Token(仅依赖宿主 paper / ink / brand 三支基础变量)
+     // 语义 Token(遵循 Apple HIG + Liquid Glass 双层模型:内容层实体卡片 + 功能层 Liquid Glass)
      '.__dk_sp,.__dk_panel,.__dk_root,.__dk_dock,.__dk_page,.__dk_card,.__dk_toast,.__dk_alert,.__dk_qf{'
-       + '--dk-paper:var(--dsw-alias-bg-layer-1,#fbfbfd);'
+       + '--dk-paper:var(--dsw-alias-bg-layer-1,#ffffff);'
        + '--dk-ink:var(--dsw-alias-label-primary,#1d1d1f);'
-       + '--dk-ink-2:color-mix(in srgb,var(--dk-ink) 66%,var(--dk-paper));'
-       + '--dk-ink-3:color-mix(in srgb,var(--dk-ink) 42%,var(--dk-paper));'
-       + '--dk-canvas:color-mix(in srgb,var(--dk-paper) 94%,#000);'
-       + '--dk-surface:color-mix(in srgb,var(--dk-paper) 88%,#fff);'
-       + '--dk-grouped:color-mix(in srgb,var(--dk-ink) 5.5%,var(--dk-canvas));'
+       + '--dk-ink-2:color-mix(in srgb,var(--dk-ink) 62%,var(--dk-paper));'
+       + '--dk-ink-3:color-mix(in srgb,var(--dk-ink) 38%,var(--dk-paper));'
+       + '--dk-canvas:color-mix(in srgb,var(--dk-paper) 94%,color-mix(in srgb,var(--dk-ink) 28%,#8e8e93));'
+       + '--dk-surface:color-mix(in srgb,var(--dk-paper) 95%,#fff);'
+       + '--dk-grouped:color-mix(in srgb,var(--dk-ink) 5%,var(--dk-canvas));'
        + '--dk-rule:color-mix(in srgb,var(--dk-ink) 8%,transparent);'
-       + '--dk-rule-2:color-mix(in srgb,var(--dk-ink) 14%,transparent);'
-       + '--dk-wash:color-mix(in srgb,var(--dk-ink) 5%,transparent);'
+       + '--dk-rule-2:color-mix(in srgb,var(--dk-ink) 15%,transparent);'
+       + '--dk-wash:color-mix(in srgb,var(--dk-ink) 4.5%,transparent);'
        + '--dk-wash-2:color-mix(in srgb,var(--dk-ink) 9%,transparent);'
-       + '--dk-fill:color-mix(in srgb,var(--dk-ink) 6%,transparent);'
-       + '--dk-mat-ultrathin:color-mix(in srgb,var(--dk-paper) 46%,transparent);'
-       + '--dk-mat-thin:color-mix(in srgb,var(--dk-paper) 66%,transparent);'
+       + '--dk-fill:color-mix(in srgb,var(--dk-ink) 6.5%,transparent);'
+       + '--dk-mat-ultrathin:color-mix(in srgb,var(--dk-paper) 48%,transparent);'
+       + '--dk-mat-thin:color-mix(in srgb,var(--dk-paper) 68%,transparent);'
        + '--dk-mat-regular:color-mix(in srgb,var(--dk-paper) 78%,transparent);'
-       + '--dk-mat-thick:color-mix(in srgb,var(--dk-paper) 90%,transparent);'
-       + '--dk-mat-border:color-mix(in srgb,var(--dk-ink) 9%,transparent);'
-       + '--dk-blur-thin:20px;--dk-blur-regular:26px;--dk-blur-thick:24px;'
-       + '--dk-sheen:color-mix(in srgb,#fff 36%,transparent);'
+       + '--dk-mat-thick:color-mix(in srgb,var(--dk-paper) 88%,transparent);'
+       + '--dk-mat-border:color-mix(in srgb,var(--dk-ink) 10%,transparent);'
+       + '--dk-blur-thin:20px;--dk-blur-regular:26px;--dk-blur-thick:28px;'
+       + '--dk-sheen:color-mix(in srgb,#fff 54%,transparent);'
        + '--dsw-alias-label-tertiary:var(--dk-ink-2);'
-       + '--dk-accent:var(--dsw-alias-brand-primary,#0a84ff);'
-       + '--dk-accent-ink:color-mix(in srgb,var(--dk-accent) 70%,var(--dk-ink));'
-       + '--dk-danger:color-mix(in srgb,#ff3b30 58%,var(--dk-ink));'
+       + '--dk-accent:var(--dsw-alias-brand-primary,#007aff);'
+       + '--dk-accent-ink:color-mix(in srgb,var(--dk-accent) 88%,var(--dk-ink));'
+       + '--dk-green:#34c759;'
+       + '--dk-danger:color-mix(in srgb,#ff3b30 82%,var(--dk-ink));'
        + '--dk-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",ui-sans-serif,system-ui,sans-serif;'
        + '--dk-mono:"SF Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;'
-       + '--dk-r-panel:24px;--dk-r-card:18px;--dk-r-control:12px;--dk-r-segment:9px;--dk-r-micro:6px;--dk-r-pill:999px;'
-       + '--dk-shadow-control:0 1px 2px rgba(0,0,0,.06),0 .5px 1px rgba(0,0,0,.04);'
-       + '--dk-shadow-sheet:0 16px 40px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.06);'
+       + '--dk-r-panel:24px;--dk-r-card:16px;--dk-r-control:12px;--dk-r-segment:9px;--dk-r-micro:6px;--dk-r-pill:999px;'
+       + '--dk-shadow-card:0 1px 2px rgba(0,0,0,.04),0 .5px 1px rgba(0,0,0,.03);'
+       + '--dk-shadow-control:0 1px 3px rgba(0,0,0,.10),0 .5px 1px rgba(0,0,0,.05);'
+       + '--dk-shadow-accent:0 1px 3px color-mix(in srgb,var(--dk-accent) 32%,transparent),inset 0 1px 0 rgba(255,255,255,.22);'
+       + '--dk-shadow-sheet:0 18px 44px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06);'
        + '--dk-shadow-md:var(--dk-shadow-sheet);--dk-shadow-lg:var(--dk-shadow-sheet);'
        + '--dk-ease-snappy:cubic-bezier(.2,0,0,1);--dk-ease-smooth:cubic-bezier(.22,1,.36,1);'
        + '--dk-dur-hover:150ms;--dk-dur-press:100ms;--dk-dur-panel:200ms;'
-       + '--dk-focus-ring:0 0 0 3px color-mix(in srgb,var(--dk-accent) 38%,transparent);'
+       + '--dk-focus-ring:0 0 0 3px color-mix(in srgb,var(--dk-accent) 36%,transparent);'
        + '--dk-1:4px;--dk-2:8px;--dk-3:12px;--dk-4:16px;--dk-5:24px;'
        + '--dk-bg:var(--dk-canvas);--dk-surface-strong:var(--dk-wash-2);'
        + '--dk-line:var(--dk-rule);--dk-line-2:var(--dk-rule-2);'
@@ -230,18 +234,25 @@ window.__ModuleLoader__.load({
      '.__dk_note,.__dk_hint,.__dk_gtip,.__dk_qhint,.__dk_cardkbd{font-size:13px;color:var(--dk-ink-2);line-height:1.5;word-break:break-word}',
      '.__dk_qhint{margin:-4px 0 var(--dk-2);padding-left:2px;font-variant-numeric:tabular-nums}',
 
-     // 侧栏整页容器 & 浮层容器
-     '.__dk_sp{display:flex;flex-direction:column;height:100%;min-height:0;font:400 15px/1.65 var(--dk-font);color:var(--dk-ink);letter-spacing:.005em;background:radial-gradient(120% 70% at 100% -10%,color-mix(in srgb,var(--dk-ink) 3%,transparent),transparent 62%),var(--dk-canvas)}',
+     // 侧栏整页容器 & 功能层 Liquid Glass 顶栏(带 Scroll Edge Effect 柔化过渡)
+     '.__dk_sp{display:flex;flex-direction:column;height:100%;min-height:0;font:400 15px/1.65 var(--dk-font);color:var(--dk-ink);letter-spacing:-.005em;background:var(--dk-canvas)}',
      '.__dk_panel .__dk_sp{background:transparent}',
-     '.__dk_sphead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:20px 20px 6px;flex:none}',
-     '.__dk_sptitle{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance;display:flex;align-items:center;gap:8px}',
+     '.__dk_spchrome{position:relative;z-index:3;flex:none;background:var(--dk-mat-regular);backdrop-filter:saturate(145%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(145%) blur(var(--dk-blur-regular));box-shadow:inset 0 1px 0 var(--dk-sheen);padding-bottom:10px}',
+     '.__dk_spchrome::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:12px;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--dk-canvas) 62%,transparent),transparent)}',
+     '.__dk_sphead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 4px;flex:none}',
+     '.__dk_sphead_l{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+     '.__dk_sptitle{font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.18;text-wrap:balance;display:flex;align-items:center;gap:8px}',
+     '.__dk_modebar{display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;gap:2px;padding:3px;border-radius:var(--dk-r-pill);background:var(--dk-fill);flex:none}',
+     '.__dk_modebtn{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:26px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_modebtn:hover{color:var(--dk-ink)}',
+     '.__dk_modebtn.on{background:var(--dk-surface);color:var(--dk-ink);font-weight:600;box-shadow:var(--dk-shadow-control)}',
      '.__dk_spnav{display:flex;align-items:center;gap:2px;flex:none;margin:8px 16px 0;padding:3px;border-radius:var(--dk-r-control);background:var(--dk-fill);overflow-x:auto;scrollbar-width:none}',
      '.__dk_spnav::-webkit-scrollbar{display:none}',
      '.__dk_spnav .__dk_stab svg{display:none}',
-     '.__dk_stab{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 8px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;flex:1 0 auto;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_stab{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 8px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;flex:1 0 auto;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_stab:hover{color:var(--dk-ink)}',
-     '.__dk_stab.on{background:color-mix(in srgb,var(--dk-paper) 86%,#fff);color:var(--dk-ink);font-weight:600;box-shadow:var(--dk-shadow-control),0 0 0 .5px rgba(0,0,0,.04)}',
-     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 20px 24px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 18%,transparent) transparent}',
+     '.__dk_stab.on{background:var(--dk-surface);color:var(--dk-ink);font-weight:600;box-shadow:var(--dk-shadow-control)}',
+     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 18px 24px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 18%,transparent) transparent}',
      '.__dk_spbody .__dk_page{max-width:760px;margin:0 auto}',
      '.__dk_page{background:var(--dk-canvas);color:var(--dk-ink);font-family:var(--dk-font);animation-duration:.24s;animation-timing-function:var(--dk-ease-smooth);animation-fill-mode:both}',
      '.__dk_sp .__dk_page,.__dk_panel .__dk_page{background:transparent}',
@@ -283,7 +294,7 @@ window.__ModuleLoader__.load({
      '.__dk_capture .__dk_input{flex:1;border:none;background:transparent;box-shadow:none;padding:6px 0;font-size:15px;line-height:1.5}',
      '.__dk_capture .__dk_input:hover,.__dk_capture .__dk_input:focus{background:transparent;border:none;box-shadow:none}',
      '.__dk_grow{resize:none;overflow-y:hidden;min-height:32px;max-height:168px;line-height:1.5;font-family:inherit}',
-     '.__dk_send{flex:none;width:34px;height:34px;border-radius:50%;border:none;background:var(--dk-ink);color:var(--dk-paper);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_send{flex:none;width:32px;height:32px;border-radius:50%;border:none;background:var(--dk-accent);color:#fff;box-shadow:var(--dk-shadow-accent);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_send:hover:not(:disabled){opacity:.86}',
      '.__dk_send:active:not(:disabled){transform:scale(.94)}',
      '.__dk_send:disabled{opacity:.28;cursor:default}',
@@ -363,6 +374,8 @@ window.__ModuleLoader__.load({
      '.__dk_mini{position:relative;flex:none;border:none;background:transparent;color:var(--dk-ink-2);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:var(--dk-r-segment);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_mini::after,.__dk_icobtn::after,.__dk_hbtn::after,.__dk_ax::after{content:"";position:absolute;inset:-2px;border-radius:inherit}',
      '.__dk_mini:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_mini.on{color:var(--dk-accent-ink)}',
+     '.__dk_mini--danger:hover{background:color-mix(in srgb,var(--dk-danger) 12%,transparent);color:var(--dk-danger)}',
      '.__dk_iact{display:flex;align-items:center;gap:2px;flex:none;max-width:100%;flex-wrap:wrap;opacity:.45;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_item:hover .__dk_iact,.__dk_item:focus-within .__dk_iact,.__dk_row:hover .__dk_iact,.__dk_row:focus-within .__dk_iact{opacity:1}',
      '.__dk_iact--bar{display:flex;align-items:center;justify-content:flex-end;gap:2px;opacity:.48;margin-top:6px;padding-top:6px;border-top:1px solid var(--dk-rule);transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy)}',
@@ -370,8 +383,8 @@ window.__ModuleLoader__.load({
      '.__dk_iact--bar .__dk_mini{width:30px;height:28px}',
      '@media (hover:none){.__dk_iact,.__dk_iact--bar,.__dk_tile--card .__dk_appact,.__dk_tile .__dk_appact{opacity:1}.__dk_mini{min-width:34px;min-height:34px}.__dk_showbtn{min-height:32px}}',
 
-     // 条目卡片(实体面 + 1px 发丝线,无投影无位移)
-     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);padding:13px 14px;margin:0 0 8px;max-width:100%;min-width:0;box-sizing:border-box;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     // 条目卡片(内容层实体卡片:纯白/深炭实体面 + 发丝描边 + 极轻环境抬升,严禁卡片上叠玻璃)
+     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:13px 14px;margin:0 0 8px;max-width:100%;min-width:0;box-sizing:border-box;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_item:last-child{margin-bottom:0}',
      '.__dk_item:hover{border-color:var(--dk-rule-2)}',
      '.__dk_item--ref .__dk_itext{opacity:.85}',
@@ -442,11 +455,11 @@ window.__ModuleLoader__.load({
      '.__dk_editacts{justify-content:flex-end;margin-top:4px}',
      '.__dk_editacts .__dk_btn{flex:none}',
 
-     // 按钮(石墨主行动 / 6% 填充次级)
-     '.__dk_btn{height:32px;padding:0 14px;border:1px solid transparent;border-radius:var(--dk-r-control);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     // 按钮(Apple HIG Primary = 系统蓝填充 + 高光边; 次级 = 柔和系统填充)
+     '.__dk_btn{height:32px;padding:0 14px;border:1px solid transparent;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_btn:hover:not(:disabled){background:var(--dk-wash-2)}',
-     '.__dk_btn.p{background:var(--dk-ink);color:var(--dk-paper);font-weight:600;box-shadow:var(--dk-shadow-control)}',
-     '.__dk_btn.p:hover:not(:disabled){opacity:.86}',
+     '.__dk_btn.p{background:var(--dk-accent);color:#fff;font-weight:600;box-shadow:var(--dk-shadow-accent)}',
+     '.__dk_btn.p:hover:not(:disabled){opacity:.90}',
      '.__dk_btn:disabled{opacity:.38;cursor:default}',
      '.__dk_btn:active:not(:disabled),.__dk_tbtn:active:not(:disabled),.__dk_chip:active:not(:disabled),.__dk_replybtn:active:not(:disabled){transform:scale(.98)}',
 
@@ -510,6 +523,49 @@ window.__ModuleLoader__.load({
      '.__dk_tile--card .__dk_appact .__dk_mini{width:28px;height:28px;border:none;box-shadow:none;background:transparent;border-radius:var(--dk-r-segment)}',
      '.__dk_tile--card .__dk_appact .__dk_mini:hover{background:var(--dk-fill)}',
 
+     // 跑图提示词工作台(工作模式)
+     '.__dk_ptoolbar{gap:6px}',
+     '.__dk_pill{height:30px;padding:0 11px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:var(--dk-surface);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12.5px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:var(--dk-shadow-card);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_pill:hover{border-color:var(--dk-rule-2);color:var(--dk-ink)}',
+     '.__dk_pill.on{color:var(--dk-ink)}',
+     '.__dk_pill_dot{width:7px;height:7px;border-radius:50%;background:var(--dk-ink-3);flex:none;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_pill.on .__dk_pill_dot{background:var(--dk-green)}',
+     '.__dk_plist{display:flex;flex-direction:column;gap:10px;padding:4px 0 8px}',
+     '.__dk_pcard{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:13px 14px;display:flex;flex-direction:column;gap:8px;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy),box-shadow var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_pcard:hover{border-color:var(--dk-rule-2)}',
+     '.__dk_pcard--act{border-color:color-mix(in srgb,var(--dk-accent) 44%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--dk-accent) 12%,transparent)}',
+     '.__dk_phead{display:flex;align-items:flex-start;gap:10px;min-width:0}',
+     '.__dk_pcover{flex:none;width:54px;height:54px;padding:0;border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);overflow:hidden;background:var(--dk-fill);cursor:pointer}',
+     '.__dk_pcover img{width:100%;height:100%;object-fit:cover;display:block}',
+     '.__dk_pmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}',
+     '.__dk_ptitlerow{display:flex;align-items:center;gap:4px;min-width:0}',
+     '.__dk_ptitle{font-size:15px;font-weight:600;line-height:1.35;color:var(--dk-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_psummary{font-size:13px;line-height:1.45;color:var(--dk-ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
+     '.__dk_psummary--empty{opacity:.55}',
+     '.__dk_pmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_pcat{padding:2px 8px;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink-2);font-weight:500}',
+     '.__dk_pmodel{padding:2px 8px;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink-2);font-weight:500}',
+     '.__dk_pcopy{flex:none;height:30px;padding:0 13px;border:none;border-radius:var(--dk-r-pill);background:var(--dk-accent);color:#fff;box-shadow:var(--dk-shadow-accent);font-family:var(--dk-font);font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),background var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_pcopy:hover{opacity:.90}',
+     '.__dk_pcopy:active{transform:scale(.96)}',
+     '.__dk_pcopy.on{background:var(--dk-green);color:#fff;box-shadow:0 1px 3px color-mix(in srgb,var(--dk-green) 36%,transparent)}',
+     '.__dk_pvars{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;padding:8px 10px;background:var(--dk-grouped);border-radius:var(--dk-r-control)}',
+     '.__dk_pvar{display:flex;flex-direction:column;gap:3px;min-width:0}',
+     '.__dk_pvarl{font-size:11.5px;font-weight:500;color:var(--dk-ink-2)}',
+     '.__dk_pvari{width:100%;box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-segment);background:var(--dk-surface);color:var(--dk-ink);font-family:var(--dk-font);font-size:12.5px;outline:none}',
+     '.__dk_pvari:focus{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);box-shadow:var(--dk-focus-ring)}',
+     '.__dk_ppreview{padding:9px 11px;border-radius:var(--dk-r-control);background:var(--dk-grouped);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;line-height:1.55;cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_ppreview:hover{background:var(--dk-wash-2)}',
+     '.__dk_ppreview_t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
+     '.__dk_ppreview--open .__dk_ppreview_t{display:block;-webkit-line-clamp:unset;white-space:pre-wrap}',
+     '.__dk_pblock{display:flex;gap:8px;align-items:baseline;font-size:12.5px;line-height:1.5;padding:2px 4px;color:var(--dk-ink-2)}',
+     '.__dk_pblockl{flex:none;font-weight:600;color:var(--dk-ink)}',
+     '.__dk_pblockt{flex:1;min-width:0;word-break:break-word;font-family:var(--dk-mono)}',
+     '.__dk_pact{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--dk-rule)}',
+     '.__dk_pmini{height:24px;padding:0 9px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
+     '.__dk_pmini:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_pmini.on{background:color-mix(in srgb,var(--dk-accent) 12%,transparent);border-color:color-mix(in srgb,var(--dk-accent) 32%,transparent);color:var(--dk-accent-ink);font-weight:600}',
+
      // 附件网格 & 看大图
      '.__dk_fgrid{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 2px}',
      '.__dk_fchip{position:relative;width:72px;height:72px;border-radius:var(--dk-r-control);overflow:hidden;border:1px solid var(--dk-rule);background:var(--dk-fill);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none;transition:border-color var(--dk-dur-hover) var(--dk-ease-snappy)}',
@@ -538,7 +594,7 @@ window.__ModuleLoader__.load({
      '.__dk_copybtn{border:none;background:transparent;padding:0;margin:0;color:var(--dk-ink-2);font:inherit;font-size:13px;text-align:left;cursor:pointer;word-break:break-all;transition:color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_copybtn:hover{color:var(--dk-accent-ink)}',
      '.__dk_switch{width:44px;height:27px;border-radius:var(--dk-r-pill);border:none;background:var(--dk-wash-2);cursor:pointer;position:relative;flex:none;transition:background .22s var(--dk-ease-snappy)}',
-     '.__dk_switch.on{background:var(--dk-accent)}',
+     '.__dk_switch.on{background:var(--dk-green)}',
      '.__dk_switch::after{content:"";position:absolute;top:2px;left:2px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.04);transition:transform .22s var(--dk-ease-snappy)}',
      '.__dk_switch.on::after{transform:translateX(17px)}',
      '.__dk_card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);background:var(--dk-surface);font-size:15px;line-height:1.6;margin-bottom:12px}',
@@ -589,8 +645,8 @@ window.__ModuleLoader__.load({
      '.__dk_reply{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 auto 10px;background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);color:var(--dk-ink)}',
      '.__dk_replybtn{flex:none;height:28px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:var(--dk-fill);color:var(--dk-ink);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_replybtn:hover{background:var(--dk-wash-2)}',
-     '.__dk_replybtn--go{background:var(--dk-ink);color:var(--dk-paper);font-weight:600}',
-     '.__dk_replybtn--go:hover{opacity:.86}',
+     '.__dk_replybtn--go{background:var(--dk-accent);color:#fff;font-weight:600;box-shadow:var(--dk-shadow-accent)}',
+     '.__dk_replybtn--go:hover{opacity:.90}',
 
      // 提醒坞 & 顶栏图标 & 底部导航
      '.__dk_hbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
@@ -612,8 +668,8 @@ window.__ModuleLoader__.load({
      '.__dk_trow{display:flex;gap:6px}',
      '.__dk_tbtn{flex:1;height:32px;border:1px solid transparent;border-radius:var(--dk-r-control);background:var(--dk-fill);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_tbtn:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
-     '.__dk_tbtn.p{background:var(--dk-ink);color:var(--dk-paper);font-weight:600}',
-     '.__dk_tbtn.p:hover{opacity:.86}',
+     '.__dk_tbtn.p{background:var(--dk-accent);color:#fff;font-weight:600;box-shadow:var(--dk-shadow-accent)}',
+     '.__dk_tbtn.p:hover{opacity:.90}',
      '.__dk_dockmore{pointer-events:auto;align-self:flex-end;border:none;background:transparent;cursor:pointer;font-family:var(--dk-font);font-size:12px;color:var(--dk-ink-2);padding:4px 8px;border-radius:var(--dk-r-micro);transition:background var(--dk-dur-hover) var(--dk-ease-snappy),color var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_dockmore:hover{background:var(--dk-fill);color:var(--dk-ink)}',
      '.__dk_inline{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 auto 10px;max-width:960px;border-radius:var(--dk-r-control);background:var(--dk-fill)}',
@@ -622,7 +678,7 @@ window.__ModuleLoader__.load({
      '.__dk_tab{flex:1 1 0;width:auto;min-width:0;max-width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:500;line-height:1.3;cursor:pointer;padding:6px 0;border-radius:var(--dk-r-control);white-space:nowrap;transition:color var(--dk-dur-hover) var(--dk-ease-snappy),background var(--dk-dur-hover) var(--dk-ease-snappy)}',
      '.__dk_tab:hover{background:var(--dk-fill);color:var(--dk-ink)}',
      '.__dk_tab.on{color:var(--dk-accent-ink);font-weight:600}',
-     '.__dk_tabhome{width:50px;height:50px;border-radius:var(--dk-r-card);border:none;background:var(--dk-ink);color:var(--dk-paper);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;margin-top:-22px;box-shadow:var(--dk-shadow-sheet);transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
+     '.__dk_tabhome{width:50px;height:50px;border-radius:var(--dk-r-card);border:none;background:var(--dk-accent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;margin-top:-22px;box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 rgba(255,255,255,.26);transition:opacity var(--dk-dur-hover) var(--dk-ease-snappy),transform var(--dk-dur-press) var(--dk-ease-snappy)}',
      '.__dk_tabhome:hover{opacity:.88}',
      '.__dk_tabhome:active{transform:scale(.95)}',
      '.__dk_tabhome .__dk_dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:var(--dk-r-pill);background:var(--dk-danger);color:var(--dk-paper);border:2px solid var(--dk-paper);font-family:var(--dk-font);font-size:10.5px;font-weight:600;line-height:12px;text-align:center;padding:0 3px;font-variant-numeric:tabular-nums}',
@@ -637,7 +693,9 @@ window.__ModuleLoader__.load({
      '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
      '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
      '.__dk_capture .__dk_input:focus-visible,.__dk_qfbar .__dk_qfinput:focus-visible{outline:none;box-shadow:none}',
-     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar{background:var(--dk-surface)}}',
+     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar{background:var(--dk-surface)}}',
+     '@media (prefers-reduced-transparency: reduce){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_tabbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--dk-surface)!important}.__dk_spchrome::after{display:none}}',
+     '@media (prefers-contrast: more){.__dk_sp,.__dk_panel{--dk-rule:color-mix(in srgb,var(--dk-ink) 22%,transparent);--dk-rule-2:color-mix(in srgb,var(--dk-ink) 34%,transparent)}}',
      '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast{animation:none!important;transition:none!important}}',
      '@media (max-width:420px){.__dk_tabbar{padding-left:6px;padding-right:6px;gap:0}.__dk_sphead{padding:16px 16px 4px}.__dk_spnav{margin:8px 16px 0}.__dk_stab{padding:0 8px;font-size:12px}.__dk_spbody{padding:14px 16px 24px}.__dk_body{padding:10px 14px 10px}.__dk_field{align-items:flex-start;flex-direction:column;gap:4px}.__dk_field .v{text-align:left}.__dk_vaulthead{align-items:flex-start}.__dk_vaultacts{margin-left:auto}.__dk_edittools .__dk_hint{display:none}.__dk_editacts{justify-content:stretch}.__dk_editacts .__dk_btn{flex:1 1 0}}',
    ].join('\n')
@@ -1076,6 +1134,12 @@ window.__ModuleLoader__.load({
      ['steam', '蒸汽平台'],
      ['microsoft', '微软', 'outlook'],
      ['amazon', '亚马逊'],
+     ['pixel', '像素', '像素化', '16bit', '8bit'],
+     ['poster', '海报', '排版', '平面'],
+     ['portrait', '立绘', '人像', '角色'],
+     ['midjourney', 'mj'],
+     ['novelai', 'nai'],
+     ['upscale', '高清', '重绘', '修图'],
    ]
 
    /** 关键词 → 匹配词集合(原词 + 去掉空格/符号 + 同组别名)。 */
@@ -1159,7 +1223,18 @@ window.__ModuleLoader__.load({
        if (searchMatch(s.collection, variants)) where.push('合集')
        if (where.length) add('secret', s.id, s.title, where.join('/'), { updatedAt: s.updatedAt || s.createdAt })
      }
-     const order = { note: 0, secret: 1, reminder: 2, link: 3, file: 4 }
+     for (const p of state.prompts || []) {
+       if ((p.deletedAt || 0) > 0) continue
+       const where = []
+       if (searchMatch(p.title, variants)) where.push('标题')
+       if (searchMatch(p.summary, variants)) where.push('用途')
+       if (searchMatch(p.category, variants)) where.push('分类')
+       if (searchMatch(p.model, variants)) where.push('模型')
+       if (searchMatch(p.prompt, variants)) where.push('提示词')
+       if ((p.tags || []).some((t) => searchMatch(t, variants))) where.push('标签')
+       if (where.length) add('prompt', p.id, p.title, where.join('/'), { updatedAt: p.updatedAt || p.createdAt, snippet: p.summary || p.prompt.slice(0, 72) })
+     }
+     const order = { prompt: 0, note: 1, secret: 2, reminder: 3, link: 4, file: 5 }
      hits.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (b.updatedAt || 0) - (a.updatedAt || 0))
      return { query: String(query || '').trim(), variants, hits, total: hits.length }
    }
@@ -1727,7 +1802,7 @@ window.__ModuleLoader__.load({
      const rows = hits.concat(extra)
      const clampedIdx = rows.length ? Math.min(Math.max(0, activeIdx), rows.length - 1) : 0
      const hasSecretHit = found ? found.hits.some((h) => h.kind === 'secret') : false
-     const KIND = { note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
+     const KIND = { prompt: '跑图', note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
      const deepFind = async () => {
        const query = q.trim()
        if (!query || busy) return
@@ -1741,7 +1816,8 @@ window.__ModuleLoader__.load({
      }
      const openHit = (hit) => {
        if (!onGo) return
-       if (hit.kind === 'secret') onGo('vault', { secretId: hit.id })
+       if (hit.kind === 'prompt') onGo('prompts', { promptId: hit.id, query: q.trim() })
+       else if (hit.kind === 'secret') onGo('vault', { secretId: hit.id })
        else if (hit.kind === 'note' || hit.kind === 'file') onGo('notes', { query: q.trim() })
        else if (hit.kind === 'reminder') onGo('reminders', { query: q.trim() })
        else onGo('links', { query: q.trim() })
@@ -4272,6 +4348,920 @@ window.__ModuleLoader__.load({
      ])
    }
 
+   // ---------------------------------------------------------------- 跑图提示词工作台(工作模式)
+   const PROMPT_PRESET_CATEGORIES = ['像素化', '海报设计', '角色立绘', '风格转绘', '修图重绘', '画师与画风', '质感与光影', '通用模板']
+   const PROMPT_PRESET_MODELS = ['通用', 'Nano Banana', 'Flux', 'NAI V5', 'Midjourney', 'SDXL', '即梦 / Seedream', 'GPT-Image']
+   const PROMPT_VAR_RE = /\{\{\s*([^{}:：\n]{1,32}?)(?:\s*[:：]\s*([^{}\n]{0,120}))?\s*\}\}/g
+   const PROMPT_CONCEPTS_CLIENT = [
+     [/16-?bit|8-?bit|pixel\s*art|像素画|像素化|像素风|像素/i, '像素化'],
+     [/sprite|游戏素材|精灵图/i, '游戏精灵'],
+     [/swiss\s*grid|网格排版|版式/i, '网格排版'],
+     [/editorial|杂志风|画报/i, '画报风'],
+     [/poster|海报/i, '海报设计'],
+     [/typography|字体设计|主标题/i, '字体排版'],
+     [/character\s*sheet|三视图|设定集/i, '角色三视图'],
+     [/portrait|立绘|人像|肖像/i, '角色立绘'],
+     [/cyberpunk|赛博朋克|赛博/i, '赛博朋克'],
+     [/watercolor|水彩/i, '水彩风'],
+     [/oil\s*painting|油画|厚涂/i, '油画厚涂'],
+     [/ink\s*wash|国风|水墨|古风/i, '国风水墨'],
+     [/anime|二次元|日系插画|动漫/i, '二次元插画'],
+     [/film\s*grain|胶片|复古电影|cinematic|电影感/i, '电影质感'],
+     [/clay|粘土|盲盒|chibi|q版/i, '3D 粘土风'],
+     [/isometric|等距|微缩箱庭|微缩/i, '微缩等距'],
+     [/minimalist|极简|留白|negative\s*space/i, '极简留白'],
+     [/icon|图标|app\s*icon|logo/i, '图标设计'],
+     [/product|产品摄影|静物|商业摄影/i, '产品摄影'],
+     [/restoration|upscale|detail\s*enhancement|高清|重绘|修复|放大/i, '高清重绘'],
+     [/remove\s*background|抠图|去背景|白底/i, '纯底抠图'],
+     [/natural\s*light|window\s*light|自然光|体积光|明暗对照|光影/i, '自然光影'],
+     [/artist:|画师串/i, '画师画风串'],
+   ]
+   const PROMPT_EN_STOP_CLIENT = new Set([
+     'the', 'and', 'for', 'with', 'into', 'from', 'that', 'this', 'your', 'our', 'are', 'was', 'were', 'has', 'have',
+     'convert', 'create', 'generate', 'make', 'draw', 'render', 'design', 'image', 'photo', 'picture', 'style', 'art',
+     'masterpiece', 'best', 'quality', 'highres', 'ultra', 'detailed', 'highly', 'amazing', 'very', 'aesthetic',
+     '8k', '4k', 'uhd', 'hdr', 'raw', 'sharp', 'focus', 'clean', 'nice', 'good', 'great', 'beautiful', 'featuring',
+     'subject', 'original', 'keeping', 'preserve', 'preserving', 'strictly', 'authentic', 'crisp', 'subtle', 'fine',
+   ])
+   const PROMPT_ZH_LEAD_CLIENT = /^(?:请|帮我|麻烦|给我|把|将|把这张图|把图片|把画面|将图片|将画面|生成|绘制|画一张|画一个|做一张|做一个|设计一张|设计一个|转换为?|变成|转为)+/
+
+   function inferPromptCategoryClient(prompt) {
+     const all = String(prompt || '').toLowerCase()
+     if (/像素|pixel\s*art|sprite|16-bit|8-bit|点阵|低分辨率像素/.test(all)) return '像素化'
+     if (/海报|poster|排版|typography|字体设计|封面|banner|kv|宣传|平面设计|展板/.test(all)) return '海报设计'
+     if (/立绘|角色|人设|character\s*sheet|三视图|portrait|oc|全身像|半身像|人物/.test(all)) return '角色立绘'
+     if (/重绘|修图|高清|放大|upscale|inpaint|去水印|去背景|抠图|换装|局部修改|修复/.test(all)) return '修图重绘'
+     if (/转绘|风格化|style\s*transfer|赛博|水彩|油画|厚涂|日系|二次元|国风|胶片|粘土|3d\s*盲盒/.test(all)) return '风格转绘'
+     if (/画师|artist:|画风串|::|masterpiece|nai/.test(all)) return '画师与画风'
+     if (/光影|质感|布光|lighting|cinematic|明暗|体积光|镜头|构图|景深/.test(all)) return '质感与光影'
+     return '通用模板'
+   }
+
+   function inferPromptTitleClient(prompt, category, summary) {
+     const raw = String(prompt || '').trim()
+     const sum = String(summary || '').trim()
+     if (sum) {
+       const cs = sum.replace(PROMPT_ZH_LEAD_CLIENT, '').replace(/[，。；,.;:：!！?？].*$/, '').trim()
+       if (cs.length >= 2 && cs.length <= 22) return cs
+     }
+     if (!raw) return ''
+     const cleaned = raw
+       .replace(/\{\{[^{}]*\}\}/g, ' ')
+       .replace(/\b\d+(?:\.\d+)?::/g, ' ')
+       .replace(/::/g, ' ')
+       .replace(/https?:\/\/\S+/gi, ' ')
+       .replace(/\s+/g, ' ')
+       .trim()
+     const concepts = []
+     for (const [re, label] of PROMPT_CONCEPTS_CLIENT) {
+       if (re.test(cleaned) && !concepts.includes(label)) {
+         concepts.push(label)
+         if (concepts.length >= 2) break
+       }
+     }
+     if (concepts.length >= 2) return concepts.join(' · ')
+     const zhChunks = cleaned
+       .split(/[\r\n，。；、,.;|]+/)
+       .map((s) => s.trim().replace(PROMPT_ZH_LEAD_CLIENT, '').replace(/^(?:的|一种|一个|一张|标准)+/, '').trim())
+       .filter((s) => /[\u4e00-\u9fa5]{2,}/.test(s) && !/^(?:高质量|超高清|大师级|杰作|细节丰富|高分辨率)$/.test(s))
+     if (zhChunks.length) {
+       const lead = zhChunks[0].slice(0, 14).trim()
+       if (concepts.length === 1 && !lead.includes(concepts[0])) return (concepts[0] + ' · ' + lead).slice(0, 24)
+       return lead
+     }
+     const enWords = []
+     for (const w of cleaned.toLowerCase().replace(/[^a-z0-9\-\s]/g, ' ').split(/\s+/)) {
+       if (!w || w.length < 3 || /^\d+$/.test(w) || PROMPT_EN_STOP_CLIENT.has(w)) continue
+       if (!enWords.includes(w)) {
+         enWords.push(w)
+         if (enWords.length >= 3) break
+       }
+     }
+     const enPhrase = enWords.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+     if (concepts.length === 1) return enPhrase ? (concepts[0] + ' · ' + enPhrase).slice(0, 26) : concepts[0]
+     if (enPhrase) {
+       const cat = category || inferPromptCategoryClient(raw)
+       return (cat && cat !== '通用模板' ? cat + ' · ' + enPhrase : enPhrase).slice(0, 26)
+     }
+     return cleaned.slice(0, 18)
+   }
+
+   function extractPromptVarsClient(text) {
+     const raw = String(text || '')
+     const seen = new Set()
+     const out = []
+     let m
+     PROMPT_VAR_RE.lastIndex = 0
+     while ((m = PROMPT_VAR_RE.exec(raw)) !== null) {
+       const name = String(m[1] || '').trim()
+       if (!name || seen.has(name)) continue
+       seen.add(name)
+       out.push({ name, defaultValue: String(m[2] || '').trim() })
+     }
+     return out
+   }
+
+   function renderPromptClient(text, values) {
+     const raw = String(text || '')
+     const map = values && typeof values === 'object' ? values : {}
+     return raw.replace(PROMPT_VAR_RE, (full, rawName, rawDef) => {
+       const name = String(rawName || '').trim()
+       const v = map[name]
+       if (v !== undefined && String(v).trim() !== '') return String(v).trim()
+       const def = String(rawDef || '').trim()
+       if (def) return def
+       return full
+     })
+   }
+
+   async function copyPromptText(text) {
+     const val = String(text || '')
+     if (!val) return false
+     try {
+       await navigator.clipboard.writeText(val)
+       return true
+     } catch { /* 降级到选中复制 */ }
+     try {
+       const ta = document.createElement('textarea')
+       ta.value = val
+       ta.setAttribute('readonly', '')
+       ta.style.position = 'fixed'
+       ta.style.top = '-1000px'
+       ta.style.opacity = '0'
+       document.body.appendChild(ta)
+       ta.select()
+       const ok = document.execCommand('copy')
+       document.body.removeChild(ta)
+       return !!ok
+     } catch { return false }
+   }
+
+   /** 判断用途摘要是否和正文开头重复(避免卡片上下两块显示同一句话)。 */
+   function summaryIsDistinct(summary, prompt) {
+     const s = String(summary || '').trim().replace(/…$/, '').replace(/\s+/g, ' ')
+     if (!s) return false
+     const p = String(prompt || '').trim().replace(/\s+/g, ' ')
+     if (!p) return true
+     const head = s.slice(0, 14)
+     return head.length >= 4 && !p.startsWith(head)
+   }
+
+   function PromptsPage({ state, run, notify, focus, onCopied }) {
+     const prompts = (state && state.prompts) || []
+     const trashed = (state && state.trashedPrompts) || []
+     const categories = (state && state.promptCategories && state.promptCategories.categories) || []
+     const ungrouped = (state && state.promptCategories && state.promptCategories.ungrouped) || 0
+     const allFiles = (state && state.files) || []
+     const isDesktop = typeof window !== 'undefined' && !!window.__DK_DESKTOP__
+     const autoHide = !(state && state.settings && state.settings.promptAutoHide === false)
+
+     const [q, setQ] = useState(focus && focus.query ? focus.query : '')
+     const [cat, setCat] = useState('')               // '' = 全部, '__pinned' = 置顶, '\u0000' = 未分类
+     const [sortBy, setSortBy] = useState('hot')      // hot | recent
+     const [view, setView] = useState('all')          // all | trash
+     const [activeIdx, setActiveIdx] = useState(0)
+     const [kbdNav, setKbdNav] = useState(false)
+     const [expanded, setExpanded] = useState('')
+     const [varMap, setVarMap] = useState({})         // { [promptId]: { [varName]: value } }
+     const [varOpen, setVarOpen] = useState('')       // 展开变量填空条的 promptId
+     const [copiedId, setCopiedId] = useState('')
+     const [viewing, setViewing] = useState(null)
+     const [form, setForm] = useState(null)           // { id?, title, summary, category, model, prompt, negative, params, tags, pinned, files, removed, added }
+     const [moreFields, setMoreFields] = useState(false)
+     const [busySave, setBusySave] = useState(false)
+     const [busyFile, setBusyFile] = useState(false)
+     const [busySeed, setBusySeed] = useState(false)
+     const [dropOver, setDropOver] = useState(false)
+
+     const searchRef = useRef(null)
+     const filePicker = useRef(null)
+     const importPicker = useRef(null)
+     const copiedTimer = useRef(null)
+     const say = (text, undo) => { if (notify) notify(text, undo) }
+
+     useEffect(() => () => {
+       if (copiedTimer.current) clearTimeout(copiedTimer.current)
+     }, [])
+
+     useEffect(() => {
+       if (focus && focus.query) setQ(focus.query)
+       if (focus && focus.promptId) {
+         setCat('')
+         setView('all')
+         setExpanded(focus.promptId)
+       }
+       if (focus && focus.focusSearch && searchRef.current) {
+         try { searchRef.current.focus(); searchRef.current.select() } catch { /* ignore */ }
+       }
+     }, [focus])
+
+     // 在工作台任意空白处直接 Ctrl+V 粘贴一段提示词文本 → 自动弹开新建框并预填(零摩擦录入)
+     useEffect(() => {
+       if (view !== 'all' || form) return undefined
+       const onPasteText = (e) => {
+         const t = e.target
+         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+         if (clipboardImage(e.clipboardData)) return
+         const txt = String((e.clipboardData && e.clipboardData.getData('text/plain')) || '').trim()
+         if (txt.length < 6) return
+         e.preventDefault()
+         startAdd({ prompt: txt })
+         say('已从剪贴板带入正文,可直接点保存或微调标题')
+       }
+       window.addEventListener('paste', onPasteText)
+       return () => window.removeEventListener('paste', onPasteText)
+     }, [view, form])
+
+     const filesOf = (p) => {
+       const ids = Array.isArray(p && p.files) ? p.files : []
+       return ids.map((id) => allFiles.find((f) => f.id === id)).filter(Boolean)
+     }
+
+     const ql = q.trim()
+     const variants = ql ? searchVariants(ql) : []
+     const pinnedCount = prompts.filter((p) => p.pinned).length
+     const filtered = prompts.filter((p) => {
+       if (cat === '__pinned' && !p.pinned) return false
+       if (cat === '\u0000' && p.category) return false
+       if (cat && cat !== '__pinned' && cat !== '\u0000' && p.category !== cat) return false
+       if (!ql) return true
+       return searchMatch(p.title, variants)
+         || searchMatch(p.summary, variants)
+         || searchMatch(p.category, variants)
+         || searchMatch(p.model, variants)
+         || searchMatch(p.prompt, variants)
+         || searchMatch(p.negative, variants)
+         || searchMatch(p.params, variants)
+         || (p.tags || []).some((t) => searchMatch(t, variants))
+     })
+     const shown = sortBy === 'recent'
+       ? filtered.slice().sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+       : filtered
+     const clampedIdx = shown.length ? Math.min(Math.max(0, activeIdx), shown.length - 1) : 0
+
+     const catChoices = Array.from(new Set([...categories.map((c) => c.name), ...PROMPT_PRESET_CATEGORIES])).slice(0, 10)
+     const modelChoices = Array.from(new Set([...prompts.map((p) => p.model).filter(Boolean), ...PROMPT_PRESET_MODELS])).slice(0, 8)
+
+     const doCopy = async (p, mode) => {
+       const kind = mode || 'pos'
+       const vals = varMap[p.id] || {}
+       const posText = renderPromptClient(p.prompt, vals)
+       let out = posText
+       let label = '提示词'
+       if (kind === 'neg') { out = String(p.negative || '').trim(); label = '负向提示词' }
+       else if (kind === 'both') {
+         out = posText + (p.negative ? '\n\nNegative prompt: ' + p.negative : '')
+         label = '正+负向提示词'
+       } else if (kind === 'params') {
+         out = String(p.params || '').trim()
+         label = '参数备忘'
+       }
+       if (!out) { say('这项内容是空的'); return }
+       const ok = await copyPromptText(out)
+       if (!ok) { say('剪贴板写入被拦了,请展开后手动复制'); return }
+       setCopiedId(p.id + ':' + kind)
+       if (copiedTimer.current) clearTimeout(copiedTimer.current)
+       copiedTimer.current = setTimeout(() => setCopiedId(''), 1400)
+       run('prompt.use', { id: p.id })
+       say('已复制「' + p.title + '」' + label)
+       if (onCopied) onCopied({ autoHide, item: p, kind })
+     }
+
+     const startAdd = (preset) => {
+       const base = preset || {}
+       setMoreFields(!!(base.summary || base.negative || base.params || base.model || (base.tags && base.tags.length)))
+       setForm({
+         id: '',
+         title: base.title || '',
+         summary: base.summary || '',
+         category: base.category || (cat && cat !== '__pinned' && cat !== '\u0000' ? cat : ''),
+         model: base.model || '',
+         prompt: base.prompt || '',
+         negative: base.negative || '',
+         params: base.params || '',
+         tags: Array.isArray(base.tags) ? base.tags.join(' ') : String(base.tags || ''),
+         pinned: !!base.pinned,
+         files: [],
+         removed: [],
+         added: [],
+       })
+     }
+
+     const startEdit = (p) => {
+       const files = filesOf(p)
+       setMoreFields(!!(p.summary || p.negative || p.params || p.model || (p.tags && p.tags.length) || files.length))
+       setForm({
+         id: p.id,
+         title: p.title || '',
+         summary: p.summary || '',
+         category: p.category || '',
+         model: p.model || '',
+         prompt: p.prompt || '',
+         negative: p.negative || '',
+         params: p.params || '',
+         tags: (p.tags || []).join(' '),
+         pinned: !!p.pinned,
+         files,
+         removed: [],
+         added: [],
+       })
+     }
+
+     const clonePrompt = (p) => {
+       startAdd({
+         title: (p.title || '') + ' (变体)',
+         summary: p.summary || '',
+         category: p.category || '',
+         model: p.model || '',
+         prompt: p.prompt || '',
+         negative: p.negative || '',
+         params: p.params || '',
+         tags: p.tags || [],
+         pinned: false,
+       })
+     }
+
+     const cancelForm = () => {
+       if (form && form.added && form.added.length) {
+         for (const id of form.added) run('file.delete', { id })
+       }
+       setForm(null)
+     }
+
+     const addFormFiles = async (list, nameOf) => {
+       const picked = Array.from(list || []).slice(0, 6)
+       if (!picked.length) return
+       setBusyFile(true)
+       try {
+         const metas = await Promise.all(picked.map((f) => uploadFile(f, nameOf ? nameOf(f) : pickFileName(f))))
+         setForm((cur) => cur ? {
+           ...cur,
+           files: [...(cur.files || []), ...metas].slice(0, 6),
+           added: [...(cur.added || []), ...metas.map((m) => m.id)],
+         } : cur)
+       } catch (e) {
+         say('参考图没传上去:' + String((e && e.message) || e))
+       } finally { setBusyFile(false) }
+     }
+
+     const addFormPaste = async (src) => {
+       if (!src) return
+       if (src.files) return addFormFiles(src.files, shotName)
+       if (src.localPath) { say(LOCAL_PASTE_TIP); return }
+       setBusyFile(true)
+       try {
+         let meta = null
+         if (src.dataUrl) {
+           const file = await fileFromDataUrl(src.dataUrl)
+           meta = await uploadFile(file, shotName(file))
+         } else if (src.url) {
+           meta = await uploadFromUrl(src.url)
+         }
+         if (meta) {
+           setForm((cur) => cur ? {
+             ...cur,
+             files: [...(cur.files || []), meta].slice(0, 6),
+             added: [...(cur.added || []), meta.id],
+           } : cur)
+         }
+       } catch (e) {
+         say('图片没贴进来:' + String((e && e.message) || e))
+       } finally { setBusyFile(false) }
+     }
+
+     const dropFormFile = (f) => {
+       if (!f || !f.id) return
+       setForm((cur) => {
+         if (!cur) return cur
+         const isNew = (cur.added || []).includes(f.id)
+         if (isNew) run('file.delete', { id: f.id })
+         return {
+           ...cur,
+           files: (cur.files || []).filter((x) => x.id !== f.id),
+           added: (cur.added || []).filter((id) => id !== f.id),
+           removed: isNew ? (cur.removed || []) : [...(cur.removed || []), f.id],
+         }
+       })
+     }
+
+     const saveForm = async () => {
+       if (!form || busySave || busyFile) return
+       const prompt = String(form.prompt || '').trim()
+       if (!prompt) { say('先粘贴或输入提示词内容'); return }
+       const title = String(form.title || '').trim()
+       const payload = {
+         title,
+         summary: String(form.summary || '').trim(),
+         category: String(form.category || '').trim(),
+         model: String(form.model || '').trim(),
+         prompt,
+         negative: String(form.negative || '').trim(),
+         params: String(form.params || '').trim(),
+         tags: String(form.tags || '').split(/[\s,，、]+/).filter(Boolean),
+         pinned: !!form.pinned,
+         files: (form.files || []).map((f) => f.id),
+       }
+       setBusySave(true)
+       let body = null
+       try {
+         body = form.id
+           ? await run('prompt.update', { id: form.id, ...payload, removeFiles: form.removed || [] })
+           : await run('prompt.add', payload)
+       } finally { setBusySave(false) }
+       if (!writeOk(body)) { say('没存上,表单还留着,再点一次保存'); return }
+       const savedTitle = body && body.result && body.result.title
+       setForm(null)
+       say(form.id ? '已更新提示词' : ('已存入:' + (savedTitle || '跑图工作台')))
+     }
+
+     const seedStarters = async () => {
+       if (busySeed) return
+       setBusySeed(true)
+       try {
+         const body = await run('prompt.seed', {})
+         if (!writeOk(body)) { say('示范模板安装失败,再试一次'); return }
+         const r = body.result || {}
+         say(r.added > 0 ? '已装入 ' + r.added + ' 条常用跑图预设' : '示范预设都已经在库里了')
+       } finally { setBusySeed(false) }
+     }
+
+     const exportPack = async () => {
+       const body = await run('prompt.export', {})
+       if (!body || !body.result) { say('导出失败'); return }
+       try {
+         const blob = new Blob([JSON.stringify(body.result, null, 2)], { type: 'application/json' })
+         const a = document.createElement('a')
+         a.href = URL.createObjectURL(blob)
+         a.download = 'desk-kit-prompts-' + new Date().toISOString().slice(0, 10) + '.json'
+         a.click()
+         setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+         say('已导出 ' + (body.result.prompts || []).length + ' 条提示词')
+       } catch (e) { say('导出失败:' + String((e && e.message) || e)) }
+     }
+
+     const importPackFile = async (file) => {
+       if (!file) return
+       try {
+         const text = await file.text()
+         const pack = JSON.parse(text)
+         const body = await run('prompt.import', { pack })
+         if (!writeOk(body)) { say('导入失败,请确认是提示词包 JSON'); return }
+         const r = body.result || {}
+         say('已导入 ' + (r.added || 0) + ' 条提示词' + (r.skipped ? '(跳过重复 ' + r.skipped + ' 条)' : ''))
+       } catch (e) {
+         say('读文件失败:' + String((e && e.message) || e))
+       }
+     }
+
+     // ---- 回收站 ----
+     if (view === 'trash') {
+       return h(React.Fragment, null, [
+         h('div', { key: 'bar', className: '__dk_toolbar' }, [
+           h('button', { key: 'b', className: '__dk_btn', onClick: () => setView('all') }, [h(Ico, { key: 'i', name: 'chevronLeft', size: 14 }), ' 返回工作台']),
+           h('span', { key: 'h', className: '__dk_hint' }, '删掉的提示词都在这里,可随时恢复'),
+         ]),
+         trashed.length
+           ? trashed.map((p) => h('div', { key: p.id, className: '__dk_item' }, [
+             h('div', { key: 't', className: '__dk_itop' }, [
+               h('div', { key: 'x', className: '__dk_itext' }, p.title),
+               h('div', { key: 'act', className: '__dk_iact' }, [
+                 h('button', { key: 'rs', className: '__dk_mini', title: '恢复', onClick: () => run('prompt.restore', { id: p.id }) }, h(Ico, { name: 'undo', size: 15 })),
+                 h('button', {
+                   key: 'pg', className: '__dk_mini', title: '彻底删除',
+                   onClick: () => { if (window.confirm('彻底删除「' + p.title + '」?不可恢复')) run('prompt.purge', { id: p.id }) },
+                 }, h(Ico, { name: 'x', size: 15 })),
+               ]),
+             ]),
+             p.summary ? h('div', { key: 's', className: '__dk_note', style: { marginTop: '4px' } }, p.summary) : null,
+             h('div', { key: 'm', className: '__dk_imeta' }, [
+               p.category ? h('span', { key: 'c' }, p.category) : null,
+               h('span', { key: 'd' }, '删除于 ' + fmtWhen(p.deletedAt)),
+             ]),
+           ]))
+           : h('div', { key: 'e', className: '__dk_empty' }, [
+             h('div', { key: 't', className: '__dk_emptytitle' }, '提示词回收站是空的'),
+             h('div', { key: 'h', className: '__dk_note' }, '删掉的提示词会先留在这儿,随时能找回。'),
+           ]),
+       ])
+     }
+
+     const formVars = form ? extractPromptVarsClient(form.prompt) : []
+     const autoCat = form && form.prompt && !String(form.category || '').trim() ? inferPromptCategoryClient(form.prompt) : ''
+     const autoTitle = form && form.prompt ? inferPromptTitleClient(form.prompt, form.category || autoCat, form.summary) : ''
+
+     return h(React.Fragment, null, [
+       h(Lightbox, { key: 'light', file: viewing, onClose: () => setViewing(null), notify }),
+       h('input', {
+         key: 'imp', ref: importPicker, type: 'file', accept: '.json,application/json', style: { display: 'none' },
+         onChange: (e) => { importPackFile(e.target.files && e.target.files[0]); e.target.value = '' },
+       }),
+
+       // 顶部极速热搜框:Ctrl+Alt+P 调出直落于此,↑↓选卡,Enter 一键复制
+       h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
+         h('input', {
+           key: 'i', ref: searchRef, className: '__dk_input', type: 'search',
+           'data-dk-prompt-search': '1',
+           placeholder: '搜提示词、分类或风格…',
+           title: '支持中英别名(如 pixel / 像素、poster / 海报);↑↓ 选卡,Enter 一键复制',
+           value: q,
+           onChange: (e) => { setQ(e.target.value); setActiveIdx(0); setKbdNav(!!e.target.value.trim()) },
+           onBlur: () => setKbdNav(false),
+           onKeyDown: (e) => {
+             if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); setActiveIdx(0); setKbdNav(false); return }
+             if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i + 1) % shown.length); return }
+             if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i - 1 + shown.length) % shown.length); return }
+             if (e.key === 'Enter' && shown.length && !form) {
+               e.preventDefault()
+               const target = shown[clampedIdx]
+               if (!target) return
+               const vars = extractPromptVarsClient(target.prompt)
+               const vals = varMap[target.id] || {}
+               const needsFill = vars.some((v) => !v.defaultValue && !String(vals[v.name] || '').trim())
+               if (needsFill && varOpen !== target.id) {
+                 setVarOpen(target.id)
+                 say('请先填一下变量槽,再按 Enter 复制')
+                 return
+               }
+               doCopy(target, 'pos')
+             }
+           },
+         }),
+         q ? h('button', { key: 'x', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => { setQ(''); setKbdNav(false) } }, h(Ico, { name: 'x', size: 14 })) : null,
+       ])),
+
+       // 工具条:单行紧凑布局(克制蓝色预算,只留「新提示词」为主色)
+       h('div', { key: 'bar', className: '__dk_toolbar __dk_ptoolbar' }, [
+         h('button', { key: 'a', className: '__dk_btn p', onClick: () => (form ? cancelForm() : startAdd()) }, [
+           h(Ico, { key: 'i', name: 'plus', size: 14 }), form ? ' 收起' : ' 新提示词',
+         ]),
+         h('button', {
+           key: 'st', type: 'button', className: '__dk_pill',
+           title: sortBy === 'hot' ? '当前按置顶+常用度排序,点一下切到最新' : '当前按最新修改排序,点一下切回最常用',
+           onClick: () => setSortBy((v) => (v === 'hot' ? 'recent' : 'hot')),
+         }, sortBy === 'hot' ? '排序:最常用' : '排序:最新'),
+         isDesktop
+           ? h('button', {
+             key: 'ah', type: 'button', className: '__dk_pill' + (autoHide ? ' on' : ''),
+             title: '复制提示词后自动收起悬浮框,直接回原窗口 Ctrl+V',
+             onClick: () => run('settings.update', { promptAutoHide: !autoHide }),
+           }, [h('span', { key: 'd', className: '__dk_pill_dot' }), autoHide ? '复制即收起' : '保持展开'])
+           : null,
+       ]),
+
+       // 新建 / 编辑 / 克隆表单
+       form ? h('div', {
+         key: 'form',
+         className: '__dk_form' + (dropOver ? ' __dk_drop_on' : ''),
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelForm() } },
+         onPaste: (e) => {
+           const src = clipboardImage(e.clipboardData)
+           if (!src) return
+           e.preventDefault(); e.stopPropagation()
+           addFormPaste(src)
+         },
+         onDragOver: (e) => {
+           if (!filesFromDataTransfer(e.dataTransfer).length) return
+           e.preventDefault(); e.stopPropagation()
+           if (!dropOver) setDropOver(true)
+         },
+         onDragLeave: (e) => {
+           if (dropOver && !e.currentTarget.contains(e.relatedTarget)) setDropOver(false)
+         },
+         onDrop: (e) => {
+           const files = filesFromDataTransfer(e.dataTransfer)
+           setDropOver(false)
+           if (!files.length) return
+           e.preventDefault(); e.stopPropagation()
+           addFormFiles(files)
+         },
+       }, [
+         h('div', { key: 'g', className: '__dk_group' }, [
+           h('div', { key: 'h', className: '__dk_grouph' }, [
+             h('span', { key: 'a' }, form.id ? '编辑提示词' : '先贴提示词内容'),
+             h('span', { key: 'b' }, '标题留空自动提取关键词 · Ctrl+Enter 存'),
+           ]),
+           h('textarea', {
+             key: 'pr', className: '__dk_input __dk_textarea', rows: 5, autoFocus: true,
+             placeholder: '直接粘贴你的跑图提示词正文…\n需要替换主体可写 {{主体:默认值}} · 也可以直接 Ctrl+V 贴一张成图当封面',
+             value: form.prompt,
+             onChange: (e) => setForm((f) => ({ ...f, prompt: e.target.value })),
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+           }),
+           formVars.length
+             ? h('div', { key: 'fv', className: '__dk_hint' }, '已识别动态变量:' + formVars.map((v) => v.name + (v.defaultValue ? '(默认:' + v.defaultValue + ')' : '')).join(' · '))
+             : null,
+           h('div', { key: 'trow', className: '__dk_frow' }, [
+             h('input', {
+               key: 't', className: '__dk_input',
+               placeholder: autoTitle ? '标题(留空自动命名:「' + autoTitle + '」)' : '标题(可选,留空自动从内容提取关键词)',
+               value: form.title,
+               onChange: (e) => setForm((f) => ({ ...f, title: e.target.value })),
+               onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); saveForm() } },
+             }),
+             !String(form.title || '').trim() && autoTitle
+               ? h('button', {
+                 key: 'useauto', type: 'button', className: '__dk_btn',
+                 title: '把自动提炼的关键词填进标题框以便微调',
+                 onClick: () => setForm((f) => ({ ...f, title: autoTitle })),
+               }, '用建议名')
+               : null,
+           ]),
+           h('div', { key: 'cp', className: '__dk_collpick' }, [
+             h('span', { key: 'l', className: '__dk_collpicklabel' }, autoCat ? '分类(自动:' + autoCat + ')' : '分类'),
+             ...catChoices.slice(0, 8).map((name) => h('button', {
+               key: 'c-' + name, type: 'button',
+               className: '__dk_collbtn' + (String(form.category || '').trim() === name ? ' on' : ''),
+               onClick: () => setForm((f) => ({ ...f, category: String(f.category || '').trim() === name ? '' : name })),
+             }, name)),
+           ]),
+           h('div', { key: 'pin', className: '__dk_frow', style: { marginTop: '2px' } }, [
+             h('button', {
+               key: 'more', type: 'button', className: '__dk_chip' + (moreFields ? ' on' : ''),
+               onClick: () => setMoreFields((v) => !v),
+             }, [h(Ico, { key: 'i', name: moreFields ? 'chevronUp' : 'chevronDown', size: 12 }), moreFields ? ' 收起更多' : ' 补充用途 / 负向 / 模型 / 参数']),
+             h('button', {
+               key: 'p', type: 'button', className: '__dk_chip' + (form.pinned ? ' on' : ''),
+               onClick: () => setForm((f) => ({ ...f, pinned: !f.pinned })),
+             }, [h(Ico, { key: 'i', name: 'pin', size: 12 }), form.pinned ? ' 已置顶' : ' 置顶']),
+             h('button', {
+               key: 'af', type: 'button', className: '__dk_btn', disabled: busyFile,
+               title: '上传效果参考图(也可以直接 Ctrl+V 贴图或拖入)',
+               onClick: () => filePicker.current && filePicker.current.click(),
+             }, [h(Ico, { key: 'i', name: 'image', size: 13 }), busyFile ? ' 上传中…' : ' 参考图']),
+           ]),
+           moreFields ? h(React.Fragment, { key: 'ext' }, [
+             h('input', {
+               key: 'sm', className: '__dk_input',
+               placeholder: '一句话用途说明(可选,留空自动截取首行摘要)',
+               value: form.summary,
+               onChange: (e) => setForm((f) => ({ ...f, summary: e.target.value })),
+             }),
+             h('div', { key: 'cm', className: '__dk_frow' }, [
+               h('input', {
+                 key: 'c', className: '__dk_input', placeholder: '自定义分类(留空自动归类)',
+                 value: form.category,
+                 onChange: (e) => setForm((f) => ({ ...f, category: e.target.value })),
+               }),
+               h('input', {
+                 key: 'm', className: '__dk_input', placeholder: '适用模型(如 Flux / NAI V5 / 通用)',
+                 value: form.model,
+                 onChange: (e) => setForm((f) => ({ ...f, model: e.target.value })),
+               }),
+             ]),
+             h('div', { key: 'mp', className: '__dk_collpick' }, [
+               h('span', { key: 'l', className: '__dk_collpicklabel' }, '模型'),
+               ...modelChoices.map((name) => h('button', {
+                 key: 'm-' + name, type: 'button',
+                 className: '__dk_collbtn' + (String(form.model || '').trim() === name ? ' on' : ''),
+                 onClick: () => setForm((f) => ({ ...f, model: name })),
+               }, name)),
+             ]),
+             h('textarea', {
+               key: 'ng', className: '__dk_input __dk_textarea', rows: 2,
+               placeholder: '负向提示词(可选)',
+               value: form.negative,
+               onChange: (e) => setForm((f) => ({ ...f, negative: e.target.value })),
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+             }),
+             h('input', {
+               key: 'pa', className: '__dk_input',
+               placeholder: '常用参数备忘(可选,如 832×1216 · Steps 28 · CFG 5.5)',
+               value: form.params,
+               onChange: (e) => setForm((f) => ({ ...f, params: e.target.value })),
+             }),
+             h('input', {
+               key: 'tg', className: '__dk_input',
+               placeholder: '标签,空格分隔(可选,方便按风格/关键词搜索)',
+               value: form.tags,
+               onChange: (e) => setForm((f) => ({ ...f, tags: e.target.value })),
+             }),
+           ]) : null,
+         ]),
+         h('input', {
+           key: 'fi', ref: filePicker, type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' },
+           onChange: (e) => { addFormFiles(e.target.files); e.target.value = '' },
+         }),
+         ((form.files && form.files.length) || busyFile)
+           ? h('div', { key: 'df', className: '__dk_draftfiles' }, [
+             h(FileGrid, {
+               key: 'g',
+               files: busyFile ? (form.files || []).concat([{ id: '__dk_pbusy', name: '上传中…', uploading: true }]) : (form.files || []),
+               onRemove: (f) => { if (!f.uploading) dropFormFile(f) },
+               onOpen: (f) => { if (!f.uploading) setViewing(f) },
+             }),
+           ])
+           : null,
+         h('div', { key: 'r', className: '__dk_frow' }, [
+           h('button', {
+             key: 's', className: '__dk_btn p',
+             disabled: busySave || busyFile || !String(form.prompt || '').trim(),
+             onClick: saveForm,
+           }, busySave ? '保存中…' : '保存提示词'),
+           h('button', { key: 'c', className: '__dk_btn', onClick: cancelForm }, '取消'),
+         ]),
+       ]) : null,
+
+       // 分类快捷胶囊
+       h('div', { key: 'chips', className: '__dk_groupchips' }, [
+         h('button', { key: 'all', className: '__dk_chip' + (cat === '' ? ' on' : ''), onClick: () => { setCat(''); setActiveIdx(0) } }, '全部 ' + prompts.length),
+         pinnedCount
+           ? h('button', { key: 'pin', className: '__dk_chip' + (cat === '__pinned' ? ' on' : ''), onClick: () => { setCat('__pinned'); setActiveIdx(0) } }, [h(Ico, { key: 'i', name: 'pin', size: 11 }), ' 置顶 ' + pinnedCount])
+           : null,
+         ...categories.map((c) => h('button', {
+           key: c.name, className: '__dk_chip' + (cat === c.name ? ' on' : ''),
+           onClick: () => { setCat(c.name); setActiveIdx(0) },
+         }, c.name + ' ' + c.count)),
+         ungrouped
+           ? h('button', { key: 'none', className: '__dk_chip' + (cat === '\u0000' ? ' on' : ''), onClick: () => { setCat('\u0000'); setActiveIdx(0) } }, '未分类 ' + ungrouped)
+           : null,
+       ]),
+
+       // 提示词卡片列表
+       shown.length
+         ? h('div', { key: 'list', className: '__dk_plist' }, shown.map((p, idx) => {
+           const files = filesOf(p)
+           const cover = files.find((f) => isImage(f)) || null
+           const vars = extractPromptVarsClient(p.prompt)
+           const vals = varMap[p.id] || {}
+           const resolved = renderPromptClient(p.prompt, vals)
+           const isOpen = expanded === p.id
+           const showVars = vars.length > 0 && (varOpen === p.id || isOpen)
+           const isAct = kbdNav && idx === clampedIdx
+           const justCopied = copiedId === p.id + ':pos'
+           const distinctSummary = summaryIsDistinct(p.summary, resolved)
+           const longPrompt = resolved.length > 78 || resolved.includes('\n')
+           return h('div', {
+             key: p.id,
+             className: '__dk_pcard' + (isAct ? ' __dk_pcard--act' : ''),
+             onMouseEnter: () => { setActiveIdx(idx); if (kbdNav) setKbdNav(false) },
+             onDoubleClick: (e) => {
+               const tag = e.target && e.target.tagName
+               if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+               doCopy(p, 'pos')
+             },
+           }, [
+             h('div', { key: 'head', className: '__dk_phead' }, [
+               cover
+                 ? h('button', {
+                   key: 'cov', type: 'button', className: '__dk_pcover',
+                   title: '查看效果参考图', onClick: () => setViewing(cover),
+                 }, h('img', { src: fileUrl(cover.id), alt: p.title, loading: 'lazy' }))
+                 : null,
+               h('div', { key: 'main', className: '__dk_pmain' }, [
+                 h('div', { key: 'tr', className: '__dk_ptitlerow' }, [
+                   p.pinned ? h('span', { key: 'pi', className: '__dk_pinico', title: '已置顶' }, h(Ico, { name: 'pin', size: 12 })) : null,
+                   h('span', { key: 'tt', className: '__dk_ptitle', title: p.title }, ql ? highlight(p.title, ql) : p.title),
+                 ]),
+                 distinctSummary
+                   ? h('div', { key: 'sm', className: '__dk_psummary' }, ql ? highlight(p.summary, ql) : p.summary)
+                   : null,
+                 h('div', { key: 'mt', className: '__dk_pmeta' }, [
+                   p.category ? h('span', { key: 'c', className: '__dk_pcat' }, p.category) : null,
+                   p.model ? h('span', { key: 'm', className: '__dk_pmodel' }, p.model) : null,
+                   vars.length ? h('span', { key: 'v' }, vars.length + ' 变量') : null,
+                   p.uses ? h('span', { key: 'u' }, '用过 ' + p.uses + ' 次') : null,
+                 ]),
+               ]),
+               h('button', {
+                 key: 'cp', type: 'button',
+                 className: '__dk_pcopy' + (justCopied ? ' on' : ''),
+                 title: '一键复制正向提示词(双击卡片也能直接复制)',
+                 onClick: () => doCopy(p, 'pos'),
+               }, [h(Ico, { key: 'i', name: justCopied ? 'check' : 'copy', size: 13 }), justCopied ? ' 已复制' : ' 复制']),
+             ]),
+
+             // 变量快速填空条(不修改原模板,填完直接点复制)
+             showVars
+               ? h('div', { key: 'vars', className: '__dk_pvars' }, vars.map((v) =>
+                 h('label', { key: v.name, className: '__dk_pvar' }, [
+                   h('span', { key: 'l', className: '__dk_pvarl' }, v.name),
+                   h('input', {
+                     key: 'i', className: '__dk_pvari',
+                     placeholder: v.defaultValue ? '默认: ' + v.defaultValue : '输入 ' + v.name + '…',
+                     value: vals[v.name] || '',
+                     onChange: (e) => {
+                       const nextVal = e.target.value
+                       setVarMap((cur) => ({ ...cur, [p.id]: { ...(cur[p.id] || {}), [v.name]: nextVal } }))
+                     },
+                     onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); doCopy(p, 'pos') } },
+                   }),
+                 ])))
+               : null,
+
+             // 正向提示词预览(内层限行、外层留白,绝不把底行汉字截成半截)
+             h('div', {
+               key: 'pv',
+               className: '__dk_ppreview' + (isOpen ? ' __dk_ppreview--open' : ''),
+               title: isOpen ? '点一下收起' : '点一下展开全文 · 双击直接复制',
+               onClick: () => setExpanded(isOpen ? '' : p.id),
+             }, h('div', { className: '__dk_ppreview_t' }, ql ? highlight(resolved, ql) : resolved)),
+
+             isOpen && p.negative
+               ? h('div', { key: 'neg', className: '__dk_pblock' }, [
+                 h('span', { key: 'l', className: '__dk_pblockl' }, '负向'),
+                 h('span', { key: 't', className: '__dk_pblockt' }, p.negative),
+               ])
+               : null,
+             isOpen && p.params
+               ? h('div', { key: 'par', className: '__dk_pblock' }, [
+                 h('span', { key: 'l', className: '__dk_pblockl' }, '参数'),
+                 h('span', { key: 't', className: '__dk_pblockt' }, p.params),
+               ])
+               : null,
+             isOpen && files.length > 1
+               ? h(FileGrid, { key: 'fg', files, onOpen: (f) => setViewing(f) })
+               : null,
+
+             // 底部快捷操作栏
+             h('div', { key: 'act', className: '__dk_pact' }, [
+               longPrompt
+                 ? h('button', {
+                   key: 'ex', type: 'button', className: '__dk_pmini',
+                   onClick: () => setExpanded(isOpen ? '' : p.id),
+                 }, isOpen ? '收起' : '展开全文')
+                 : null,
+               vars.length
+                 ? h('button', {
+                   key: 'vb', type: 'button',
+                   className: '__dk_pmini' + (showVars ? ' on' : ''),
+                   onClick: () => setVarOpen(varOpen === p.id ? '' : p.id),
+                 }, showVars ? '收起变量' : '填变量')
+                 : null,
+               p.negative
+                 ? h('button', {
+                   key: 'nb', type: 'button', className: '__dk_pmini',
+                   title: '复制负向提示词', onClick: () => doCopy(p, 'neg'),
+                 }, copiedId === p.id + ':neg' ? '已复制负向' : '负向')
+                 : null,
+               p.negative
+                 ? h('button', {
+                   key: 'bb', type: 'button', className: '__dk_pmini',
+                   title: '同时复制正+负向提示词', onClick: () => doCopy(p, 'both'),
+                 }, copiedId === p.id + ':both' ? '已复制全套' : '正+负')
+                 : null,
+               p.params
+                 ? h('button', {
+                   key: 'pb', type: 'button', className: '__dk_pmini',
+                   title: '复制参数备忘', onClick: () => doCopy(p, 'params'),
+                 }, copiedId === p.id + ':params' ? '已复制参数' : '参数')
+                 : null,
+               h('span', { key: 'sp', className: '__dk_spacer' }),
+               h('button', {
+                 key: 'pin', type: 'button', className: '__dk_mini' + (p.pinned ? ' on' : ''),
+                 title: p.pinned ? '取消置顶' : '置顶常用', 'aria-label': '置顶',
+                 onClick: () => run('prompt.update', { id: p.id, pinned: !p.pinned }),
+               }, h(Ico, { name: 'pin', size: 13 })),
+               h('button', {
+                 key: 'cl', type: 'button', className: '__dk_pmini',
+                 title: '基于此条克隆一个新变体',
+                 onClick: () => clonePrompt(p),
+               }, '变体'),
+               h('button', {
+                 key: 'ed', type: 'button', className: '__dk_mini',
+                 title: '编辑', 'aria-label': '编辑',
+                 onClick: () => startEdit(p),
+               }, h(Ico, { name: 'edit', size: 13 })),
+               h('button', {
+                 key: 'dl', type: 'button', className: '__dk_mini __dk_mini--danger',
+                 title: '移入回收站', 'aria-label': '移入回收站',
+                 onClick: async () => {
+                   const body = await run('prompt.delete', { id: p.id })
+                   if (!writeOk(body)) { say('没删掉,这条还在'); return }
+                   say('已移入回收站', { action: 'prompt.restore', payload: { id: p.id } })
+                 },
+               }, h(Ico, { name: 'trash', size: 13 })),
+             ]),
+           ])
+         }))
+         : h('div', { key: 'e', className: '__dk_empty' }, [
+           h('div', { key: 't', className: '__dk_emptytitle' }, ql ? '没找到匹配的提示词' : (prompts.length ? '这个分类下还没有提示词' : '跑图提示词工作台还是空的')),
+           h('div', { key: 'h', className: '__dk_note' }, ql
+             ? '换个关键词试试(支持中英别名,如「像素 / pixel」「海报 / poster」)。'
+             : (prompts.length
+               ? '点「新提示词」加一条,或者切换上面的分类查看。'
+               : '把高频的像素化、海报设计、立绘、重绘提示词存进来;热键 Ctrl+Alt+P 随手调出,Enter 一键复制。')),
+           !form ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+             ql
+               ? h('button', { key: 'rs', className: '__dk_btn', onClick: () => setQ('') }, '清空搜索')
+               : h('button', { key: 'nw', className: '__dk_btn p', onClick: () => startAdd() }, '新建提示词'),
+             !prompts.length
+               ? h('button', { key: 'sd', className: '__dk_btn', disabled: busySeed, onClick: seedStarters }, busySeed ? '装入中…' : '装 4 条示范预设')
+               : null,
+           ]) : null,
+         ]),
+
+       // 页脚:提示词包导出 / 导入 / 回收站
+       h('div', { key: 'foot', className: '__dk_foot' }, [
+         prompts.length
+           ? h('button', { key: 'ex', type: 'button', className: '__dk_chip', onClick: exportPack }, [h(Ico, { key: 'i', name: 'download', size: 12 }), ' 导出词包'])
+           : null,
+         h('button', { key: 'im', type: 'button', className: '__dk_chip', onClick: () => importPicker.current && importPicker.current.click() }, '导入词包'),
+         h('span', { key: 'sp', className: '__dk_spacer' }),
+         h('button', { key: 'tr', type: 'button', className: '__dk_chip', onClick: () => setView('trash') }, '回收站 (' + (state && state.promptCounts ? state.promptCounts.trash : trashed.length) + ')'),
+       ]),
+     ])
+   }
    // ---------------------------------------------------------------- 主体
    const TITLES = { home: '随手台', links: '网页', reminders: '提醒', notes: '便签 / 合集', vault: '保险库', settings: '设置' }
 
@@ -4550,6 +5540,7 @@ window.__ModuleLoader__.load({
      const fabEl = useRef(null)
      const panelEl = useRef(null)
      const [page, setPage] = useState('home')
+     const [mode, setMode] = useState('daily')
      const [dir, setDir] = useState('left')
      const [seq, setSeq] = useState(0)
      const [state, setState] = useState(null)
@@ -4687,6 +5678,13 @@ window.__ModuleLoader__.load({
       }
     }, [intake, saveMetas, showReply])
      const go = useCallback((next, opts) => {
+       if (next === 'prompts') {
+         setMode('prompts')
+         setFocus(opts || { focusSearch: true, at: Date.now() })
+         setSeq((s) => s + 1)
+         return
+       }
+       setMode('daily')
        setDir(ORDER.indexOf(next) >= ORDER.indexOf(page) ? 'left' : 'right')
        setPage(next)
        setFocus(opts || null)
@@ -4897,6 +5895,7 @@ window.__ModuleLoader__.load({
      const lv = LEVELS[page] || LEVELS.home
      const body = (() => {
        const notify = showReply
+       if (mode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
@@ -4934,20 +5933,27 @@ window.__ModuleLoader__.load({
            h('div', { key: 'h', className: '__dk_head' }, [
              h('div', { key: 't', className: '__dk_titlewrap' }, [
                h('div', { key: 'tt', className: '__dk_title' }, [
-                 TITLES[page] || '随手台',
-                 // 只显示中文档位名:「L3 备查」对头一天用的人只是三个字 + 一个数字要他去猜。
-                 // 代号留在 tooltip 里,想深究的人一样查得到。
-                 h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
-                   h('i', { key: 'i' }), lv.name,
-                 ]),
+                 mode === 'prompts' ? '跑图工作台' : (TITLES[page] || '随手台'),
+                 mode === 'prompts'
+                   ? h('span', { key: 'l', className: '__dk_lvl' }, '工作模式')
+                   : h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
+                     h('i', { key: 'i' }), lv.name,
+                   ]),
                ]),
                // 标题下面一条轻量状态:日期 + 待办,不用切到首页也知道今天有没有事
                h('div', { key: 'st', className: '__dk_subtitle' },
-                 fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办')),
+                 mode === 'prompts'
+                   ? ((state.prompts || []).length + ' 条跑图提示词预设')
+                   : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办'))),
              ]),
              h('div', { key: 'act', className: '__dk_headact' }, [
                h('button', {
-                 key: 's', className: '__dk_icobtn' + (page === 'settings' ? ' on' : ''), title: '设置',
+                 key: 'pr', className: '__dk_icobtn' + (mode === 'prompts' ? ' on' : ''),
+                 title: mode === 'prompts' ? '切回日常模式' : '切到跑图提示词工作模式',
+                 onClick: () => setMode((m) => (m === 'prompts' ? 'daily' : 'prompts')),
+               }, h(Ico, { name: 'sparkles', size: 16 })),
+               h('button', {
+                 key: 's', className: '__dk_icobtn' + (mode === 'daily' && page === 'settings' ? ' on' : ''), title: '设置',
                  onClick: () => go('settings'),
                }, h(Ico, { name: 'gear', size: 16 })),
                h('button', { key: 'x', className: '__dk_icobtn', title: '关闭 (Esc)', onClick: () => setOpen(false) }, h(Ico, { name: 'x', size: 17 })),
@@ -5025,10 +6031,20 @@ window.__ModuleLoader__.load({
      return h(Ico, { name: 'clipboard', size: size || 16 })
    }
 
+   const LS_MODE = 'desk-kit.mode'
+   const PROMPT_EVENT = 'desk-kit:prompts'
+   function readSavedMode() {
+     try { return window.localStorage.getItem(LS_MODE) === 'prompts' ? 'prompts' : 'daily' } catch { return 'daily' }
+   }
+   function writeSavedMode(mode) {
+     try { window.localStorage.setItem(LS_MODE, mode === 'prompts' ? 'prompts' : 'daily') } catch { /* 隐私模式忽略 */ }
+   }
+
    function SidebarPage({ visible, bridge }) {
      // 先用上次的快照画一帧,再在后台对一次;失败也不会退回空白
      const [state, setState] = useState(() => readSnapCache())
      const [err, setErr] = useState('')
+     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'prompts'
      const [page, setPage] = useState('home')
      const [seq, setSeq] = useState(0)
      const [focus, setFocus] = useState(null)
@@ -5038,6 +6054,19 @@ window.__ModuleLoader__.load({
      const timer = useRef(null)
      const timerOut = useRef(null)
      const capToken = useRef('')
+
+     const switchMode = useCallback((nextMode, nextFocus) => {
+       const m = nextMode === 'prompts' ? 'prompts' : 'daily'
+       setMode(m)
+       writeSavedMode(m)
+       if (nextFocus !== undefined) setFocus(nextFocus)
+       setSeq((s) => s + 1)
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.setMode === 'function') {
+           window.__DK_DESKTOP__.setMode(m)
+         }
+       } catch { /* 非桌面壳忽略 */ }
+     }, [])
 
      const load = useCallback(async () => {
        try {
@@ -5080,7 +6109,45 @@ window.__ModuleLoader__.load({
        }, life)
      }, [])
 
-     const go = useCallback((next, opts) => { setPage(next); setFocus(opts || null); setSeq((s) => s + 1) }, [])
+     const go = useCallback((next, opts) => {
+       if (next === 'prompts') {
+         switchMode('prompts', opts || { focusSearch: true, at: Date.now() })
+         return
+       }
+       setMode('daily')
+       writeSavedMode('daily')
+       setPage(next)
+       setFocus(opts || null)
+       setSeq((s) => s + 1)
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.setMode === 'function') {
+           window.__DK_DESKTOP__.setMode('daily')
+         }
+       } catch { /* 非桌面壳忽略 */ }
+     }, [switchMode])
+
+     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进跑图工作台并聚焦搜索框
+     useEffect(() => {
+       const onPrompts = (e) => {
+         const d = (e && e.detail) || {}
+         if (d.mode === 'daily') {
+           switchMode('daily', null)
+           return
+         }
+         switchMode('prompts', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', at: Date.now() })
+       }
+       window.addEventListener(PROMPT_EVENT, onPrompts)
+       return () => window.removeEventListener(PROMPT_EVENT, onPrompts)
+     }, [switchMode])
+
+     const onPromptCopied = useCallback(({ autoHide }) => {
+       if (!autoHide) return
+       try {
+         if (typeof window !== 'undefined' && window.__DK_DESKTOP__ && typeof window.__DK_DESKTOP__.hidePanel === 'function') {
+           setTimeout(() => { try { window.__DK_DESKTOP__.hidePanel() } catch {} }, 220)
+         }
+       } catch { /* ignore */ }
+     }, [])
 
      // 深链 ?dk=capture:已挂载的侧栏页直接落到首页输入框(浮标那份监听会跳过侧栏)
      useEffect(() => {
@@ -5163,8 +6230,8 @@ window.__ModuleLoader__.load({
      }, [intake, run, showReply])
 
      return h(SidebarView, {
-       state, page, seq, reply, err, run, bridge, onRetry: load,
-       focus, onGo: go, onCaptureDone, onCaptureFail, onLink,
+       state, mode, onMode: switchMode, page, seq, reply, err, run, bridge, onRetry: load,
+       focus, onGo: go, onCaptureDone, onCaptureFail, onLink, onPromptCopied,
        onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
@@ -5174,9 +6241,10 @@ window.__ModuleLoader__.load({
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
+   function SidebarView({ state, mode, onMode, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
+     const activeMode = mode === 'prompts' ? 'prompts' : 'daily'
      if (!state) {
        return h('div', { className: '__dk_sp' }, [
          h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h('div', { className: '__dk_hint' }, '正在读取…')),
@@ -5184,8 +6252,11 @@ window.__ModuleLoader__.load({
      }
 
      const due = dueCount(state)
+     const promptTotal = (state.prompts || []).length
+     const promptCatCount = (state.promptCategories && state.promptCategories.categories ? state.promptCategories.categories.length : 0)
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
+       if (activeMode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
@@ -5203,12 +6274,31 @@ window.__ModuleLoader__.load({
      }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
 
      return h('div', { className: '__dk_sp' }, [
-       h('div', { key: 'head', className: '__dk_sphead' }, [
-         h('div', { key: 't', className: '__dk_sptitle' }, '随手台'),
-         h('div', { key: 'v', className: '__dk_note', title: 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
-           fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办')),
+       h('div', { key: 'chrome', className: '__dk_spchrome' }, [
+         h('div', { key: 'head', className: '__dk_sphead' }, [
+           h('div', { key: 'tl', className: '__dk_sphead_l' }, [
+             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'prompts' ? '跑图工作台' : '随手台'),
+             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'prompts' ? '桌面热键 Ctrl+Alt+P 直达此处;空白处 Ctrl+V 直接粘贴新建' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
+               activeMode === 'prompts'
+                 ? (promptTotal ? promptTotal + ' 条预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建')
+                 : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))),
+           ]),
+           h('div', { key: 'md', className: '__dk_modebar', role: 'tablist', 'aria-label': '工作模式切换' }, [
+             h('button', {
+               key: 'd', type: 'button', role: 'tab', 'aria-selected': activeMode === 'daily',
+               className: '__dk_modebtn' + (activeMode === 'daily' ? ' on' : ''),
+               onClick: () => (onMode ? onMode('daily', null) : onGo && onGo('home')),
+             }, '日常'),
+             h('button', {
+               key: 'p', type: 'button', role: 'tab', 'aria-selected': activeMode === 'prompts',
+               className: '__dk_modebtn' + (activeMode === 'prompts' ? ' on' : ''),
+               title: '切换到跑图提示词工作模式 (Ctrl+Alt+P)',
+               onClick: () => (onMode ? onMode('prompts', { focusSearch: true, at: Date.now() }) : onGo && onGo('prompts')),
+             }, '跑图'),
+           ]),
+         ]),
+         activeMode === 'daily' ? h('div', { key: 'nav', className: '__dk_spnav' }, tabs) : null,
        ]),
-       h('div', { key: 'nav', className: '__dk_spnav' }, tabs),
        h('div', {
          key: 'body', className: '__dk_spbody',
          onPaste: onIntakePaste ? (e) => {
@@ -5455,7 +6545,8 @@ window.__ModuleLoader__.load({
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
+     extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,
      SidebarPage, SidebarView, SidebarIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,

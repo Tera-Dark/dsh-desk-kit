@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto'
 import { notes, inferShelf } from './domains/notes.js'
 import { reminders } from './domains/reminders.js'
 import { links, normalizeUrl, normalizeGroup, normalizeCollection } from './domains/links.js'
+import { prompts } from './domains/prompts.js'
 import { vault } from './domains/vault.js'
 import { files } from './domains/files.js'
 import { backup } from './backup.js'
@@ -168,6 +169,7 @@ export class DeskStore {
       notes: [],
       reminders: [],
       links: [],
+      prompts: [],
       files: [],
       alerts: [],
       // 转存台账:同一条记录重复点击转存时复用上一次的结果,不再重复创建
@@ -215,6 +217,7 @@ export class DeskStore {
       notes,
       reminders,
       links: Array.isArray(raw.links) ? raw.links : [],
+      prompts: Array.isArray(raw.prompts) ? raw.prompts : [],
       files: Array.isArray(raw.files) ? raw.files : [],
       alerts: Array.isArray(raw.alerts) ? raw.alerts : [],
       moves: raw.moves && typeof raw.moves === 'object' && !Array.isArray(raw.moves) ? raw.moves : {},
@@ -249,7 +252,7 @@ export class DeskStore {
 // ---------------- 域方法挂载 ----------------
 // 用 mixin 而不是重写:方法还是那些方法,this.data / this.save() 一个字没变,
 // 只是搬家到 domains/ 与各功能模块。store.js 只剩装配、持久化和数据模型。
-Object.assign(DeskStore.prototype, notes, reminders, links, vault, files, backup, search, maintenance, snapshotDomain)
+Object.assign(DeskStore.prototype, notes, reminders, links, prompts, vault, files, backup, search, maintenance, snapshotDomain)
 // 静态方法的搬家:字节格式化给 index.js 的回执用;分拣规则保持 DeskStore.inferShelf。
 DeskStore.humanBytes = humanBytes
 DeskStore.inferShelf = inferShelf

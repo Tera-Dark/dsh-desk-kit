@@ -18,6 +18,8 @@ import {
   snapBall,
   ballBoundsForState,
   hitRectForBall,
+  hitZoneForBall,
+  ballGlideDuration,
   panelBoundsForBall,
   alertBoundsForArea,
 } from './desktop/geometry.js'
@@ -113,6 +115,43 @@ test('hitRectForBall 贴边收纳后交互区精确紧贴屏边(20×52),透明�
 
   const poppedHit = hitRectForBall(rightWin, 'right', false)
   assert.ok(poppedHit.width >= BALL_SIZE && poppedHit.width < BALL_WIN)
+})
+
+test('hitZoneForBall 贴边容错紧贴屏边(22×64),悬停态扩大留驻滞回区防误退', () => {
+  const rightWin = alignToEdge(0, 400, 'right', AREA)
+  const rightTuck = hitZoneForBall(rightWin, 'right', true, false)
+  assert.equal(rightTuck.width, TUCK_PEEK + 2)
+  assert.equal(rightTuck.height, TUCK_LEN + 12)
+  assert.equal(rightTuck.x + rightTuck.width, AREA.x + AREA.width, '右侧贴边容错仍零缝紧贴屏边')
+
+  const leftWin = alignToEdge(0, 400, 'left', AREA)
+  const leftTuck = hitZoneForBall(leftWin, 'left', true, false)
+  assert.equal(leftTuck.x, AREA.x, '左侧贴边容错紧贴左屏边')
+  assert.equal(leftTuck.height, TUCK_LEN + 12)
+
+  const topWin = alignToEdge(500, 0, 'top', AREA)
+  const topTuck = hitZoneForBall(topWin, 'top', true, false)
+  assert.equal(topTuck.y, AREA.y)
+  assert.equal(topTuck.width, TUCK_LEN + 12)
+
+  const bottomWin = alignToEdge(500, 900, 'bottom', AREA)
+  const bottomTuck = hitZoneForBall(bottomWin, 'bottom', true, false)
+  assert.equal(bottomTuck.y + bottomTuck.height, AREA.y + AREA.height)
+  assert.equal(bottomTuck.width, TUCK_LEN + 12)
+
+  const rest = hitZoneForBall(rightWin, 'right', false, false)
+  const hover = hitZoneForBall(rightWin, 'right', false, true)
+  assert.ok(hover.width > rest.width && hover.width <= BALL_WIN, '悬停滞回包络更大且不超过窗口尺寸')
+  assert.ok(hover.height > rest.height && hover.height <= BALL_WIN)
+})
+
+test('ballGlideDuration 按滑动距离自适应(130ms~280ms)', () => {
+  const tiny = ballGlideDuration({ x: 100, y: 100 }, { x: 108, y: 100 })
+  const mid = ballGlideDuration({ x: 100, y: 100 }, { x: 340, y: 180 })
+  const far = ballGlideDuration({ x: 0, y: 0 }, { x: 1400, y: 600 })
+  assert.equal(tiny, 130)
+  assert.ok(mid > tiny && mid < far)
+  assert.equal(far, 280)
 })
 
 test('snapBall 与 panelBoundsForBall 兼容停靠态、自由悬浮态与副屏', () => {

@@ -1231,3 +1231,95 @@ test('网页收藏:按功能自动分类与批量智能整理', () => {
   assert.equal(l1.group, '开发代码')
   assert.equal(l2.group, '设计素材')
 })
+
+test('跑图提示词工作台:增改查删、变量槽位、参考图防误清、常用度、词包导入导出与全库搜索', async () => {
+  const { extractPromptVars, renderPromptTemplate } = await import('./domains/prompts.js')
+  const s = fresh()
+
+  // 变量提取与渲染(不污染原模板)
+  const tpl = 'Convert {{主体:a cat}} into {{风格}} style, keep {{主体:a cat}} crisp.'
+  assert.deepEqual(extractPromptVars(tpl), [
+    { name: '主体', defaultValue: 'a cat' },
+    { name: '风格', defaultValue: '' },
+  ])
+  assert.equal(renderPromptTemplate(tpl, { 风格: '16-bit pixel' }), 'Convert a cat into 16-bit pixel style, keep a cat crisp.')
+  assert.equal(renderPromptTemplate(tpl, { 主体: 'cyber fox', 风格: '16-bit pixel' }), 'Convert cyber fox into 16-bit pixel style, keep cyber fox crisp.')
+
+  // 新建自动归类 + 参考图挂载(不被孤儿清理误删)
+  const img = s.addFile({ buffer: PNG1, name: 'pixel-sample.png', mime: 'image/png' })
+  const p1 = s.addPrompt({
+    title: '标准像素化',
+    summary: '一键转成干净 16-bit 像素画',
+    prompt: 'Convert {{主体:a cat}} into crisp 16-bit pixel art',
+    negative: 'blurry, anti-aliasing',
+    params: '1:1 · 无模糊',
+    model: '通用',
+    files: [img.id],
+  })
+  assert.equal(p1.category, '像素化')
+  assert.deepEqual(p1.files, [img.id])
+  assert.equal(s.sweepFiles(Date.now() + 48 * 3600 * 1000), 0, '提示词名下的参考图不能被当孤儿清掉')
+
+  const p2 = s.addPrompt({
+    title: '商业标准海报设计',
+    summary: '瑞士网格留白排版',
+    prompt: 'Swiss grid editorial poster for {{主题:design show}}',
+    model: 'Flux',
+  })
+  assert.equal(p2.category, '海报设计')
+
+  // 使用次数驱动常用度排序
+  s.usePrompt(p1.id)
+  s.usePrompt(p1.id)
+  const list = s.listPrompts()
+  assert.equal(list[0].id, p1.id, '常用次数多的排前面')
+  assert.equal(list[0].uses, 2)
+
+  // 中英别名全库搜索
+  const found = s.searchAll('pixel')
+  assert.ok(found.hits.some((h) => h.kind === 'prompt' && h.id === p1.id), '搜 pixel 能命中像素化提示词')
+
+  // 软删 / 恢复 / 导出导入提示词包 / 示范预设幂等
+  s.deletePrompt(p2.id)
+  assert.equal(s.promptCounts().trash, 1)
+  s.restorePrompt(p2.id)
+  assert.equal(s.promptCounts().active, 2)
+
+  const pack = s.exportPromptPack()
+  const s2 = fresh()
+  const imp1 = s2.importPromptPack(pack)
+  assert.equal(imp1.added, 2)
+  const imp2 = s2.importPromptPack(pack)
+  assert.equal(imp2.added, 0)
+  assert.equal(imp2.skipped, 2)
+
+  const seed1 = s2.seedStarterPrompts()
+  assert.equal(seed1.added, 4)
+  const seed2 = s2.seedStarterPrompts()
+  assert.equal(seed2.added, 0, '重复安装示范预设幂等不翻倍')
+
+  // 整库备份往返保留 prompts
+  const backup = JSON.parse(JSON.stringify(s.exportAll()))
+  const s3 = fresh()
+  const rep = s3.importBackup(backup, { mode: 'merge' })
+  assert.equal(rep.added.prompts, 2)
+  assert.equal(s3.listPrompts().length, 2)
+
+  // 彻底删除连带清掉参考图
+  s.purgePrompt(p1.id)
+  assert.equal(s.data.files.some((f) => f.id === img.id), false)
+
+  // 只粘贴正文不写标题:自动提炼关键词当标题并自动补摘要
+  const auto1 = s.addPrompt({
+    prompt: 'Convert {{主体:a cat}} into authentic 16-bit pixel art game sprite, strict uniform grid, zero anti-aliasing',
+  })
+  assert.ok(auto1.title.includes('像素化'), '英文像素提示词应自动提炼像素化关键词: ' + auto1.title)
+  assert.equal(auto1.category, '像素化')
+  assert.ok(auto1.summary.length > 0, '留空摘要应自动生成短摘要')
+
+  const auto2 = s.addPrompt({
+    prompt: '帮我生成一张瑞士网格排版极简商业海报设计，主视觉突出，留白呼吸感强',
+  })
+  assert.ok(auto2.title.includes('海报') || auto2.title.includes('网格'), '中文海报提示词应自动提炼核心关键词: ' + auto2.title)
+  assert.equal(auto2.category, '海报设计')
+})

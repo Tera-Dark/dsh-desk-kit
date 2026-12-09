@@ -164,6 +164,7 @@ async function getStandaloneBackend() {
     floatFab: { type: 'boolean' },
     fabAutoHide: { type: 'boolean' },
     desktopBall: { type: 'boolean' },
+    promptAutoHide: { type: 'boolean' },
     classifyProvider: { type: 'string', max: 200 },
     classifyModel: { type: 'string', max: 200 },
     trashKeepDays: { type: 'int', min: 0, max: 3650, round: true },
@@ -262,6 +263,15 @@ async function getStandaloneBackend() {
       case 'link.purge': return store.purgeLink(payload.id)
       case 'link.touch': return store.touchLink(payload.id)
       case 'link.autoGroup': return store.autoGroupLinks()
+      case 'prompt.add': return store.addPrompt(payload)
+      case 'prompt.update': return store.updatePrompt(payload.id, payload)
+      case 'prompt.use': return store.usePrompt(payload.id)
+      case 'prompt.delete': return store.deletePrompt(payload.id)
+      case 'prompt.restore': return store.restorePrompt(payload.id)
+      case 'prompt.purge': return store.purgePrompt(payload.id)
+      case 'prompt.seed': return store.seedStarterPrompts()
+      case 'prompt.export': return store.exportPromptPack()
+      case 'prompt.import': return store.importPromptPack(payload.pack || payload)
       case 'item.convert': {
         const r = store.convertItem(payload.kind, payload.id, payload.to)
         const NAME = { note: '便签', link: '网页', secret: '保险库', reminder: '提醒' }
@@ -651,7 +661,8 @@ app.whenReady().then(async () => {
   await startHttpServer()
 
   const primaryArea = () => screen.getPrimaryDisplay().workArea
-  let cfg = { autoHide: true, theme: 'system', pinned: false, ...loadConfig() }
+  let cfg = { autoHide: true, theme: 'system', pinned: false, mode: 'daily', ...loadConfig() }
+  if (cfg.mode !== 'prompts') cfg.mode = 'daily'
   if (!Number.isFinite(cfg.x) || !Number.isFinite(cfg.y)) {
     const d = geom.defaultBallState(primaryArea())
     cfg.edge = d.edge; cfg.x = d.x; cfg.y = d.y
@@ -777,6 +788,7 @@ app.whenReady().then(async () => {
         hovering,
         magnetEdge,
         dockAt,
+        mode: cfg.mode === 'prompts' ? 'prompts' : 'daily',
       })
     }
   }
@@ -814,8 +826,8 @@ app.whenReady().then(async () => {
     } catch { return primaryArea() }
   }
 
-  // 顺滑临界阻尼缓动(无过冲回弹,严格落到目标坐标)
-  const animateBallTo = (target, durationMs = 210) => {
+  // 顺滑临界阻尼缓动(距离自适应时长 + 83Hz 四次方缓出,短距利落、长距顺滑、零过冲回弹)
+  const animateBallTo = (target, durationMs) => {
     if (animTimer) { clearInterval(animTimer); animTimer = null }
     if (ballWin.isDestroyed()) return
     const sx = ballPos.x
@@ -826,17 +838,18 @@ app.whenReady().then(async () => {
       placeBall(target.x, target.y)
       return
     }
+    const dur = Number.isFinite(durationMs) ? durationMs : geom.ballGlideDuration({ x: sx, y: sy }, target)
     const startAt = Date.now()
     animTimer = setInterval(() => {
       if (ballWin.isDestroyed() || dragging) { clearInterval(animTimer); animTimer = null; return }
-      const p = Math.min(1, (Date.now() - startAt) / durationMs)
-      const ease = 1 - Math.pow(1 - p, 3)
+      const p = Math.min(1, (Date.now() - startAt) / dur)
+      const ease = 1 - Math.pow(1 - p, 4)
       placeBall(sx + dx * ease, sy + dy * ease)
       if (p >= 1) {
         clearInterval(animTimer)
         animTimer = null
       }
-    }, 16)
+    }, 12)
   }
 
   const clearTuckTimer = () => {
@@ -863,17 +876,26 @@ app.whenReady().then(async () => {
     }, delayMs)
   }
 
-  const openPanel = () => {
+  let panelReady = Promise.resolve()
+
+  const openPanel = async (opts = {}) => {
     clearTuckTimer()
     clearWakeTimer()
     setTucked(false)
+    if (opts && (opts.mode === 'prompts' || opts.mode === 'daily') && cfg.mode !== opts.mode) {
+      cfg.mode = opts.mode
+      saveConfig(cfg)
+    }
+    const targetMode = (opts && opts.mode) || cfg.mode || 'daily'
+    try { await panelReady } catch {}
+    if (panelWin.isDestroyed()) return
     const pb = geom.panelBoundsForBall(ballBounds, cfg.edge, currentArea())
     panelWin.setBounds(pb)
+    panelWin.webContents.send('dk:theme', { dark: isDark(), pinned: !!cfg.pinned })
+    panelWin.webContents.send('dk:panel-focus', { at: Date.now(), mode: targetMode })
     panelWin.show()
     panelWin.focus()
     try { panelWin.setAlwaysOnTop(true, 'screen-saver'); panelWin.setSkipTaskbar(true) } catch {}
-    panelWin.webContents.send('dk:theme', { dark: isDark(), pinned: !!cfg.pinned })
-    panelWin.webContents.send('dk:panel-focus', { at: Date.now() })
     pushBallUi()
   }
 
@@ -888,19 +910,24 @@ app.whenReady().then(async () => {
     else openPanel()
   }
 
-  // 光标精准探测泵(自适应节频):
+  const togglePromptPanel = () => {
+    if (panelWin.isVisible() && cfg.mode === 'prompts') hidePanel()
+    else openPanel({ mode: 'prompts' })
+  }
+
+  // 光标精准探测泵(双层滞回 + 邻近预加速 + 低功耗自适应节频):
   // 1) 透明余量区域点击穿透(不挡滚动条/窗口关闭键);
-  // 2) 贴边收纳态需悬停 110ms 防误触滑过,停留后丝滑在窗内展成满圆;
-  // 3) 仅停靠在屏边时才自动收纳,自由悬浮态稳稳留在桌面;
-  // 4) 光标静止 >1.2s 且未悬停时自动从 50ms 降频至 130ms,一动即刻切回 50ms,降低后台常驻 CPU 唤醒。
+  // 2) 使用 hitZoneForBall 双层滞回包络:贴边态沿边 ±6px 易抓,展开态悬停防抖不闪退;
+  // 3) 光标距球 <=140px 自动提速至 28ms 预热,贴边仅 55ms 极速唤醒;远离且静止时降频至 80ms 省电。
   let lastCursorX = -99999
   let lastCursorY = -99999
   let lastCursorMoveAt = Date.now()
   const pollCursor = () => {
     if (ballWin.isDestroyed()) return
-    let nextMs = 50
+    let nextMs = 45
     if (dragging || menuOpen) {
       setBallIgnore(false)
+      nextMs = 24
     } else {
       let pt
       try { pt = screen.getCursorScreenPoint() } catch { pt = null }
@@ -909,7 +936,7 @@ app.whenReady().then(async () => {
         if (pt.x !== lastCursorX || pt.y !== lastCursorY) {
           lastCursorX = pt.x; lastCursorY = pt.y; lastCursorMoveAt = nowMs
         }
-        const hr = geom.hitRectForBall(ballPos, cfg.edge, tucked)
+        const hr = geom.hitZoneForBall(ballPos, cfg.edge, tucked, hovering)
         const inside = pt.x >= hr.x && pt.x <= hr.x + hr.width && pt.y >= hr.y && pt.y <= hr.y + hr.height
         setBallIgnore(!inside)
 
@@ -918,19 +945,22 @@ app.whenReady().then(async () => {
           pushBallUi()
         }
         if (inside) {
+          nextMs = 24
           clearTuckTimer()
           if (tucked && !wakeTimer) {
             wakeTimer = setTimeout(() => {
               wakeTimer = null
               if (hovering && tucked && !dragging) setTucked(false)
-            }, 110)
+            }, 55)
           }
         } else {
           clearWakeTimer()
           if (!tucked && cfg.edge && cfg.autoHide && !panelWin.isVisible() && !tuckTimer) {
             scheduleTuck(2000)
           }
-          if (nowMs - lastCursorMoveAt > 1200) nextMs = 130
+          const nearDist = Math.hypot(pt.x - (ballPos.x + geom.BALL_WIN / 2), pt.y - (ballPos.y + geom.BALL_WIN / 2))
+          if (nearDist <= 140) nextMs = 28
+          else if (nowMs - lastCursorMoveAt > 1200) nextMs = 80
         }
       }
     }
@@ -1036,7 +1066,7 @@ app.whenReady().then(async () => {
     cfg.edge = dropped.edge; cfg.x = dropped.x; cfg.y = dropped.y
     saveConfig(cfg)
     if (dropped.edge) dockAt = Date.now()
-    animateBallTo({ x: dropped.x, y: dropped.y }, dropped.edge ? 190 : 220)
+    animateBallTo({ x: dropped.x, y: dropped.y })
     pushBallUi()
     if (panelWin.isVisible()) {
       panelWin.setBounds(geom.panelBoundsForBall({ x: dropped.x, y: dropped.y, width: geom.BALL_WIN, height: geom.BALL_WIN }, cfg.edge, area))
@@ -1057,7 +1087,9 @@ app.whenReady().then(async () => {
   }
 
   const buildMenu = () => Menu.buildFromTemplate([
-    { label: '速记 / 打开随手台 (Ctrl+Alt+K)', click: () => openPanel() },
+    { label: '热调出 · 跑图提示词工作台 (Ctrl+Alt+P)', click: () => openPanel({ mode: 'prompts' }) },
+    { label: '日常随手台 / 速记 (Ctrl+Alt+K)', click: () => openPanel({ mode: 'daily' }) },
+    { type: 'separator' },
     {
       label: '靠边自动贴合隐藏',
       type: 'checkbox',
@@ -1117,6 +1149,15 @@ app.whenReady().then(async () => {
       },
     })
   })
+  ipcMain.on('dk:ball-prompts', () => togglePromptPanel())
+  ipcMain.on('dk:mode-set', (_e, m) => {
+    const next = m === 'prompts' ? 'prompts' : 'daily'
+    if (cfg.mode !== next) {
+      cfg.mode = next
+      saveConfig(cfg)
+      pushBallUi()
+    }
+  })
   ipcMain.on('dk:panel-toggle', () => togglePanel())
   ipcMain.on('dk:panel-hide', () => hidePanel())
   ipcMain.handle('dk:panel-pin-toggle', () => {
@@ -1154,22 +1195,26 @@ app.whenReady().then(async () => {
   try {
     globalShortcut.register('CommandOrControl+Alt+K', () => togglePanel())
   } catch {}
+  try {
+    globalShortcut.register('CommandOrControl+Alt+P', () => togglePromptPanel())
+  } catch {}
 
   const base = 'http://127.0.0.1:' + serverPort
-  await Promise.all([
-    ballWin.loadURL(base + '/ball.html'),
-    panelWin.loadURL(base + '/panel.html'),
-    alertWin.loadURL(base + '/alert.html'),
-  ])
-
+  // 两阶段渐进启动:先加载 10KB 轻量的悬浮球并立刻上屏(<80ms),后台并发预热 React 面板与告警窗,
+  // 彻底消除「等 React 编完才看见悬浮球」的启动卡顿。
+  await ballWin.loadURL(base + '/ball.html')
   ballWin.showInactive()
   placeBall(ballPos.x, ballPos.y)
   try { ballWin.setAlwaysOnTop(true, 'screen-saver'); ballWin.setSkipTaskbar(true) } catch {}
+  pushBallUi()
 
-  // 拉取首帧状态并驱动定时提醒检查(独立模式下自己 tick;桥接模式由宿主定时推)
-  await apiState().catch(() => {})
+  panelReady = panelWin.loadURL(base + '/panel.html').catch(() => {})
+  const alertReady = alertWin.loadURL(base + '/alert.html').catch(() => {})
+
+  // 后台并发预热面板、告警窗与首帧数据
+  await Promise.all([panelReady, alertReady, apiState().catch(() => {})])
   pushTheme()
-  scheduleTuck(2800)
+  scheduleTuck(2400)
 
   if (process.env.DSH_DK_SMOKE === '1') {
     const outDir = process.env.DSH_DK_SMOKE_DIR || ''

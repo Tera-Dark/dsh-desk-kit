@@ -207,6 +207,7 @@
      const fabEl = useRef(null)
      const panelEl = useRef(null)
      const [page, setPage] = useState('home')
+     const [mode, setMode] = useState('daily')
      const [dir, setDir] = useState('left')
      const [seq, setSeq] = useState(0)
      const [state, setState] = useState(null)
@@ -344,6 +345,13 @@
       }
     }, [intake, saveMetas, showReply])
      const go = useCallback((next, opts) => {
+       if (next === 'prompts') {
+         setMode('prompts')
+         setFocus(opts || { focusSearch: true, at: Date.now() })
+         setSeq((s) => s + 1)
+         return
+       }
+       setMode('daily')
        setDir(ORDER.indexOf(next) >= ORDER.indexOf(page) ? 'left' : 'right')
        setPage(next)
        setFocus(opts || null)
@@ -554,6 +562,7 @@
      const lv = LEVELS[page] || LEVELS.home
      const body = (() => {
        const notify = showReply
+       if (mode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
@@ -591,20 +600,27 @@
            h('div', { key: 'h', className: '__dk_head' }, [
              h('div', { key: 't', className: '__dk_titlewrap' }, [
                h('div', { key: 'tt', className: '__dk_title' }, [
-                 TITLES[page] || '随手台',
-                 // 只显示中文档位名:「L3 备查」对头一天用的人只是三个字 + 一个数字要他去猜。
-                 // 代号留在 tooltip 里,想深究的人一样查得到。
-                 h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
-                   h('i', { key: 'i' }), lv.name,
-                 ]),
+                 mode === 'prompts' ? '跑图工作台' : (TITLES[page] || '随手台'),
+                 mode === 'prompts'
+                   ? h('span', { key: 'l', className: '__dk_lvl' }, '工作模式')
+                   : h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
+                     h('i', { key: 'i' }), lv.name,
+                   ]),
                ]),
                // 标题下面一条轻量状态:日期 + 待办,不用切到首页也知道今天有没有事
                h('div', { key: 'st', className: '__dk_subtitle' },
-                 fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办')),
+                 mode === 'prompts'
+                   ? ((state.prompts || []).length + ' 条跑图提示词预设')
+                   : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办'))),
              ]),
              h('div', { key: 'act', className: '__dk_headact' }, [
                h('button', {
-                 key: 's', className: '__dk_icobtn' + (page === 'settings' ? ' on' : ''), title: '设置',
+                 key: 'pr', className: '__dk_icobtn' + (mode === 'prompts' ? ' on' : ''),
+                 title: mode === 'prompts' ? '切回日常模式' : '切到跑图提示词工作模式',
+                 onClick: () => setMode((m) => (m === 'prompts' ? 'daily' : 'prompts')),
+               }, h(Ico, { name: 'sparkles', size: 16 })),
+               h('button', {
+                 key: 's', className: '__dk_icobtn' + (mode === 'daily' && page === 'settings' ? ' on' : ''), title: '设置',
                  onClick: () => go('settings'),
                }, h(Ico, { name: 'gear', size: 16 })),
                h('button', { key: 'x', className: '__dk_icobtn', title: '关闭 (Esc)', onClick: () => setOpen(false) }, h(Ico, { name: 'x', size: 17 })),

@@ -27,6 +27,12 @@ const SEARCH_ALIASES = [
   ['steam', '蒸汽平台'],
   ['microsoft', '微软', 'outlook'],
   ['amazon', '亚马逊'],
+  ['pixel', '像素', '像素化', '16bit', '8bit'],
+  ['poster', '海报', '排版', '平面'],
+  ['portrait', '立绘', '人像', '角色'],
+  ['midjourney', 'mj'],
+  ['novelai', 'nai'],
+  ['upscale', '高清', '重绘', '修图'],
 ]
 
 function searchVariants(query) {
@@ -102,6 +108,17 @@ export const search = {
       if (inText(l.note)) where.push('备注')
       if (inText(l.group)) where.push('分类')
       if (where.length) add('link', l.id, l.title || l.url, where.join('/'), { trashed: (l.deletedAt || 0) > 0 })
+    }
+    for (const p of this.data.prompts || []) {
+      if ((p.deletedAt || 0) > 0 && !opts.includeTrash) continue
+      const where = []
+      if (inText(p.title)) where.push('标题')
+      if (inText(p.summary)) where.push('用途')
+      if (inText(p.category)) where.push('分类')
+      if (inText(p.model)) where.push('模型')
+      if (inText(p.prompt)) where.push('提示词')
+      if ((p.tags || []).some((t) => inText(t))) where.push('标签')
+      if (where.length) add('prompt', p.id, p.title, where.join('/'), { summary: p.summary || '', category: p.category || '', trashed: (p.deletedAt || 0) > 0 })
     }
     // 附件:按文件名找。名字记不清也能靠「截图 2026」这种前缀捞到
     for (const f of this.data.files || []) {

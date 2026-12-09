@@ -162,11 +162,39 @@ function normalizeAlert(raw) {
   }
 }
 
+function normalizePrompt(raw, now) {
+  const id = asId(raw.id)
+  if (!id) return null
+  const title = asText(raw.title, 80).trim()
+  const prompt = asText(raw.prompt, 12000).trim()
+  if (!title || !prompt) return null
+  return {
+    ...raw,
+    id,
+    title,
+    summary: asText(raw.summary, 200).trim(),
+    category: asText(raw.category, 40).trim(),
+    model: asText(raw.model, 40).trim(),
+    prompt,
+    negative: asText(raw.negative, 6000).trim(),
+    params: asText(raw.params, 400).trim(),
+    tags: asList(raw.tags).slice(0, 12),
+    files: asList(raw.files).slice(0, 12),
+    pinned: !!raw.pinned,
+    uses: Math.max(0, asInt(raw.uses)),
+    lastUsedAt: asInt(raw.lastUsedAt),
+    createdAt: asInt(raw.createdAt, now),
+    updatedAt: asInt(raw.updatedAt, now),
+    deletedAt: asInt(raw.deletedAt),
+  }
+}
+
 function normalizeImported(kind, raw, now) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   if (kind === 'notes') return normalizeNote(raw, now)
   if (kind === 'reminders') return normalizeReminder(raw, now)
   if (kind === 'links') return normalizeLink(raw, now)
+  if (kind === 'prompts') return normalizePrompt(raw, now)
   if (kind === 'files') return normalizeFile(raw, now)
   if (kind === 'alerts') return normalizeAlert(raw)
   return null
@@ -191,7 +219,7 @@ export const backup = {
 
     const incoming = backup.data && typeof backup.data === 'object' ? backup.data : {}
     const now = Date.now()
-    const report = { mode, added: { notes: 0, reminders: 0, links: 0, files: 0, alerts: 0, secrets: 0 }, skipped: 0, locked: 0, missingBlobs: 0, backupFile: '' }
+    const report = { mode, added: { notes: 0, reminders: 0, links: 0, prompts: 0, files: 0, alerts: 0, secrets: 0 }, skipped: 0, locked: 0, missingBlobs: 0, backupFile: '' }
 
     if (mode === 'replace') {
       // 先把现在这份存起来:替换是「整份盖掉」,没有回滚文件就是不可逆操作
@@ -206,12 +234,14 @@ export const backup = {
       this.data.notes = []
       this.data.reminders = []
       this.data.links = []
+      this.data.prompts = []
       this.data.files = []
       this.data.alerts = []
     }
 
     const mergeList = (key, list, countKey) => {
       if (!Array.isArray(list)) return
+      if (!Array.isArray(this.data[key])) this.data[key] = []
       const seen = new Set((this.data[key] || []).map((x) => x && x.id))
       for (const item of list) {
         // 先归一化:缺字段/坏时间/坏日期的条目跳过并计数,不让坏数据进库
@@ -226,6 +256,7 @@ export const backup = {
     mergeList('notes', incoming.notes, 'notes')
     mergeList('reminders', incoming.reminders, 'reminders')
     mergeList('links', incoming.links, 'links')
+    mergeList('prompts', incoming.prompts, 'prompts')
     mergeList('alerts', incoming.alerts, 'alerts')
     mergeList('files', incoming.files, 'files')
 

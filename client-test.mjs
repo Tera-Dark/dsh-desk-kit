@@ -1201,3 +1201,81 @@ test('批量打开如实回报:开出去的和被拦下的分开算', () => {
     delete globalThis.window.open
   }
 })
+
+test('跑图提示词工作模式:工作台卡片、用途摘要、动态变量、模式切换与零 emoji', () => {
+  const vars = T.extractPromptVarsClient('Make {{主体:orange cat}} into {{风格}} pixel art')
+  assert.deepEqual(vars, [
+    { name: '主体', defaultValue: 'orange cat' },
+    { name: '风格', defaultValue: '' },
+  ])
+  assert.equal(
+    T.renderPromptClient('Make {{主体:orange cat}} into {{风格:16-bit}} pixel art', { 主体: 'red fox' }),
+    'Make red fox into 16-bit pixel art',
+  )
+
+  const stPrompt = {
+    ...state,
+    prompts: [{
+      id: 'p1',
+      title: '标准像素化转换',
+      summary: '将任意主体转为 16-bit 标准像素风',
+      category: '像素化',
+      model: 'Flux',
+      prompt: 'Convert {{主体:a cat}} into crisp 16-bit pixel art',
+      negative: 'blurry, anti-aliasing',
+      params: '1:1 · 硬边缘',
+      tags: ['像素', '16bit'],
+      files: [],
+      pinned: true,
+      uses: 3,
+      createdAt: 10,
+      updatedAt: 20,
+    }],
+    promptCategories: { categories: [{ name: '像素化', count: 1 }], ungrouped: 0 },
+    promptCounts: { active: 1, trash: 0 },
+  }
+  const html = renderToString(h(T.PromptsPage, { state: stPrompt, run, notify: () => {} }))
+  assert.ok(html.includes('标准像素化转换'))
+  assert.ok(html.includes('将任意主体转为 16-bit 标准像素风'), '一眼看出用途摘要')
+  assert.ok(html.includes('__dk_ppreview_t'), '提示词预览区用内层节点做行数截断避免切半行')
+  assert.ok(!html.includes('__dk_pcard--act'), '静止态不常亮首张卡片蓝框')
+  assert.ok(html.includes('像素化') && html.includes('Flux'))
+  assert.ok(html.includes('复制') && html.includes('填变量') && html.includes('负向'))
+  assert.ok(!EMOJI.test(html), '跑图工作台正文不含 emoji')
+
+  // 当 summary 只是 prompt 开头截取时,卡片不重复显示两遍相同文字
+  const stDup = {
+    ...stPrompt,
+    prompts: [{
+      ...stPrompt.prompts[0],
+      id: 'p_dup',
+      summary: '请将参考图完全重绘为纯正的复古像素画，保留原图的核心主体、构图与画幅比例',
+      prompt: '请将参考图完全重绘为纯正的复古像素画，保留原图的核心主体、构图与画幅比例，自动去除水印',
+    }],
+  }
+  const dupHtml = renderToString(h(T.PromptsPage, { state: stDup, run, notify: () => {} }))
+  assert.ok(!dupHtml.includes('__dk_psum'), '与正文首句重复的自动摘要不应在卡片里显示两遍')
+
+  // 侧栏支持切到跑图工作模式
+  const sideHtml = renderToString(h(T.SidebarView, {
+    state: stPrompt, mode: 'prompts', page: 'home', seq: 0, reply: '', err: '', run,
+    onGo: () => {}, onCaptureDone: () => {}, onLink: () => {},
+  }))
+  assert.ok(sideHtml.includes('跑图工作台'))
+  assert.ok(sideHtml.includes('日常') && sideHtml.includes('跑图'))
+  assert.ok(sideHtml.includes('标准像素化转换'))
+
+  // 全库快搜命中跑图提示词(中英别名 pixel → 像素化)
+  const found = T.searchSnapshot(stPrompt, 'pixel')
+  assert.ok(found.hits.some((x) => x.kind === 'prompt' && x.id === 'p1'))
+
+  // 空态提供一键装示范预设入口
+  const emptyHtml = renderToString(h(T.PromptsPage, { state: { ...state, prompts: [] }, run, notify: () => {} }))
+  assert.ok(emptyHtml.includes('装 4 条示范预设'))
+
+  // 前端实时关键词标题提炼与后端一致
+  const autoT1 = T.inferPromptTitleClient('Convert subject into 16-bit pixel art game sprite')
+  assert.ok(autoT1.includes('像素化'), '前端应实时提炼像素化标题: ' + autoT1)
+  const autoT2 = T.inferPromptTitleClient('请帮我把画面转成复古电影感水彩风景插画')
+  assert.ok(autoT2.includes('水彩') || autoT2.includes('电影'), '前端应提炼中文风格关键词: ' + autoT2)
+})

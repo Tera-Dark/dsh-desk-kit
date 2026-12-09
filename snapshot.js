@@ -10,7 +10,7 @@ export const snapshot = {
   snapshot(now = new Date()) {
     const rawFiles = this.data.files || []
     const files = []
-    const fileCounts = { note: 0, reminder: 0, link: 0, secret: 0, bytes: 0 }
+    const fileCounts = { note: 0, reminder: 0, link: 0, prompt: 0, secret: 0, bytes: 0 }
     for (let i = 0; i < rawFiles.length; i++) {
       const f = rawFiles[i]
       if (!f.secret) files.push({ ...f })
@@ -18,6 +18,7 @@ export const snapshot = {
       if (f.kind === 'note') fileCounts.note++
       else if (f.kind === 'reminder') fileCounts.reminder++
       else if (f.kind === 'link') fileCounts.link++
+      else if (f.kind === 'prompt') fileCounts.prompt++
       fileCounts.bytes += f.size || 0
     }
     let notesArchivedCount = 0
@@ -42,6 +43,12 @@ export const snapshot = {
       trashedLinks: this.listLinks('trash').map((l) => ({ id: l.id, title: l.title, url: l.url, group: l.group, deletedAt: l.deletedAt })),
       linkGroups: this.linkGroups(),
       linkCounts: this.linkCounts(),
+      prompts: this.listPrompts(),
+      trashedPrompts: this.listPrompts('trash').map((p) => ({
+        id: p.id, title: p.title, summary: p.summary, category: p.category, model: p.model, deletedAt: p.deletedAt,
+      })),
+      promptCategories: this.promptCategories(),
+      promptCounts: this.promptCounts(),
       // 附件元信息(名字/大小/宽高):保险库名下的不在这里露面,要看请先 reveal
       files,
       fileCounts,

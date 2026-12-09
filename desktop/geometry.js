@@ -158,6 +158,52 @@ export function hitRectForBall(winPos, edge, tucked) {
   }
 }
 
+/**
+ * 双层滞回判定区(用于真实鼠标悬停唤醒与防抖离开):
+ * - 贴边收纳态:沿屏幕边缘方向扩展 ±6px 容错(22×64),甩鼠碰边极易唤醒且仍紧贴屏边不挡滚动条;
+ * - 展开且已悬停:扩大留驻包络(+6px → 66×66),瞄准点击或起手拖拽绝不闪退穿透。
+ */
+export function hitZoneForBall(winPos, edge, tucked, hovering = false) {
+  const x = Math.round(winPos.x)
+  const y = Math.round(winPos.y)
+  if (tucked && edge === 'right') {
+    const pad = 6
+    const peek = TUCK_PEEK + 2
+    const len = Math.min(BALL_WIN, TUCK_LEN + pad * 2)
+    return { x: x + BALL_WIN - peek, y: y + Math.round((BALL_WIN - len) / 2), width: peek, height: len }
+  }
+  if (tucked && edge === 'left') {
+    const pad = 6
+    const peek = TUCK_PEEK + 2
+    const len = Math.min(BALL_WIN, TUCK_LEN + pad * 2)
+    return { x, y: y + Math.round((BALL_WIN - len) / 2), width: peek, height: len }
+  }
+  if (tucked && edge === 'top') {
+    const pad = 6
+    const peek = TUCK_PEEK + 2
+    const len = Math.min(BALL_WIN, TUCK_LEN + pad * 2)
+    return { x: x + Math.round((BALL_WIN - len) / 2), y, width: len, height: peek }
+  }
+  if (tucked && edge === 'bottom') {
+    const pad = 6
+    const peek = TUCK_PEEK + 2
+    const len = Math.min(BALL_WIN, TUCK_LEN + pad * 2)
+    return { x: x + Math.round((BALL_WIN - len) / 2), y: y + BALL_WIN - peek, width: len, height: peek }
+  }
+  const extra = hovering ? 9 : 3
+  const size = Math.min(BALL_WIN, BALL_SIZE + extra * 2)
+  const inset = Math.round((BALL_WIN - size) / 2)
+  return { x: x + inset, y: y + inset, width: size, height: size }
+}
+
+/** 距离自适应滑行时长(ms):短距轻吸利落(130ms),跨屏甩动顺滑(最高 280ms)。 */
+export function ballGlideDuration(fromPos, toPos) {
+  const dx = Math.round((toPos && toPos.x) || 0) - Math.round((fromPos && fromPos.x) || 0)
+  const dy = Math.round((toPos && toPos.y) || 0) - Math.round((fromPos && fromPos.y) || 0)
+  const dist = Math.hypot(dx, dy)
+  return Math.max(130, Math.min(280, Math.round(125 + dist * 0.34)))
+}
+
 /** 计算展开面板窗口矩形:贴着悬浮球展开(兼容自由悬浮与四边停靠),永远夹在工作区内。 */
 export function panelBoundsForBall(ballRect, edge, area) {
   const a = area || { x: 0, y: 0, width: 1280, height: 800 }
