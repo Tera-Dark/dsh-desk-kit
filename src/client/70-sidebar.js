@@ -448,7 +448,15 @@
        bridge.write({
          ready: true,
          open: () => {
-           try { service.openTab({ type: 'desk-kit:main', title: '随手台', reveal: true }); return true } catch (error) { return false }
+           try {
+             // DSH 0.3.0 空白新会话没有右侧栏会话实例,此时交回浮层面板兜底,绝不吞掉点击
+             if (typeof service.getSnapshot === 'function') {
+               const snap = service.getSnapshot()
+               if (snap && !snap.sessionId) return false
+             }
+             service.openTab({ type: 'desk-kit:main', title: '随手台', reveal: true })
+             return true
+           } catch (error) { return false }
          },
        })
      }
@@ -477,12 +485,14 @@
        if (typeof ctx.effect === 'function') ctx.effect(() => mountSidebarTab(ctx, bridge))
        else mountSidebarTab(ctx, bridge)
      } catch (error) { /* 侧栏服务异常不能拖垮插件 */ }
-     // 侧门统一走这条事件:优先把侧栏标签页叫到前面,没有侧栏时浮标自己接。
+     // 侧门统一走这条事件:优先把侧栏标签页叫到前面,成功时标记 defaultPrevented;无右侧栏时由浮层面板兜底。
      // 监听归插件所有 —— dispose 时必须摘掉,否则重建插件会叠出多个监听。
      try {
-       const onOpen = () => {
+       const onOpen = (e) => {
          const open = bridge.read().open
-         if (typeof open === 'function') open()
+         if (typeof open === 'function' && open()) {
+           if (e && typeof e.preventDefault === 'function') e.preventDefault()
+         }
        }
        if (typeof ctx.effect === 'function') {
          ctx.effect(() => {
@@ -498,14 +508,21 @@
        { name: 'shell.overlay', id: 'desk-kit-panel', order: 90, registrant: 'dsh-desk-kit' },
        () => h(Root, { bridge }),
      ))
-     // 侧门 1:会话顶栏。写在流里,永远不会被别的悬浮窗盖住。
+     // 侧门 1:会话顶栏工具区(紧邻底部工作台与刷新按钮,符合 DSH 0.3.0 顶栏工具条布局)。
      // 老宿主没有这个槽时会 throw —— 顶栏图标没了不影响浮标照常用。
      try {
        ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
-         { name: 'conversation.session.header.utilities', id: 'desk-kit-header', order: 20, registrant: 'dsh-desk-kit' },
+         { name: 'conversation.session.header.utilities', id: 'desk-kit-header', order: 24, label: () => '随手台', registrant: 'dsh-desk-kit' },
          () => h(HeaderButton),
        ))
      } catch { /* 宿主没这个槽位:只保留浮标 */ }
+     // 空白新会话页顶栏兜底入口(进入真实会话后自动隐藏,避免与右侧工具栏重复)
+     try {
+       ctx.slots.inject('conversation.header.leading', () => ctx.slots.register(
+         { name: 'conversation.header.leading', id: 'desk-kit-header:blank', order: 24, label: () => '随手台', registrant: 'dsh-desk-kit' },
+         BlankHeaderButton,
+       ))
+     } catch { /* 老宿主没有此槽位:忽略 */ }
      // 侧门 3:设置 → 插件 里的卡片。包页(bundle)和组件行(row)两个座位都占:
      // 宿主版本不同,能渲染出的那个不一样。
      for (const [slot, key] of [['plugins.bundle.config', 'dsh-desk-kit'], ['plugins.row.config', 'dsh-desk-kit#dsh-desk-kit']]) {
@@ -555,7 +572,7 @@
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,

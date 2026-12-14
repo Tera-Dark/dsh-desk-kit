@@ -166,11 +166,26 @@
        return () => { alive = false; clearInterval(t) }
      }, [])
      return h('button', {
-       type: 'button', className: '__dk_hbtn', title: '随手台' + (due ? '(' + due + ' 项待办)' : ''), onClick: requestOpen,
+       type: 'button',
+       className: '__dk_hbtn' + (due ? ' __dk_hbtn--due' : ''),
+       'aria-label': '随手台',
+       title: '随手台' + (due ? '（' + due + ' 项待办）' : '') + ' · 点击打开，右键直达跑图工作台',
+       onClick: () => requestOpen(),
+       onContextMenu: (e) => { e.preventDefault(); requestOpenPrompts() },
      }, [
        h(Ico, { key: 'i', name: 'clipboard', size: 16 }),
        due ? h('span', { key: 'd', className: '__dk_hdot' }, String(due)) : null,
      ])
+   }
+
+   /** 空白新会话页顶部兜底入口:一旦进入真实会话,交回右侧 conversation.session.header.utilities 槽。 */
+   function BlankHeaderButton({ useSessions } = {}) {
+     const utilitiesVisible = typeof useSessions === 'function' && useSessions((st) => {
+       const byId = st && st.byId
+       if (!byId || typeof byId !== 'object') return false
+       return Object.values(byId).some((entry) => ((entry && entry.retainedBy && entry.retainedBy.mainView) || 0) > 0 && entry.blank !== true)
+     })
+     return utilitiesVisible ? null : h(HeaderButton)
    }
    const TABS = [
      ['reminders', 'bell', '提醒'],
@@ -246,19 +261,18 @@
      }, [])
 
      // 侧门(顶栏图标 / 快捷键)统一走这条事件。
-     // 有侧栏标签页就交给它;浮标只在「没装侧栏」或「用户显式打开浮标」时才弹。
+     // 有侧栏标签页且已成功打开时(e.defaultPrevented)交由侧栏;否则(空白新会话或未装侧栏)由浮层面板兜底。
      const floatRef = useRef(false)
      useEffect(() => { floatRef.current = floatEnabled(state, sidebar.ready) }, [state, sidebar.ready])
      useEffect(() => {
-       const onOpen = () => {
-         // 有侧栏标签页:apply() 那条监听已经负责打开它,这里别再开一次
-         if (sidebar.open) return
-         if (state && !floatRef.current) return
-         setOpen(true); load(); setPage('home'); setFocus(null); setSeq((s) => s + 1)
+       const onOpen = (e) => {
+         if (e && e.defaultPrevented) return
+         const wantPrompts = !!(e && e.detail && e.detail.mode === 'prompts')
+         setOpen(true); load(); setMode(wantPrompts ? 'prompts' : 'daily'); setPage('home'); setFocus(null); setSeq((s) => s + 1)
        }
        window.addEventListener(OPEN_EVENT, onOpen)
        return () => window.removeEventListener(OPEN_EVENT, onOpen)
-     }, [load, state])
+     }, [load])
 
      useEffect(() => {
        const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
@@ -580,7 +594,7 @@
          onAllAck: () => showReply('全部标为已读', { action: 'alert.unackAll', payload: {} }),
        }),
 
-       showFab ? h('div', { key: 'root', className: '__dk_root', style: fabStyle }, [
+       (showFab || open) ? h('div', { key: 'root', className: '__dk_root', style: fabStyle }, [
          open ? h('div', {
            key: 'panel', ref: panelEl, className: '__dk_panel',
            style: Object.assign(
@@ -650,7 +664,7 @@
            ]),
            h(TabBar, { key: 'tabbar', page, go, due }),
          ]) : null,
-         fabNode,
+         showFab ? fabNode : null,
        ]) : null,
      ])
    }

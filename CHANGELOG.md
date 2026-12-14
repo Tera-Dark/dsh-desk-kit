@@ -4,6 +4,31 @@
 
 每个版本的「为什么」和「验收」都写在下面,功能和用法看 [README](README.md)。
 
+## 1.36.0 · 全面适配 DSH 0.3.0、会话顶栏快捷入口与新版前端视觉升级
+
+### 为什么
+
+1. DeepSeek Harness 升级到 `0.3.0-rc.2` 后，旧版 `engines.dsh: <0.3.0-0` 会触发启动兼容性拦截；同时新版前端切换为更明净的纯白/微灰层级与 `--dsw-alias-*` 设计令牌。
+2. 用户希望在会话右上角顶栏工具区（紧邻底部面板与刷新按钮）直接放置随手台图标入口，且空白新会话页也不断档、点击后能无缝弹出面板。
+
+### 改成什么样
+
+- **DSH 0.3.0 全链路兼容**：
+  - 将 `package.json` 的 `engines.dsh` 与 `dsh.compatibility.dsh` 扩展为 `>=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0`，补充 `@deepseek-ai/dsh-client-ui-slots` 与 `@deepseek-ai/dsh-client-ui-conversation` 注入，在 DSH 0.2.x 与 0.3.x 均可零警告加载。
+  - 修复 `client-test.mjs` / `entry.test.mjs` 在 DSH 0.3.0 移除 profile 侧 `react-dom` 时的探测逻辑，确保 `npm test` 与独立桌面悬浮球均开箱通过。
+- **会话顶栏工具区入口 & 空白新会话兜底**：
+  - 将顶栏图标（`__dk_hbtn`）归位至 `conversation.session.header.utilities`（`order: 24`），并对齐 DSH 0.3.0 的 `28×28` 圆角方键与悬停/点击反馈；左键打开随手台，**右键直达跑图工作台**。
+  - 新增 `conversation.header.leading` 空白新会话兜底入口（进入真实会话后自动隐藏），并修复空白新会话无右侧栏时点击被吞的问题，自动回退弹出浮层面板。
+- **DSH 0.3.0 新版前端风格适配**：
+  - 全面接入 `--dsw-alias-bg-base` / `--dsw-alias-bg-layer-1` / `--dsw-alias-border-l2/l3` / `--dsw-alias-label-*` / `--dsw-alias-brand-primary` / `--dsw-font-family-base` 等新版宿主设计令牌，自动贴合新版克制极简的明暗主题与石墨黑主按钮。
+  - 优化顶栏分段条、首页速记输入框与各页搜索框的微灰轨道与发丝描边层次，融入 DSH 0.3.0 原生右侧栏无割裂感。
+
+### 验证
+
+- `npm run build` / `npm run build:check`、`node scripts/check-docs.mjs`、`npm run detect`（0 反模式 / 0 建议项）全绿。
+- `npm test`（含 10 组测试与 75/75 客户端测试）、`npm run test:host`、`npm run test:installed` 全绿。
+- Electron 桌面悬浮球隔离冒烟验证（`ok: true`, `errors: []`）与真实 **DeepSeek Harness 0.3.0-rc.2** 热重载实机验证通过。
+
 ## 1.35.0 · AI 跑图提示词工作台、Apple HIG / Liquid Glass 视觉升级与悬浮球全面提速
 
 ### 为什么

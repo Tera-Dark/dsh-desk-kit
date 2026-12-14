@@ -20,6 +20,7 @@ function hostRequire() {
     try {
       const r = createRequire(from)
       r.resolve('react')
+      r.resolve('react-dom/server')
       return r
     } catch (error) { /* 换下一个位置 */ }
   }
@@ -77,6 +78,7 @@ client.apply(ctx)
 
 assert.ok(slots.includes('shell.overlay'), '浮标/面板要挂在 shell.overlay')
 assert.ok(slots.includes('conversation.session.header.utilities'), '会话顶栏要有图标')
+assert.ok(slots.includes('conversation.header.leading'), '空白新会话页顶栏也要有兜底图标')
 assert.ok(slots.includes('plugins.bundle.config'), '设置→插件 的包页要能打开')
 assert.ok(slots.includes('plugins.row.config'), '设置→插件 的组件行也要能打开')
 assert.equal(tabs.length, 1, '侧栏标签页只登记一次')

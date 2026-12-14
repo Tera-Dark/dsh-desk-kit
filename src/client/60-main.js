@@ -23,8 +23,19 @@
    const OPEN_EVENT = 'desk-kit:open'
    // 手机主屏快捷方式进来时,除了打开面板,还要把首页输入框准备好
    const CAPTURE_EVENT = 'desk-kit:capture'
-   function requestOpen() {
-     try { window.dispatchEvent(new CustomEvent(OPEN_EVENT)) } catch { /* 没有 window 就算了 */ }
+   function requestOpen(detail) {
+     try {
+       const ev = typeof CustomEvent === 'function'
+         ? new CustomEvent(OPEN_EVENT, { cancelable: true, detail: detail || null })
+         : { type: OPEN_EVENT, cancelable: true, defaultPrevented: false, detail: detail || null, preventDefault() { this.defaultPrevented = true } }
+       window.dispatchEvent(ev)
+     } catch { /* 没有 window 就算了 */ }
+   }
+   function requestOpenPrompts() {
+     requestOpen({ mode: 'prompts' })
+     try {
+       window.dispatchEvent(new CustomEvent('desk-kit:prompts', { detail: { mode: 'prompts' } }))
+     } catch { /* 没有 window 就算了 */ }
    }
 
    /**

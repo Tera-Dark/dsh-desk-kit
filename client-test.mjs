@@ -18,6 +18,7 @@ function hostRequire() {
     try {
       const r = createRequire(from)
       r.resolve('react')
+      r.resolve('react-dom/server')
       return r
     } catch (error) { /* 这一步找不到就换下一个位置 */ }
   }
