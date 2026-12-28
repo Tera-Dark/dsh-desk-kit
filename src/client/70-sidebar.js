@@ -255,9 +255,31 @@
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
      const activeMode = mode === 'prompts' ? 'prompts' : 'daily'
+     const navRef = useRef(null)
+     const [tabPill, setTabPill] = useState(null)
+
+     useEffect(() => {
+       if (activeMode !== 'daily') return undefined
+       const measure = () => {
+         const nav = navRef.current
+         if (!nav || typeof nav.querySelector !== 'function') return
+         const active = nav.querySelector('.__dk_stab.on')
+         if (!active) return
+         const x = active.offsetLeft
+         const w = active.offsetWidth
+         if (w > 0) setTabPill((cur) => (cur && cur.x === x && cur.w === w ? cur : { x, w }))
+       }
+       measure()
+       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+         window.addEventListener('resize', measure)
+         return () => window.removeEventListener('resize', measure)
+       }
+       return undefined
+     }, [page, activeMode, !!state])
+
      if (!state) {
        return h('div', { className: '__dk_sp' }, [
-         h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h('div', { className: '__dk_hint' }, '正在读取…')),
+         h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h(LoadingSkeleton)),
        ])
      }
 
@@ -293,7 +315,8 @@
                  ? (promptTotal ? promptTotal + ' 条预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建')
                  : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))),
            ]),
-           h('div', { key: 'md', className: '__dk_modebar', role: 'tablist', 'aria-label': '工作模式切换' }, [
+           h('div', { key: 'md', className: '__dk_modebar', 'data-mode': activeMode, role: 'tablist', 'aria-label': '工作模式切换' }, [
+             h('span', { key: 'pill', className: '__dk_modepill', 'aria-hidden': 'true' }),
              h('button', {
                key: 'd', type: 'button', role: 'tab', 'aria-selected': activeMode === 'daily',
                className: '__dk_modebtn' + (activeMode === 'daily' ? ' on' : ''),
@@ -307,7 +330,17 @@
              }, '跑图'),
            ]),
          ]),
-         activeMode === 'daily' ? h('div', { key: 'nav', className: '__dk_spnav' }, tabs) : null,
+         activeMode === 'daily'
+           ? h('div', { key: 'nav', ref: navRef, className: '__dk_spnav', 'data-pill': tabPill ? '1' : '0' }, [
+             h('span', {
+               key: 'tp',
+               className: '__dk_tabpill' + (tabPill ? ' __dk_tabpill--ready' : ''),
+               'aria-hidden': 'true',
+               style: tabPill ? { width: tabPill.w + 'px', transform: 'translate3d(' + tabPill.x + 'px,0,0)' } : undefined,
+             }),
+             ...tabs,
+           ])
+           : null,
        ]),
        h('div', {
          key: 'body', className: '__dk_spbody',
@@ -326,7 +359,7 @@
          } : undefined,
        }, [
          // 提醒主视觉在右下角提醒坞;这里只留一条紧凑状态条,不重复堆卡片
-         h(AlertInline, { key: 'alerts', alerts, run }),
+         h(AlertInline, { key: 'alerts', alerts, run, notify }),
          h(ReplyBar, { key: 'reply', reply, run, onClear: onClearReply, onSay: notify || null, onGo: goTo }),
          err ? h(ErrorBar, { key: 'err', text: err, onRetry }) : null,
          h('div', { key: 'page-' + page + '-' + seq, className: '__dk_page' }, h(SafePage, null, body)),
@@ -340,7 +373,22 @@
     * 两种都藏在「界面」里,而人找设置第一反应是「设置 → 插件」。这里放一张真正的
     * 控制面板:版本、当前存量、三个开关、备份,和「打开随手台」。
     */
-   function PluginCard({ view }) {
+   /** 左侧栏 / 右侧栏统一使用的极简圆角卡片图标(兼容 { size } 与纯数字参数)。 */
+   function DeskKitNavIcon(props) {
+     const size = typeof props === 'number' ? props : ((props && props.size) || 18)
+     return h('svg', {
+       width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+       stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+       'aria-hidden': 'true',
+     }, [
+       h('rect', { key: 'r', x: 4, y: 4, width: 16, height: 16, rx: 4.5 }),
+       h('path', { key: 'l1', d: 'M8.5 9.8h7' }),
+       h('path', { key: 'l2', d: 'M8.5 14.2h4.2' }),
+       h('circle', { key: 'dot', cx: 15.6, cy: 14.2, r: 0.9, fill: 'currentColor', stroke: 'none' }),
+     ])
+   }
+
+   function PluginCard({ view, onOpen }) {
      const [state, setState] = useState(null)
      const [err, setErr] = useState('')
      const [busy, setBusy] = useState(false)
@@ -356,7 +404,12 @@
          if (body && body.state) setState(body.state)
        } catch (e) { setErr(String((e && e.message) || e)) } finally { setBusy(false) }
      }
-     const open = () => { try { requestOpen() } catch (e) { setErr('叫不醒面板:' + String((e && e.message) || e)) } }
+     const open = () => {
+       try {
+         if (typeof onOpen === 'function' && onOpen()) return
+         requestOpen()
+       } catch (e) { setErr('叫不醒面板:' + String((e && e.message) || e)) }
+     }
      const backup = async () => {
        try {
          const r = await fetch(API + '/export', { headers: HEAD })
@@ -391,6 +444,10 @@
        h('div', { key: 'c', className: '__dk_cardcounts' }, counts.map(([label, n]) =>
          h('span', { key: label, className: '__dk_cardcount' }, [h('b', { key: 'n' }, String(n)), h('span', { key: 'l' }, label)]))),
        h('div', { key: 'sw', className: '__dk_cardrows' }, [
+         h('div', { key: 's0', className: '__dk_cardrow' }, [
+           h('span', { key: 'l' }, '桌面独立悬浮球'),
+           h('button', { key: 'b', className: '__dk_switch' + (settings.desktopBall !== false ? ' on' : ''), disabled: busy, title: '常驻系统桌面,Alt+K / Alt+P 随时唤起', onClick: () => set({ desktopBall: settings.desktopBall === false }) }),
+         ]),
          h('div', { key: 's1', className: '__dk_cardrow' }, [
            h('span', { key: 'l' }, '到点提示音'),
            h('button', { key: 'b', className: '__dk_switch' + (settings.sound !== false ? ' on' : ''), disabled: busy, title: '到点了响一声', onClick: () => set({ sound: settings.sound === false }) }),
@@ -404,7 +461,7 @@
          h('button', { key: 'o', className: '__dk_btn p', onClick: open }, '打开随手台'),
          h('button', { key: 'b', className: '__dk_btn', onClick: backup }, [h(Ico, { key: 'i', name: 'download', size: 14 }), ' 备份']),
        ]),
-       h('div', { key: 'k', className: '__dk_hint __dk_cardkbd' }, '也能用:侧栏「随手台」标签 · 会话顶栏的剪贴板图标 · Ctrl/Cmd+Shift+K · 在输入框敲 /desk-kit'),
+       h('div', { key: 'k', className: '__dk_hint __dk_cardkbd' }, '入口:左侧栏「随手台」 · 右侧栏标签页 · 会话顶栏图标 · 桌面悬浮球(Ctrl+Alt+K) · Ctrl/Cmd+Shift+K · /desk-kit'),
        err ? h('div', { key: 'e', className: '__dk_err' }, err) : null,
      ])
    }
@@ -471,6 +528,95 @@
      }
    }
 
+   /**
+    * 挂到 DSH 0.4.0+ 原生右侧栏(sidebarRightTabs / sidebarRight):
+    *   优先以原生扩展标签页形态驻留会话右侧栏,并在右侧栏起始页提供卡片入口;
+    *   旧版宿主没有 sidebarRightTabs 服务时静默跳过,自动兼容 betterSidebar 与浮层兜底。
+    */
+   const NATIVE_RIGHT_TAB_ID = 'dsh-desk-kit-sidebar'
+   const NATIVE_RIGHT_TAB_KIND = 'desk-kit'
+   const LEFT_PANEL_ID = 'dsh-desk-kit'
+
+   function mountNativeRightSidebar(ctx, bridge) {
+     if (!ctx || typeof ctx.inject !== 'function' || !ctx.slots) return () => {}
+     let alive = true
+     let cleanup = null
+     const release = () => {
+       if (cleanup) {
+         try { cleanup() } catch {}
+         cleanup = null
+       }
+     }
+     try {
+       ctx.inject(['sidebarRightTabs'], (sctx) => {
+         if (!alive) return
+         const tabs = (sctx && sctx.sidebarRightTabs) || (typeof sctx.get === 'function' && sctx.get('sidebarRightTabs'))
+         if (!tabs || typeof tabs.register !== 'function') return
+         const reg = () => {
+           const disposeType = tabs.register({
+             id: NATIVE_RIGHT_TAB_ID,
+             kind: NATIVE_RIGHT_TAB_KIND,
+             priority: 'extension',
+             title: () => '随手台',
+             guide: [{
+               id: 'desk-kit',
+               commandId: 'desk-kit.sidebar',
+               order: 25,
+               title: () => '随手台',
+               description: () => '定时提醒、随手便签、网页收藏、保险库与跑图工作台',
+               icon: DeskKitNavIcon,
+             }],
+           })
+           const disposeBody = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+             { name: 'sidebar.right.pane.tab', key: NATIVE_RIGHT_TAB_ID },
+             () => h(SidebarPage, { visible: true, bridge }),
+           ))
+           const disposeTitle = ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
+             { name: 'sidebar.right.pane.tab.title', key: NATIVE_RIGHT_TAB_ID },
+             () => h('span', { className: '__dk_srtabtitle' }, [
+               h(DeskKitNavIcon, { key: 'i', size: 14 }),
+               h('span', { key: 't' }, '随手台'),
+             ]),
+           ))
+           bridge.write({
+             ready: true,
+             open: () => {
+               try {
+                 const right = (typeof sctx.get === 'function' && sctx.get('sidebarRight')) || sctx.sidebarRight
+                 if (right && typeof right.openTab === 'function') {
+                   const ok = right.openTab(NATIVE_RIGHT_TAB_KIND, { revealIfOpened: true })
+                   if (ok !== false) return true
+                 }
+               } catch {}
+               try {
+                 const layout = ctx.get && ctx.get('layout')
+                 if (layout && typeof layout.selectPanel === 'function') {
+                   layout.selectPanel(LEFT_PANEL_ID)
+                   return true
+                 }
+               } catch {}
+               return false
+             },
+           })
+           return () => {
+             try { if (typeof disposeTitle === 'function') disposeTitle() } catch {}
+             try { if (typeof disposeBody === 'function') disposeBody() } catch {}
+             try { if (typeof disposeType === 'function') disposeType() } catch {}
+           }
+         }
+         if (typeof sctx.effect === 'function') {
+           sctx.effect(() => {
+             cleanup = reg()
+             return () => release()
+           }, 'desk-kit: native right sidebar tab')
+         } else {
+           cleanup = reg()
+         }
+       })
+     } catch {}
+     return () => { alive = false; release() }
+   }
+
    function apply(ctx) {
      // 样式也归插件生命周期所有:dispose 时摘掉,重建时用最新 CSS 重新挂
      if (!ctx) { injectCss(); return }
@@ -480,11 +626,16 @@
      } catch (error) { /* 没有 effect 的老宿主:样式照挂,只是不回收 */ }
      // 每次 apply 一个桥:侧栏服务是否就绪、怎么把它叫到前面,都在这里
      const bridge = createSidebarBridge()
-     // 先挂侧栏标签页:它决定浮标要不要兜底
+     // 挂旧版 betterSidebar 侧栏标签页(DSH 0.2.x/0.3.x)
      try {
        if (typeof ctx.effect === 'function') ctx.effect(() => mountSidebarTab(ctx, bridge))
        else mountSidebarTab(ctx, bridge)
      } catch (error) { /* 侧栏服务异常不能拖垮插件 */ }
+     // 挂 DSH 0.4.0+ 原生右侧栏标签页(sidebarRightTabs)
+     try {
+       if (typeof ctx.effect === 'function') ctx.effect(() => mountNativeRightSidebar(ctx, bridge))
+       else mountNativeRightSidebar(ctx, bridge)
+     } catch (error) { /* 老宿主没有 sidebarRightTabs */ }
      // 侧门统一走这条事件:优先把侧栏标签页叫到前面,成功时标记 defaultPrevented;无右侧栏时由浮层面板兜底。
      // 监听归插件所有 —— dispose 时必须摘掉,否则重建插件会叠出多个监听。
      try {
@@ -504,11 +655,24 @@
        }
      } catch (error) { /* 没有 window(非浏览器环境)就算了 */ }
      if (!ctx.slots) { try { handleDeepLink() } catch (error) { /* 深链失败不能拖垮插件 */ } return }
+     // 左侧主导航栏独立入口(DSH 0.3/0.4 通用):与插件/免费搜索/技能中心并排,点开即进入完整随手台工作页
+     try {
+       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+         { name: 'sidebar.panellist', id: LEFT_PANEL_ID, order: 35, label: () => '随手台' },
+         DeskKitNavIcon,
+       ))
+     } catch { /* 老宿主没有 sidebar.panellist */ }
+     try {
+       ctx.slots.inject('main', () => ctx.slots.register(
+         { name: 'main', key: LEFT_PANEL_ID },
+         () => h('div', { className: '__dk_mainpage' }, h(SidebarPage, { visible: true, bridge })),
+       ))
+     } catch { /* 老宿主没有 main 槽位 */ }
      ctx.slots.inject('shell.overlay', () => ctx.slots.register(
        { name: 'shell.overlay', id: 'desk-kit-panel', order: 90, registrant: 'dsh-desk-kit' },
        () => h(Root, { bridge }),
      ))
-     // 侧门 1:会话顶栏工具区(紧邻底部工作台与刷新按钮,符合 DSH 0.3.0 顶栏工具条布局)。
+     // 侧门 1:会话顶栏工具区(紧邻底部工作台与刷新按钮,符合 DSH 0.3.0/0.4.0 顶栏工具条布局)。
      // 老宿主没有这个槽时会 throw —— 顶栏图标没了不影响浮标照常用。
      try {
        ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
@@ -525,11 +689,21 @@
      } catch { /* 老宿主没有此槽位:忽略 */ }
      // 侧门 3:设置 → 插件 里的卡片。包页(bundle)和组件行(row)两个座位都占:
      // 宿主版本不同,能渲染出的那个不一样。
+     const openFromSettings = () => {
+       try {
+         const layout = ctx.get && ctx.get('layout')
+         if (layout && typeof layout.selectPanel === 'function') {
+           layout.selectPanel(LEFT_PANEL_ID)
+           return true
+         }
+       } catch {}
+       return false
+     }
      for (const [slot, key] of [['plugins.bundle.config', 'dsh-desk-kit'], ['plugins.row.config', 'dsh-desk-kit#dsh-desk-kit']]) {
        try {
          ctx.slots.inject(slot, () => ctx.slots.register(
            { name: slot, key },   // 不声明 locale:卡片里没有需要翻译的文案
-           (props) => h(PluginCard, { view: props && props.view }),
+           (props) => h(PluginCard, { view: props && props.view, onOpen: openFromSettings }),
          ))
        } catch (error) { /* 宿主没有这个槽位:少一个入口,不影响主流程 */ }
      }
@@ -576,7 +750,7 @@
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,
-     SidebarPage, SidebarView, SidebarIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,
+     SidebarPage, SidebarView, SidebarIcon, DeskKitNavIcon, floatEnabled, PANEL_LABELS, PANEL_ICONS, SIDEBAR_ORDER, ORDER,
      LinksPage, LinkTile, linkInitial, linkHue, linkHost, MoveChips, ReplyMove, MOVE_TARGETS, PluginCard,
      FileChip, FileGrid, Lightbox, isImage, fmtSize, extOf, filesFromDataTransfer, shotName, pickFileName,
      clipboardImage, fileFromDataUrl, uploadFromUrl, LOCAL_PASTE_TIP,

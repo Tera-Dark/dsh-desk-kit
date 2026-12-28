@@ -214,6 +214,123 @@ export const reminders = {
     return { reminder: r, date: day }
   },
 
+  /**
+   * 批量签到(一键全部标记为已完成):
+   * - 传 items:[{id, date}] 或 ids:[id] 时按指定列表打卡;
+   * - scope === 'today' 时把今天所有未完成提醒一次打完;
+   * - 缺省时把当前所有未确认弹窗提醒对应的事项一次打完并清掉弹窗。
+   */
+  checkinAll(input = {}, now = new Date()) {
+    const today = localYmd(now)
+    const pairs = []
+    const seen = new Set()
+    const pushPair = (id, date) => {
+      if (!id || seen.has(id)) return
+      const r = this.data.reminders.find((x) => x.id === id && !((x.deletedAt || 0) > 0))
+      if (!r) return
+      seen.add(id)
+      pairs.push({ r, date: date ? String(date).slice(0, 10) : today })
+    }
+
+    if (Array.isArray(input.items) && input.items.length) {
+      for (const it of input.items) {
+        if (it && it.id) pushPair(it.id, it.date || input.date)
+      }
+    } else if (Array.isArray(input.ids) && input.ids.length) {
+      for (const id of input.ids) pushPair(id, input.date)
+    } else if (input.scope === 'today') {
+      const view = this.todayView(now)
+      for (const item of view) {
+        if (item.done) continue
+        if (item.status === 'pending' || item.status === 'upcoming' || (item.status === 'silenced' && !item.startTomorrow)) {
+          pushPair(item.id, item.dueDate || today)
+        }
+      }
+    } else {
+      for (const a of this.data.alerts) {
+        if (a.acked) continue
+        if (a.refId) pushPair(a.refId, a.dueDate || a.date || today)
+      }
+    }
+
+    const completed = []
+    const nowMs = Date.now()
+    for (const { r, date } of pairs) {
+      if (!Array.isArray(r.doneDates)) r.doneDates = []
+      if (!r.doneDates.includes(date)) r.doneDates.push(date)
+      if (r.doneDates.length > MAX_CHECKINS) r.doneDates = r.doneDates.slice(-MAX_CHECKINS)
+      r.silencedDates = (r.silencedDates || []).filter((d) => d !== date)
+      r.snoozeUntil = 0
+      r.startTomorrow = false
+      r.updatedAt = nowMs
+      completed.push({ id: r.id, title: r.title, date })
+    }
+    if (completed.length) {
+      const doneKey = new Set(completed.map((c) => c.id + '|' + c.date))
+      const doneIds = new Set(completed.map((c) => c.id))
+      this.data.alerts = this.data.alerts.filter((a) => {
+        if (!a.refId) return true
+        if (doneKey.has(a.refId + '|' + a.date) || doneKey.has(a.refId + '|' + a.dueDate)) return false
+        if (!a.acked && doneIds.has(a.refId)) return false
+        return true
+      })
+    }
+    // 缺省按告警弹窗一键完成时,顺手把没有 refId 的孤立未读告警也收掉
+    if (!input.items && !input.ids && input.scope !== 'today') {
+      for (const a of this.data.alerts) {
+        if (!a.acked) { a.acked = true; a.ackedAt = nowMs }
+      }
+    }
+    this.save()
+    return { count: completed.length, completed }
+  },
+
+  /** 批量取消签到(用于一键全部完成后的「撤销」)。 */
+  uncheckinAll(input = {}) {
+    const today = localYmd()
+    const items = Array.isArray(input.items)
+      ? input.items
+      : (Array.isArray(input.ids) ? input.ids.map((id) => ({ id, date: input.date || today })) : [])
+    const restored = []
+    const nowMs = Date.now()
+    for (const it of items) {
+      if (!it || !it.id) continue
+      const r = this.data.reminders.find((x) => x.id === it.id)
+      if (!r) continue
+      const day = it.date ? String(it.date).slice(0, 10) : today
+      r.doneDates = (r.doneDates || []).filter((d) => d !== day)
+      r.updatedAt = nowMs
+      this.data.alerts = this.data.alerts.filter((a) => !(a.refId === r.id && a.date === day))
+      restored.push({ id: r.id, date: day })
+    }
+    if (restored.length) this.save()
+    return { count: restored.length, restored }
+  },
+
+  /** 批量稍后提醒:把当前未读告警对应的全部提醒一起延后,下次仍一次性汇总弹出。 */
+  snoozeAll(minutes, nowMs = Date.now()) {
+    const min = Number.isFinite(Number(minutes)) ? Math.max(1, Math.min(720, Math.round(Number(minutes)))) : 20
+    const today = localYmd(new Date(nowMs))
+    const touched = new Set()
+    for (const a of this.data.alerts) {
+      if (a.acked) continue
+      a.acked = true
+      a.ackedAt = nowMs
+      if (a.refId) touched.add(a.refId)
+    }
+    let count = 0
+    for (const id of touched) {
+      const r = this.data.reminders.find((x) => x.id === id && !((x.deletedAt || 0) > 0))
+      if (!r) continue
+      r.snoozeUntil = nowMs + min * 60000
+      r.silencedDates = (r.silencedDates || []).filter((d) => d !== today)
+      r.updatedAt = nowMs
+      count++
+    }
+    this.save()
+    return { count, minutes: min, until: nowMs + min * 60000 }
+  },
+
   /** 静音到某个时刻(点「稍后提醒」)。 */
   snooze(id, minutes, nowMs = Date.now()) {
     const r = this.data.reminders.find((x) => x.id === id)
@@ -313,6 +430,7 @@ export const reminders = {
           dueDate,
           title: r.title,
           text: r.note || '',
+          url: r.url || '',
           at: nowMs,
           dueAt: occ.getTime(),
           over: nowMs >= occ.getTime(),
@@ -406,6 +524,17 @@ export const reminders = {
   },
 
   pendingAlerts() {
-    return this.data.alerts.filter((a) => !a.acked).sort((a, b) => b.at - a.at)
+    const byRef = new Map()
+    const out = []
+    const sorted = this.data.alerts.filter((a) => !a.acked).sort((a, b) => b.at - a.at)
+    for (const a of sorted) {
+      const key = a.refId ? (a.refId + '|' + (a.date || '')) : a.id
+      if (byRef.has(key)) continue
+      byRef.set(key, true)
+      const r = a.refId ? this.data.reminders.find((x) => x.id === a.refId) : null
+      const url = (r && r.url) || a.url || ''
+      out.push(url && a.url !== url ? { ...a, url } : a)
+    }
+    return out
   },
 }

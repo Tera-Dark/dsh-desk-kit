@@ -13,6 +13,7 @@
     overflow: hidden;
     background: transparent;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
   .stage {
     position: relative;
@@ -20,26 +21,34 @@
     height: 76px;
   }
 
-  /* 拖动靠近屏边时的实时磁吸预判光条:松手前就知道会不会吸附贴边 */
+  /* 拖动靠近屏边时的实时磁吸预判光条:克制黑白磨砂光带 */
   .magnet {
     position: absolute;
-    background: #0071E3;
+    background: rgba(20, 21, 24, 0.72);
     border-radius: 999px;
     opacity: 0;
     pointer-events: none;
-    box-shadow: 0 0 8px rgba(0, 113, 227, 0.55);
-    transition: opacity 140ms ease;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.78),
+      0 2px 8px rgba(15, 17, 22, 0.24);
+    transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
   }
-  .magnet.m-right { right: 0; top: 14px; width: 3px; height: 48px; }
-  .magnet.m-left { left: 0; top: 14px; width: 3px; height: 48px; }
-  .magnet.m-top { top: 0; left: 14px; width: 48px; height: 3px; }
-  .magnet.m-bottom { bottom: 0; left: 14px; width: 48px; height: 3px; }
+  body.dark .magnet {
+    background: rgba(248, 249, 251, 0.86);
+    box-shadow:
+      0 0 0 1px rgba(15, 17, 22, 0.35),
+      0 0 10px rgba(255, 255, 255, 0.28);
+  }
+  .magnet.m-right { right: 0; top: 15px; width: 3px; height: 46px; }
+  .magnet.m-left { left: 0; top: 15px; width: 3px; height: 46px; }
+  .magnet.m-top { top: 0; left: 15px; width: 46px; height: 3px; }
+  .magnet.m-bottom { bottom: 0; left: 15px; width: 46px; height: 3px; }
   body.mag-right .magnet.m-right,
   body.mag-left .magnet.m-left,
   body.mag-top .magnet.m-top,
-  body.mag-bottom .magnet.m-bottom { opacity: 0.95; }
+  body.mag-bottom .magnet.m-bottom { opacity: 0.96; }
 
-  /* 悬浮球本体:双层黑白相交结构(白外细边 + 墨黑表圈 + 高光纯白内芯) */
+  /* ==================== 悬浮球本体:Google 轻奢透明磨砂玻璃 + 黑白磨砂质感 ==================== */
   .orb {
     position: absolute;
     left: 14px;
@@ -51,111 +60,230 @@
     align-items: center;
     justify-content: center;
     cursor: grab;
-    background: linear-gradient(145deg, #2B2B30 0%, #101012 100%);
+    /* 浅色:通透石英白磨砂玻璃外环 */
+    background: linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(244, 245, 248, 0.58) 52%,
+      rgba(226, 229, 235, 0.68) 100%
+    );
+    backdrop-filter: blur(22px) saturate(1.45);
+    -webkit-backdrop-filter: blur(22px) saturate(1.45);
     box-shadow:
-      0 0 0 1.5px rgba(255, 255, 255, 0.94),
-      0 6px 12px rgba(0, 0, 0, 0.24),
-      0 2px 4px rgba(0, 0, 0, 0.16);
+      inset 0 1px 0 rgba(255, 255, 255, 0.94),
+      inset 0 -1px 1px rgba(15, 17, 22, 0.08),
+      0 0 0 1px rgba(255, 255, 255, 0.72),
+      0 0 0 1.75px rgba(17, 19, 24, 0.11),
+      0 10px 22px rgba(15, 17, 22, 0.18),
+      0 2px 6px rgba(15, 17, 22, 0.10);
     transform-origin: center;
     transition:
-      left 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      top 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      height 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      border-radius 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      transform 160ms cubic-bezier(0.32, 0.72, 0, 1),
-      box-shadow 180ms ease;
+      left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease,
+      background 180ms ease;
     will-change: left, top, width, height, transform;
   }
+
+  /* 深色:烟熏黑曜石透明磨砂玻璃外环 */
+  body.dark .orb {
+    background: linear-gradient(
+      148deg,
+      rgba(56, 58, 66, 0.78) 0%,
+      rgba(24, 25, 30, 0.64) 52%,
+      rgba(13, 14, 17, 0.78) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.38),
+      0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 0 0 1.75px rgba(0, 0, 0, 0.36),
+      0 12px 24px rgba(0, 0, 0, 0.44),
+      0 2px 6px rgba(0, 0, 0, 0.28);
+  }
+
+  /* 微颗粒磨砂玻璃漫反射纹理层 */
+  .orb::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.065;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-size: 48px 48px;
+  }
+
+  /* 玻璃顶弧轻奢镜面高光折射层 */
+  .orb::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.48) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      transparent 58%,
+      rgba(255, 255, 255, 0.16) 100%
+    );
+    opacity: 0.85;
+  }
+  body.dark .orb::after {
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.03) 40%,
+      transparent 60%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+  }
+
   .orb.dragging {
     cursor: grabbing;
     transition: transform 80ms ease, box-shadow 120ms ease;
-    transform: scale(0.92);
+    transform: scale(0.93);
     box-shadow:
-      0 0 0 1.5px #FFFFFF,
-      0 9px 14px rgba(0, 0, 0, 0.30);
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 0 0 1px rgba(255, 255, 255, 0.86),
+      0 0 0 1.75px rgba(17, 19, 24, 0.16),
+      0 12px 22px rgba(15, 17, 22, 0.26);
+  }
+  body.dark .orb.dragging {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 0 0 1px rgba(255, 255, 255, 0.24),
+      0 14px 26px rgba(0, 0, 0, 0.54);
   }
   .orb.dragging .core {
-    transform: scale(0.94);
+    transform: scale(0.95);
   }
 
-  /* 加速球感外环动态分段光弧 */
-  .orbit {
-    position: absolute;
-    inset: -3px;
-    width: 54px;
-    height: 54px;
-    pointer-events: none;
-    opacity: 0.45;
-    transition: opacity 180ms ease;
-  }
-  .orbit-ring {
-    transform-origin: 27px 27px;
-    animation: dk-spin 10s linear infinite;
-  }
-  body.hovering .orbit,
-  body.panel-open .orbit { opacity: 0.92; }
-  .orb.dragging .orbit { opacity: 1; }
-  .orb.dragging .orbit-ring { animation-duration: 1.5s; }
-  body.tucked .orbit { opacity: 0; }
-
-  /* 贴边落锁瞬间的脉冲环 */
+  /* 贴边落锁瞬间的轻奢白霜脉冲环 */
   .pulse {
     position: absolute;
     inset: -2px;
     border-radius: inherit;
-    border: 2px solid #0071E3;
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 0 0.5px rgba(17, 19, 24, 0.14);
     opacity: 0;
     pointer-events: none;
   }
   .orb.dock-flash .pulse {
-    animation: dk-dock-pulse 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: dk-dock-pulse 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
-  /* 内层高光白芯 */
+  /* 内层同心圆:丝绒哑光黑曜石(浅色) / 柔雾雪花白陶瓷(深色) */
   .core {
     position: relative;
-    width: 34px;
-    height: 34px;
-    border-radius: 17px;
+    z-index: 1;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at 34% 26%, #FFFFFF 0%, #F3F4F7 78%, #E4E6EC 100%);
-    color: #141416;
-    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: radial-gradient(circle at 32% 24%, #35373D 0%, #1B1C20 58%, #101114 100%);
+    color: #F8F9FA;
+    border: 0.75px solid rgba(255, 255, 255, 0.16);
     box-shadow:
-      inset 0 1.5px 2px rgba(255, 255, 255, 0.96),
-      inset 0 -2px 3px rgba(0, 0, 0, 0.08),
-      0 1px 2px rgba(0, 0, 0, 0.36);
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.34),
+      0 2px 5px rgba(15, 17, 22, 0.26);
     transition:
-      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      height 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      border-radius 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      margin 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
+      width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 180ms ease;
+  }
+  body.dark .core {
+    background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(235, 237, 242, 0.90) 64%, rgba(214, 217, 224, 0.86) 100%);
+    color: #131417;
+    border: 0.75px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1.5px 2px rgba(15, 17, 22, 0.10),
+      0 2px 6px rgba(0, 0, 0, 0.34);
   }
   .ico {
-    transition: transform 180ms ease, opacity 140ms ease;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
   }
 
-  /* 悬停与展开反馈 */
+  /* 工作模式微光铂金点(极克制,不喧宾夺主) */
+  .mode-dot {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(17, 19, 24, 0.28);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 160ms ease, transform 160ms ease;
+    pointer-events: none;
+  }
+  body.dark .mode-dot {
+    background: #141518;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  }
+  body.work-mode:not(.tucked) .mode-dot {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+
+  /* 悬停与展开反馈:纯黑白质感高光呼吸,无廉价荧光 */
   body.hovering:not(.tucked) .orb:not(.dragging) {
-    transform: scale(1.06);
+    transform: scale(1.045);
+    background: linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.90) 0%,
+      rgba(246, 247, 250, 0.68) 52%,
+      rgba(232, 234, 240, 0.76) 100%
+    );
     box-shadow:
-      0 0 0 1.5px #FFFFFF,
-      0 8px 14px rgba(0, 0, 0, 0.28),
-      0 2px 4px rgba(0, 0, 0, 0.16);
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      0 0 0 1px rgba(255, 255, 255, 0.86),
+      0 0 0 1.75px rgba(17, 19, 24, 0.14),
+      0 12px 24px rgba(15, 17, 22, 0.22),
+      0 3px 8px rgba(15, 17, 22, 0.12);
+  }
+  body.dark.hovering:not(.tucked) .orb:not(.dragging) {
+    background: linear-gradient(
+      148deg,
+      rgba(68, 70, 78, 0.84) 0%,
+      rgba(28, 30, 35, 0.72) 52%,
+      rgba(15, 16, 20, 0.84) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      0 0 0 1px rgba(255, 255, 255, 0.24),
+      0 0 0 1.75px rgba(0, 0, 0, 0.42),
+      0 14px 26px rgba(0, 0, 0, 0.50);
   }
   body.panel-open .orb {
     box-shadow:
-      0 0 0 2px #0071E3,
-      0 0 0 4px rgba(0, 113, 227, 0.22),
-      0 8px 14px rgba(0, 0, 0, 0.24);
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 0 0 1.5px rgba(255, 255, 255, 0.92),
+      0 0 0 3.5px rgba(20, 21, 24, 0.22),
+      0 10px 22px rgba(15, 17, 22, 0.20);
+  }
+  body.dark.panel-open .orb {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 0 0 1.5px rgba(255, 255, 255, 0.78),
+      0 0 0 3.5px rgba(255, 255, 255, 0.14),
+      0 12px 26px rgba(0, 0, 0, 0.48);
   }
 
-  /* ==================== 0px 无缝贴边 D 形收纳把手 ==================== */
-  /* 窗口紧贴屏边不动,球体在窗口内顺滑收缩并无缝贴合显示器物理边缘 */
+  /* ==================== 0px 无缝贴边磨砂玻璃 D 形收纳把手 ==================== */
   body.tucked.edge-right .orb {
     left: 56px;
     top: 12px;
@@ -163,11 +291,14 @@
     height: 52px;
     border-radius: 13px 0 0 13px;
     justify-content: flex-end;
+    padding-right: 2px;
     box-shadow:
-      -1.5px 0 0 rgba(255, 255, 255, 0.95),
-      0 -1.5px 0 rgba(255, 255, 255, 0.95),
-      0 1.5px 0 rgba(255, 255, 255, 0.95),
-      -3px 2px 10px rgba(0, 0, 0, 0.26);
+      inset 1px 0 0 rgba(255, 255, 255, 0.92),
+      inset 0 1px 0 rgba(255, 255, 255, 0.88),
+      -1px 0 0 rgba(17, 19, 24, 0.11),
+      0 -1px 0 rgba(17, 19, 24, 0.09),
+      0 1px 0 rgba(17, 19, 24, 0.11),
+      -4px 3px 12px rgba(15, 17, 22, 0.18);
   }
   body.tucked.edge-left .orb {
     left: 0;
@@ -176,11 +307,14 @@
     height: 52px;
     border-radius: 0 13px 13px 0;
     justify-content: flex-start;
+    padding-left: 2px;
     box-shadow:
-      1.5px 0 0 rgba(255, 255, 255, 0.95),
-      0 -1.5px 0 rgba(255, 255, 255, 0.95),
-      0 1.5px 0 rgba(255, 255, 255, 0.95),
-      3px 2px 10px rgba(0, 0, 0, 0.26);
+      inset -1px 0 0 rgba(255, 255, 255, 0.92),
+      inset 0 1px 0 rgba(255, 255, 255, 0.88),
+      1px 0 0 rgba(17, 19, 24, 0.11),
+      0 -1px 0 rgba(17, 19, 24, 0.09),
+      0 1px 0 rgba(17, 19, 24, 0.11),
+      4px 3px 12px rgba(15, 17, 22, 0.18);
   }
   body.tucked.edge-top .orb {
     left: 12px;
@@ -189,11 +323,13 @@
     height: 20px;
     border-radius: 0 0 13px 13px;
     align-items: flex-start;
+    padding-top: 2px;
     box-shadow:
-      -1.5px 0 0 rgba(255, 255, 255, 0.95),
-      1.5px 0 0 rgba(255, 255, 255, 0.95),
-      0 1.5px 0 rgba(255, 255, 255, 0.95),
-      0 3px 10px rgba(0, 0, 0, 0.26);
+      inset 0 -1px 0 rgba(255, 255, 255, 0.88),
+      -1px 0 0 rgba(17, 19, 24, 0.10),
+      1px 0 0 rgba(17, 19, 24, 0.10),
+      0 1px 0 rgba(17, 19, 24, 0.11),
+      0 4px 12px rgba(15, 17, 22, 0.18);
   }
   body.tucked.edge-bottom .orb {
     left: 12px;
@@ -202,75 +338,86 @@
     height: 20px;
     border-radius: 13px 13px 0 0;
     align-items: flex-end;
+    padding-bottom: 2px;
     box-shadow:
-      -1.5px 0 0 rgba(255, 255, 255, 0.95),
-      1.5px 0 0 rgba(255, 255, 255, 0.95),
-      0 -1.5px 0 rgba(255, 255, 255, 0.95),
-      0 -3px 10px rgba(0, 0, 0, 0.26);
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      -1px 0 0 rgba(17, 19, 24, 0.10),
+      1px 0 0 rgba(17, 19, 24, 0.10),
+      0 -1px 0 rgba(17, 19, 24, 0.11),
+      0 -4px 12px rgba(15, 17, 22, 0.18);
+  }
+  body.dark.tucked .orb {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 4px 14px rgba(0, 0, 0, 0.42);
   }
 
   body.tucked.edge-right .core {
-    width: 13px;
-    height: 38px;
-    border-radius: 8px 0 0 8px;
+    width: 11px;
+    height: 36px;
+    border-radius: 7px 0 0 7px;
     border-right: none;
   }
   body.tucked.edge-left .core {
-    width: 13px;
-    height: 38px;
-    border-radius: 0 8px 8px 0;
+    width: 11px;
+    height: 36px;
+    border-radius: 0 7px 7px 0;
     border-left: none;
   }
   body.tucked.edge-top .core {
-    width: 38px;
-    height: 13px;
-    border-radius: 0 0 8px 8px;
+    width: 36px;
+    height: 11px;
+    border-radius: 0 0 7px 7px;
     border-top: none;
   }
   body.tucked.edge-bottom .core {
-    width: 38px;
-    height: 13px;
-    border-radius: 8px 8px 0 0;
+    width: 36px;
+    height: 11px;
+    border-radius: 7px 7px 0 0;
     border-bottom: none;
   }
   body.tucked .ico { opacity: 0; transform: scale(0.4); }
 
-  /* 贴边把手内侧高反差指示条(常态深黑,有待办亮红) */
+  /* 贴边把手内侧精细蚀刻指示条 */
   .grip {
     position: absolute;
-    width: 3.5px;
+    width: 2.5px;
     height: 16px;
     border-radius: 999px;
-    background: #141416;
+    background: rgba(248, 249, 251, 0.88);
     opacity: 0;
     transition: opacity 180ms ease, background 180ms ease;
   }
+  body.dark .grip { background: rgba(19, 20, 23, 0.82); }
   body.tucked .grip { opacity: 1; }
-  body.work-mode.tucked:not(.has-due) .grip { background: #0071E3; }
-  body.work-mode .orbit { opacity: 0.92; }
   body.tucked.edge-top .grip,
-  body.tucked.edge-bottom .grip { width: 16px; height: 3.5px; }
-  body.has-due.tucked .grip { background: #D70015; }
+  body.tucked.edge-bottom .grip { width: 16px; height: 2.5px; }
+  body.has-due.tucked .grip { background: #EA4335; }
 
-  /* 待办角标 */
+  /* 待办角标:克制高反差磨砂圆丸 */
   .badge {
     position: absolute;
-    top: -4px;
-    right: -4px;
+    top: -3px;
+    right: -3px;
+    z-index: 2;
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
     border-radius: 999px;
-    background: #D70015;
+    background: #D93025;
     color: #FFFFFF;
-    border: 2px solid #FFFFFF;
+    border: 1.5px solid rgba(255, 255, 255, 0.94);
     font-size: 10px;
-    font-weight: 700;
-    line-height: 14px;
+    font-weight: 600;
+    line-height: 15px;
     text-align: center;
     font-variant-numeric: tabular-nums;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.26);
+    box-shadow: 0 2px 6px rgba(15, 17, 22, 0.24);
     display: none;
+  }
+  body.dark .badge {
+    border-color: rgba(24, 25, 30, 0.92);
   }
   .badge.on { display: block; }
   body.tucked.edge-right .badge { left: -6px; right: auto; top: -4px; }
@@ -278,16 +425,16 @@
   body.tucked.edge-top .badge { bottom: -6px; top: auto; right: -4px; }
   body.tucked.edge-bottom .badge { top: -6px; bottom: auto; right: -4px; }
 
-  @keyframes dk-spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
   @keyframes dk-dock-pulse {
-    0% { transform: scale(0.96); opacity: 0.78; }
-    100% { transform: scale(1.34); opacity: 0; }
+    0% { transform: scale(0.96); opacity: 0.72; }
+    100% { transform: scale(1.32); opacity: 0; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .orb { backdrop-filter: none; -webkit-backdrop-filter: none; background: #F5F5F7; }
+    body.dark .orb { background: #1B1B1E; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .orb, .core, .ico, .orbit-ring, .pulse, .magnet { animation: none !important; transition: none !important; }
+    .orb, .core, .ico, .pulse, .magnet, .mode-dot { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 </style>
 </head>
@@ -298,21 +445,17 @@
     <div class="magnet m-top"></div>
     <div class="magnet m-bottom"></div>
     <div class="orb" id="orb" title="随手台 · 左键打开 · 中键直达跑图提示词 · 拖动任意摆放或靠边吸附">
-      <svg class="orbit" viewBox="0 0 54 54" fill="none" aria-hidden="true">
-        <g class="orbit-ring">
-          <circle cx="27" cy="27" r="25" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1.25" stroke-dasharray="15 14 5 14" stroke-linecap="round"></circle>
-          <circle cx="27" cy="27" r="25" stroke="#0071E3" stroke-opacity="0.82" stroke-width="1.25" stroke-dasharray="10 70" stroke-dashoffset="16" stroke-linecap="round"></circle>
-        </g>
-      </svg>
       <div class="pulse"></div>
       <div class="core">
-        <svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 4h6v3H9z"></path>
-          <path d="M8 5H6v16h12V5h-2"></path>
-          <path d="M9 12h6"></path>
-          <path d="M9 16h4"></path>
+        <!-- 极简黑白层叠卡片几何徽章 -->
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4.5" y="4.5" width="15" height="15" rx="4.2"></rect>
+          <path d="M8.5 10h7"></path>
+          <path d="M8.5 14h4.5"></path>
+          <circle cx="15.5" cy="14" r="0.9" fill="currentColor" stroke="none"></circle>
         </svg>
         <div class="grip" aria-hidden="true"></div>
+        <span class="mode-dot" aria-hidden="true"></span>
       </div>
       <span class="badge" id="badge"></span>
     </div>

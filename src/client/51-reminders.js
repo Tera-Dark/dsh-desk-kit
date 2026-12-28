@@ -221,8 +221,19 @@
        return true
      })
 
-     // 今天还没打卡的签到页:够两条才出「全部打开」,一条时行内「打开」就够了
+     // 今天还没打卡的签到页与未完成事项:支持一键全部完成 / 全部打开
      const links = checkinLinks(state)
+     const undoneToday = sorted.filter((r) => isToday(r) && !r.done)
+     const completeTodayAll = async () => {
+       if (!undoneToday.length) return
+       const items = undoneToday.map((r) => ({ id: r.id, date: r.dueDate }))
+       const res = await completeAllReminders(run, items, true)
+       if (!res.ok) { say('没能全部标为完成,请再点一次'); return }
+       say(
+         '已全部标记完成（' + res.completed.length + ' 项）',
+         { action: 'reminder.uncheckinAll', payload: { items: res.completed.map((c) => ({ id: c.id, date: c.date })) } },
+       )
+     }
      const openAll = async () => {
        const { opened, blocked } = openMany(links.map((l) => l.url))
        if (!blocked.length) { say('已打开 ' + opened.length + ' 个签到页'); return }
@@ -250,7 +261,7 @@
                h('div', { key: 'x', className: '__dk_itext' }, r.title),
                h('div', { key: 'act', className: '__dk_iact' }, [
                  h('button', { key: 'rs', className: '__dk_mini', title: '恢复', 'aria-label': '恢复', onClick: () => run('reminder.restore', { id: r.id }) }, h(Ico, { name: 'undo', size: 15 })),
-                 h('button', { key: 'pg', className: '__dk_mini', title: '彻底删除', 'aria-label': '彻底删除', onClick: () => { if (window.confirm('彻底删除「' + r.title + '」?不可恢复')) run('reminder.purge', { id: r.id }) } }, h(Ico, { name: 'x', size: 15 })),
+                 h(InlineConfirmBtn, { key: 'pg', title: '彻底删除', confirmText: '彻底删除', onConfirm: () => run('reminder.purge', { id: r.id }) }),
                ]),
              ]),
              h('div', { key: 'm', className: '__dk_imeta' }, [
@@ -297,14 +308,26 @@
            pausedCount ? h('button', { key: 'ps', className: '__dk_chip' + (filter === 'paused' ? ' on' : ''), onClick: () => setFilter('paused') }, '已暂停 ' + pausedCount) : null,
          ])
          : null,
-       links.length >= 2
+       undoneToday.length >= 2 || links.length >= 2
          ? h('div', { key: 'allin', className: '__dk_toolbar' }, [
-           h('button', {
-             key: 'b', className: '__dk_btn',
-             title: '按时间顺序打开今天还没打卡的 ' + links.length + ' 个签到页',
-             onClick: openAll,
-           }, '全部打开'),
-           h('span', { key: 'h', className: '__dk_hint' }, '今天还有 ' + links.length + ' 个签到没打开'),
+           undoneToday.length >= 2
+             ? h('button', {
+               key: 'doneall', type: 'button', className: '__dk_btn p',
+               title: '一键将今天未完成的 ' + undoneToday.length + ' 项提醒全部标记为已完成',
+               onClick: completeTodayAll,
+             }, '全部完成')
+             : null,
+           links.length >= 2
+             ? h('button', {
+               key: 'b', type: 'button', className: '__dk_btn',
+               title: '按时间顺序打开今天还没打卡的 ' + links.length + ' 个签到页',
+               onClick: openAll,
+             }, '全部打开')
+             : null,
+           h('span', { key: 'h', className: '__dk_hint' },
+             links.length >= 2
+               ? ('今天还有 ' + links.length + ' 个签到没打开')
+               : ('今日还有 ' + undoneToday.length + ' 项未完成')),
          ])
          : null,
        adding ? h(ReminderForm, { key: 'new', title: '新提醒', initial: {}, onSave: (v) => save(null, v), onCancel: () => setAdding(false) }) : null,

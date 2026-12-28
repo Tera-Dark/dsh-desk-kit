@@ -204,11 +204,13 @@
 
    /**
     * 从 JSON 还原。默认「合并」(按 id 去重,本地优先),
-    * 「整体替换」必须二次确认 —— 服务端会先把现有 data.json 另存一份再动手。
+    * 「整体替换」采用非阻塞内联二次确认(Cupertino Craft v5.1 CX07) —— 服务端会先把现有 data.json 另存一份再动手。
     */
    function ImportRow({ run }) {
      const [msg, setMsg] = useState('')
      const [busy, setBusy] = useState(false)
+     const [pending, setPending] = useState(null)       // { name, backup }
+     const [armReplace, setArmReplace] = useState(false)
      const picker = useRef(null)
      const start = () => { if (picker.current) picker.current.click() }
      const onFile = async (e) => {
@@ -217,15 +219,24 @@
        if (!file) return
        setBusy(true)
        setMsg('读文件…')
+       setArmReplace(false)
        try {
          const text = await file.text()
          let backup = null
          try { backup = JSON.parse(text) } catch { throw new Error('这个文件不是 JSON') }
-         const mode = window.confirm('点「确定」= 合并(不覆盖现有数据)\n点「取消」= 整体替换(会先自动备份当前数据)') ? 'merge' : 'replace'
-         if (mode === 'replace' && !window.confirm('整体替换:现在的便签/提醒/网页/附件记录会被清掉,只保留备份里的。继续?')) {
-           setMsg('已取消'); setBusy(false); return
-         }
-         setMsg(mode === 'replace' ? '替换中…' : '合并中…')
+         setPending({ name: file.name || 'backup.json', backup })
+         setMsg('')
+       } catch (err) {
+         setMsg('读取失败:' + String((err && err.message) || err))
+       } finally { setBusy(false) }
+     }
+     const executeImport = async (mode) => {
+       if (!pending || busy) return
+       if (mode === 'replace' && !armReplace) { setArmReplace(true); return }
+       const backup = pending.backup
+       setBusy(true)
+       setMsg(mode === 'replace' ? '替换中…' : '合并中…')
+       try {
          const res = await fetch(API + '/import', {
            method: 'POST',
            headers: { 'content-type': 'application/json', ...HEAD },
@@ -242,6 +253,8 @@
          if (r.locked) line += ';' + r.locked + ' 条保险库解不开(换过 vault.key)'
          if (r.missingBlobs) line += ';' + r.missingBlobs + ' 个附件缺原件(备份不含原件)'
          if (r.backupFile) line += ';原数据已另存'
+         setPending(null)
+         setArmReplace(false)
          setMsg(line)
          if (run) await run('settings.update', {})   // 顺手拉一次新快照
        } catch (err) {
@@ -254,6 +267,16 @@
          h('button', { key: 'b', className: '__dk_btn', disabled: busy, onClick: start }, [h(Ico, { key: 'i', name: 'undo', size: 14 }), busy ? ' 处理中…' : ' 选择备份文件']),
          h('span', { key: 'h', className: '__dk_hint' }, '合并:按 id 去重;替换:先自动备份'),
        ]),
+       pending
+         ? h('div', { key: 'cf', className: '__dk_import_confirm' }, [
+           h('span', { key: 'fn', className: '__dk_hint' }, '已读取「' + pending.name + '」· ' + (armReplace ? '再次点击将先自动备份并整体替换当前数据' : '请选择导入方式')),
+           h('div', { key: 'acts', className: '__dk_frow' }, [
+             h('button', { key: 'm', type: 'button', className: '__dk_btn p', disabled: busy, onClick: () => executeImport('merge') }, '合并导入'),
+             h('button', { key: 'rp', type: 'button', className: '__dk_btn __dk_btn--danger', disabled: busy, onClick: () => executeImport('replace') }, armReplace ? '确认整体替换' : '整体替换'),
+             h('button', { key: 'c', type: 'button', className: '__dk_btn', disabled: busy, onClick: () => { setPending(null); setArmReplace(false); setMsg('已取消') } }, '取消'),
+           ]),
+         ])
+         : null,
        h('input', {
          key: 'f', ref: picker, type: 'file', accept: '.json,application/json', style: { display: 'none' },
          onChange: onFile,

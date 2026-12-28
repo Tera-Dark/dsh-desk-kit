@@ -38,7 +38,8 @@
 服务端（ESM，可自由拆分）
   index.js        组合根：只做装配 —— 建 store、挂路由、挂工具、挂定时器
   store.js        数据模型 + 持久化（loadData/save/refresh）+ JSON 读写 + 公共工具
-  domains/        便签 / 提醒 / 网页 / 附件 / 保险库（按域，mixin 挂回 DeskStore）
+  domains/        便签 / 提醒 / 网页 / 附件 / 保险库 / 跑图提示词（按域，mixin 挂回 DeskStore）
+  desktop/        Electron 独立桌面悬浮球、展开面板与单卡汇总提醒浮窗（bridge-host / main.cjs / geometry.js）
   backup.js       导入归一化 + importBackup / exportAll
   search.js       中英别名 + searchAll
   maintenance.js  垃圾箱到期表 / 磁盘用量 / sweepTrash / humanBytes
@@ -98,12 +99,11 @@ npm run test:installed
 
 1. ~~**store.js 按域拆分**~~ —— 1.26.0 完成：store.js 255 行，便签/提醒/网页/附件/保险库在 `domains/`，导入/搜索/清理/快照各一个根模块。
 2. **`act()` 的 switch 收敛成动作表**：现在同一件事有「工具」和「HTTP action」两个入口，逻辑各写一遍。
-3. **抽公共 presenter**：client.js 已按页拆成 18 个源文件、样式已收成 token；浮标壳与侧栏壳仍各自渲染 header/等级/提醒。
+3. **抽公共 presenter**：client.js 已按页拆成 19 个源文件、样式已统一为 Cupertino Craft v5.1 语义 token；浮标壳与侧栏壳仍各自渲染 header/等级/提醒。
    问题台账（改过什么、还剩什么）见 [ISSUES.md](ISSUES.md)。
 4. **剩余源码字符串断言**逐步换成行为断言。
-5. **历史视觉层清理**：1.x / 2.0 的视觉规则已被 3.0 单色层覆盖,合并它们是一次独立重构
-   (1.24.0 起在浅色宿主上实测过,深色宿主仍需一次)。
-6. **空 catch 收敛**：源码里还有约 40 处没有写明「为什么安全」，按官方规则应单语句 + 注释。
+5. ~~**历史视觉层清理**~~ —— 已于 1.35.0–1.37.0 清理完毕，全量收敛至 `20-style.js` 的 Cupertino Craft v5.1 单一真身 + `docs/tokens.css`（33 组 WCAG 2.1 色对全绿）。
+6. **空 catch 收敛**：源码里还有若干处未写明「为什么安全」，按规范应单语句 + 注释。
 
 ## 七、回滚
 

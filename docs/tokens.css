@@ -1,0 +1,93 @@
+/* dsh-desk-kit — Cupertino Craft v5.1 Semantic Token Specification
+ * Universal Codex × Apple Fusion palette across light / dark / oled themes.
+ * Verified by Cupertino Craft scripts/contrast.mjs (all 33 WCAG 2.1 pairs PASS).
+ */
+
+:root,
+[data-cx-theme="light"] {
+  --cx-bg: #F5F5F7;
+  --cx-sidebar: #F5F5F7;
+  --cx-canvas: #FFFFFF;
+  --cx-surface: #FFFFFF;
+  --cx-tray: #F2F2F4;
+  --cx-elevated: #EBEBED;
+  --cx-hover: rgba(0, 0, 0, 0.042);
+  --cx-active: rgba(0, 0, 0, 0.072);
+
+  --cx-fg: #1D1D1F;
+  --cx-muted: #595960;
+  --cx-subtle: #6E6E73;
+
+  --cx-border: rgba(0, 0, 0, 0.075);
+  --cx-border-strong: rgba(0, 0, 0, 0.14);
+
+  --cx-action-bg: #1D1D1F;
+  --cx-action-fg: #FFFFFF;
+  --cx-accent: #0066CC;
+  --cx-accent-soft: rgba(0, 102, 204, 0.09);
+  --cx-warn: #B25000;
+  --cx-warn-soft: rgba(178, 80, 0, 0.09);
+
+  --cx-diff-add-bg: rgba(26, 127, 55, 0.09);
+  --cx-diff-add-fg: #1A7F37;
+  --cx-diff-del-bg: rgba(207, 34, 46, 0.09);
+  --cx-diff-del-fg: #CF222E;
+
+  --cx-glass-bg: rgba(252, 252, 254, 0.80);
+  --cx-glass-solid: #FFFFFF;
+  --cx-glass-rim: rgba(255, 255, 255, 0.85);
+  --cx-glass-blur: saturate(180%) blur(20px);
+}
+
+[data-cx-theme="dark"],
+[data-cx-theme="oled"] {
+  --cx-bg: #141416;
+  --cx-sidebar: #141416;
+  --cx-canvas: #1B1B1E;
+  --cx-surface: #202024;
+  --cx-tray: #17171A;
+  --cx-elevated: #28282D;
+  --cx-hover: rgba(255, 255, 255, 0.055);
+  --cx-active: rgba(255, 255, 255, 0.095);
+
+  --cx-fg: #F5F5F7;
+  --cx-muted: #A1A1A6;
+  --cx-subtle: #8E8E93;
+
+  --cx-border: rgba(255, 255, 255, 0.09);
+  --cx-border-strong: rgba(255, 255, 255, 0.16);
+
+  --cx-action-bg: #F5F5F7;
+  --cx-action-fg: #141416;
+  --cx-accent: #409CFF;
+  --cx-accent-soft: rgba(64, 156, 255, 0.14);
+  --cx-warn: #FF9F43;
+  --cx-warn-soft: rgba(255, 159, 67, 0.14);
+
+  --cx-diff-add-bg: rgba(63, 185, 80, 0.15);
+  --cx-diff-add-fg: #3FB950;
+  --cx-diff-del-bg: rgba(255, 107, 107, 0.15);
+  --cx-diff-del-fg: #FF6B6B;
+
+  --cx-glass-bg: rgba(34, 34, 38, 0.78);
+  --cx-glass-solid: #202024;
+  --cx-glass-rim: rgba(255, 255, 255, 0.14);
+}
+
+[data-cx-theme="oled"] {
+  --cx-bg: #000000;
+  --cx-sidebar: #000000;
+  --cx-canvas: #0B0B0D;
+  --cx-surface: #121215;
+  --cx-tray: #08080A;
+  --cx-elevated: #1C1C20;
+  --cx-border: rgba(255, 255, 255, 0.12);
+  --cx-border-strong: rgba(255, 255, 255, 0.20);
+  --cx-fg: #FFFFFF;
+  --cx-muted: #A8A8AE;
+  --cx-subtle: #8E8E93;
+  --cx-action-bg: #FFFFFF;
+  --cx-action-fg: #000000;
+  --cx-glass-bg: rgba(18, 18, 22, 0.84);
+  --cx-glass-solid: #121215;
+}

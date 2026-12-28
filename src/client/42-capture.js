@@ -195,6 +195,23 @@
          key: 'fi', ref: filePicker, type: 'file', multiple: true, style: { display: 'none' },
          onChange: (e) => { addFiles(e.target.files); e.target.value = '' },
        }),
+       (text.trim() || draftFiles.length || forceKind)
+         ? h('div', { key: 'tray', className: '__dk_cap_tray' + (effectiveKind === 'secret' ? ' __dk_cap_tray--secret' : '') }, [
+           h('span', { key: 'l', className: '__dk_cap_intent' }, [
+             effectiveKind === 'secret' ? h(Ico, { key: 'lk', name: 'lock', size: 12 }) : null,
+             (forceKind ? '指定存入 · ' : '识别为 · ')
+             + (CAPTURE_LABEL[effectiveKind] || '便签')
+             + (!forceKind && preview && preview.hint ? ' · ' + preview.hint : ''),
+           ]),
+           h('div', { key: 'm', className: '__dk_cap_modes' }, CAPTURE_MODES.map(([k, label]) =>
+             h('button', {
+               key: k || 'auto', type: 'button',
+               className: '__dk_cap_mode' + (forceKind === k ? ' on' : ''),
+               onMouseDown: (e) => e.preventDefault(),
+               onClick: () => setForceKind(k),
+             }, label))),
+         ])
+         : null,
        h('div', { key: 'bar', className: '__dk_capture' + (dropOver ? ' __dk_drop_on' : '') }, [
          h('textarea', {
            key: 'i', ref: ref, rows: 1, className: '__dk_input __dk_grow', autoFocus: true,
@@ -240,23 +257,9 @@
            }),
          ])
          : null,
-       (text.trim() || draftFiles.length || forceKind)
-         ? h('div', { key: 'intent', className: '__dk_cap_bar' }, [
-           h('span', { key: 'l', className: '__dk_cap_intent' },
-             (forceKind ? '指定存入 · ' : '识别为 · ')
-             + (CAPTURE_LABEL[effectiveKind] || '便签')
-             + (!forceKind && preview && preview.hint ? ' · ' + preview.hint : '')),
-           h('div', { key: 'm', className: '__dk_cap_modes' }, CAPTURE_MODES.map(([k, label]) =>
-             h('button', {
-               key: k || 'auto', type: 'button',
-               className: '__dk_cap_mode' + (forceKind === k ? ' on' : ''),
-               onMouseDown: (e) => e.preventDefault(),
-               onClick: () => setForceKind(k),
-             }, label))),
-         ])
-         : (focused
-           ? h('div', { key: 'hint', className: '__dk_cap_hint' }, 'Enter 存 · Shift+Enter 换行 · Ctrl+V 贴图配文' + (!text && lastText ? ' · ↑ 召回上一条' : ''))
-           : null),
+       !(text.trim() || draftFiles.length || forceKind) && focused
+         ? h('div', { key: 'hint', className: '__dk_cap_hint' }, 'Enter 存 · Shift+Enter 换行 · Ctrl+V 贴图配文' + (!text && lastText ? ' · ↑ 召回上一条' : ''))
+         : null,
      ])
    }
 

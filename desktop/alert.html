@@ -13,21 +13,24 @@
     overflow: hidden;
     background: transparent;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
   :root {
+    --dsw-alias-bg-base: #F5F5F7;
     --dsw-alias-bg-layer-1: #FFFFFF;
     --dsw-alias-label-primary: #1D1D1F;
-    --dsw-alias-brand-primary: #0071E3;
+    --dsw-alias-brand-primary: #0066CC;
   }
   body.dark {
-    --dsw-alias-bg-layer-1: #1C1C1E;
+    --dsw-alias-bg-base: #141416;
+    --dsw-alias-bg-layer-1: #1B1B1E;
     --dsw-alias-label-primary: #F5F5F7;
-    --dsw-alias-brand-primary: #0A84FF;
+    --dsw-alias-brand-primary: #409CFF;
   }
   #root {
     width: 100%;
     height: 100%;
-    padding: 6px;
+    padding: 8px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -52,6 +55,25 @@
     const T = window.__spec.factory((n) => (n === 'react' ? React : ReactDOM)).__test
     T.injectCss()
     const h = React.createElement
+
+    // 拦截外部链接打开,交给系统默认浏览器
+    const origOpen = window.open
+    window.open = function (url) {
+      if (url && /^https?:\/\//i.test(String(url))) {
+        api.openExternal(String(url))
+        return { opener: null }
+      }
+      return origOpen ? origOpen.apply(window, arguments) : null
+    }
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[href]') : null
+      if (!a) return
+      const href = a.getAttribute('href') || ''
+      if (/^https?:\/\//i.test(href) && !a.hasAttribute('download')) {
+        e.preventDefault()
+        api.openExternal(href)
+      }
+    })
 
     function DesktopAlerts() {
       const [alerts, setAlerts] = React.useState([])

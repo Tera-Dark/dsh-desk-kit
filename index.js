@@ -678,16 +678,19 @@ async function act(ctx, s, action, payload) {
       if (!r) throw new Error('找不到提醒')
       return s.checkin(r.id, payload.date)
     }
+    case 'reminder.checkinAll': return s.checkinAll(payload)
     case 'reminder.uncheckin': {
       const r = findReminder(s, payload.id || payload.query)
       if (!r) throw new Error('找不到提醒')
       return s.uncheckin(r.id, payload.date)
     }
+    case 'reminder.uncheckinAll': return s.uncheckinAll(payload)
     case 'reminder.snooze': {
       const r = findReminder(s, payload.id || payload.query)
       if (!r) throw new Error('找不到提醒')
       return s.snooze(r.id, payload.minutes)
     }
+    case 'reminder.snoozeAll': return s.snoozeAll(payload.minutes)
     case 'alert.ack': return s.ackAlert(payload.id)
     case 'alert.ackAll': return s.ackAll()
     case 'alert.unackAll': return s.unackAll()

@@ -251,8 +251,11 @@ async function getStandaloneBackend() {
       case 'reminder.restore': return store.restoreReminder(payload.id)
       case 'reminder.purge': return store.purgeReminder(payload.id)
       case 'reminder.checkin': { const r = findReminder(payload.id || payload.query); if (!r) throw new Error('找不到提醒'); return store.checkin(r.id, payload.date) }
+      case 'reminder.checkinAll': return store.checkinAll(payload)
       case 'reminder.uncheckin': { const r = findReminder(payload.id || payload.query); if (!r) throw new Error('找不到提醒'); return store.uncheckin(r.id, payload.date) }
+      case 'reminder.uncheckinAll': return store.uncheckinAll(payload)
       case 'reminder.snooze': { const r = findReminder(payload.id || payload.query); if (!r) throw new Error('找不到提醒'); return store.snooze(r.id, payload.minutes) }
+      case 'reminder.snoozeAll': return store.snoozeAll(payload.minutes)
       case 'alert.ack': return store.ackAlert(payload.id)
       case 'alert.ackAll': return store.ackAll()
       case 'alert.unackAll': return store.unackAll()
@@ -692,7 +695,9 @@ app.whenReady().then(async () => {
     const muted = !!(st.settings && st.settings.muted)
     const alerts = muted ? [] : (st.alerts || [])
     const pend = (st.reminders || []).filter((r) => r.status === 'pending' && !r.done)
-    return pend.length + alerts.length
+    const pendIds = new Set(pend.map((r) => r.id).filter(Boolean))
+    const extraAlerts = alerts.filter((a) => !a.refId || !pendIds.has(a.refId))
+    return pend.length + extraAlerts.length
   }
 
   const ballWin = new BrowserWindow({
@@ -1231,6 +1236,10 @@ app.whenReady().then(async () => {
           fs.mkdirSync(outDir, { recursive: true })
           const img = await ballWin.webContents.capturePage()
           fs.writeFileSync(path.join(outDir, 'ball-popped.png'), img.toPNG())
+          if (alertWin.isVisible()) {
+            const aImg = await alertWin.webContents.capturePage()
+            fs.writeFileSync(path.join(outDir, 'alert-digest.png'), aImg.toPNG())
+          }
         }
         openPanel()
         await new Promise((r) => setTimeout(r, 450))

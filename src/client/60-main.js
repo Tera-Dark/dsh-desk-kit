@@ -64,11 +64,13 @@
      return true
    }
 
-   /** 待办数:到点未完成的提醒 + 未确认提示。0 表示没东西催。 */
+   /** 待办数:到点未完成的提醒 + 未归属到已有待办的未确认提示(去重,避免同一条算两遍)。 */
    function dueCount(state) {
      if (!state) return 0
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const pend = (state.reminders || []).filter((r) => r.status === 'pending' && !r.done)
-     return pend.length + alerts.length
+     const pendIds = new Set(pend.map((r) => r.id).filter(Boolean))
+     const extraAlerts = alerts.filter((a) => !a.refId || !pendIds.has(a.refId))
+     return pend.length + extraAlerts.length
    }
 

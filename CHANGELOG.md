@@ -4,6 +4,39 @@
 
 每个版本的「为什么」和「验收」都写在下面,功能和用法看 [README](README.md)。
 
+## 1.37.0 · DSH 0.4.0 全面适配、Cupertino Craft v5.1 前端重构、单卡汇总提醒与黑白磨砂悬浮球（2026-12-28）
+
+### 为什么
+
+1. **DSH `0.4.0-rc.1` 兼容性与入口补齐**：旧版 `engines.dsh <0.4.0-0` 导致升级到 DSH 0.4.0 后插件被拦截无法运行；同时 0.4.0 引入了内置原生右侧栏（`sidebarRightTabs`）与左侧主导航栏（`sidebar.panellist`），需要原生对接全部入口与插件图标。
+2. **提醒交互贴合「要么全做、要么全不做」习惯**：原先多条到期提醒会堆叠 3 张大卡片并每 6.5 秒轮播，逐条点「完成」非常繁琐；同时待办角标把 `pending` 与对应 `alerts` 重复计数（6 条显示成 12）。
+3. **全面对齐 Cupertino Craft v5.1（Universal Codex × Apple Fusion）**：桌面悬浮球原先的蓝白旋转外环观感偏旧；前端仍残留 7 处阻塞式 `window.confirm`、缺少弹性分段滑块指示器与统一的三层人眼物理动效体系。
+
+### 改成什么样
+
+- **DSH 0.4.0 全链路适配与入口配置**：
+  - 将 `package.json` 的 `engines.dsh`、`dsh.engines.dsh` 与 `dsh.compatibility.dsh` 统一升级至 `>=0.2.0-rc.2 <0.5.0-0`（声明 `0.4.0-rc.1: compatible`），补齐 `sidebar-right / plugin-manager / commands` 注入，并新增极简黑白插件图标 `icon.svg`。
+  - **左侧主导航栏独立入口**（`sidebar.panellist` + `main`）：固定显示「随手台」，点开即进入柔灰外框 + 圆角悬浮实色画布的完整工作页。
+  - **DSH 0.4.0 原生右侧栏**（`sidebarRightTabs` + `sidebar.right.pane.tab`）：聊天时可直接在原生右侧栏并排打开，起始页同步提供卡片入口（同时保留旧版 `betterSidebar` 兼容）。
+  - **插件详情「设置」卡增强**：新增「桌面独立悬浮球」开关，「打开随手台」优先跳转左侧主工作页。
+- **提醒机制重构：单卡一次性汇总 + 一键全部完成**：
+  - 后端新增 `reminder.checkinAll`、`reminder.uncheckinAll` 与 `reminder.snoozeAll` 原子接口（`domains/reminders.js` / `index.js` / `desktop/main.cjs`），`pendingAlerts()` 自动按 `refId` 去重并透传提醒网址；前端内置旧宿主降级兼容。
+  - 右下角 `AlertDock` 彻底改为**单张轻磨砂玻璃汇总卡**：无论 1 条还是多条未完成提醒，只弹出一张卡并在卡内清单一次性列出全部未完成项；支持一键 **「全部完成」**（带 6 秒可撤销 HUD 回执）、**「批量稍后」**、**「全部打开」**带链接签到项及右上角「知道了（今天不再提醒）」。
+  - 面板首页、侧栏内联提醒条、提醒页同步补齐「全部完成」按钮，修复 `dueCount` / `dueOf` 重复计数问题。
+- **桌面悬浮球视觉重塑**：
+  - 移除蓝白旋转外环，重构 [desktop/ball.html](desktop/ball.html) 与 [desktop/panel.html](desktop/panel.html) 为 **Google 轻奢透明磨砂玻璃 + 黑白磨砂质感**（浅色：石英白磨砂外环 + 丝绒黑曜石内芯；深色：烟熏黑曜石磨砂外环 + 柔雾雪花白陶瓷内芯），贴边 D 形把手与磁吸光条同步统一并补齐 `prefers-reduced-transparency` 回退。
+- **Cupertino Craft v5.1 前端体系与 3 层物理动效升级**：
+  - 新增 [docs/tokens.css](docs/tokens.css) 并全面更新 [docs/DESIGN.md](docs/DESIGN.md) 与 [src/client/20-style.js](src/client/20-style.js)：落实 Apple 两层材质铁律（内容层 100% 不透明，仅 Chrome/浮层轻磨砂）、单色黑曜石主动作、15.5px/1.72 现代中英混排与 3 层 GPU 合成人眼物理动效（160ms 微触感 / 240ms 浮层涌现 / 260–380ms 阅读揭示）。
+  - 升级 `CaptureBar` 为**双层悬浮捕获底座**（上层上下文识别托盘 + 暖橙加密语义提示 + 下层 18px 悬浮实色输入卡与单色发送键）；为「日常 / 跑图」与 6 栏导航接入真实**弹性滑动药丸指示器**；新增零 CLS 首次加载骨架屏 `LoadingSkeleton`。
+  - 新增 `InlineConfirmBtn` 非阻塞内联二次确认胶囊与备份导入内联确认卡，彻底清除全仓 7 处原生 `window.confirm`（`CX07` 归零）。
+
+### 验证
+
+- `npm run build` / `npm run build:check`、`node scripts/check-docs.mjs`、`npm run detect`（0 违规）全绿。
+- `npm test`（含批量完成/稍后、单卡汇总、DSH 0.4.0 入口与桌面几何全套单测）、`npm run test:host`、`npm run test:installed` 全绿。
+- Cupertino Craft v5.1 双门禁全绿：`contrast.mjs docs/tokens.css`（亮/暗/OLED 33/33 色对 0 失败）、`audit-ui.mjs src --strict` 与 `audit-ui.mjs desktop --strict`（均 `P0=0 P1=0 P2=0 · PASS`）。
+- Electron 实机截图验收通过，真实 **DSH `0.4.0-rc.1`** 加载运行并热重启悬浮球验证通过。
+
 ## 1.36.0 · 全面适配 DSH 0.3.0、会话顶栏快捷入口与新版前端视觉升级
 
 ### 为什么

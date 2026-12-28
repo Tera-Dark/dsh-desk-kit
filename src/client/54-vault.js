@@ -583,17 +583,14 @@
                    })
                  },
                }, h(Ico, { name: 'edit', size: 14 })),
-               h('button', {
-                 key: 'd', className: '__dk_mini', title: '删除', 'aria-label': '删除',
-                 onClick: async () => {
-                   // 保险库不进垃圾箱,所以这里必须确认
-                   if (!window.confirm('删除「' + s.title + '」?加密内容一起删,不可恢复')) return
+               h(InlineConfirmBtn, {
+                 key: 'd', size: 14, title: '删除加密条目(不可恢复)', confirmText: '确认删除',
+                 onConfirm: async () => {
                    const body = await run('secret.delete', { query: s.id })
-                   // 这条不进垃圾箱,删没删必须给个准话
                    if (!writeOk(body)) { say('没删掉,条目还在,再试一次'); return }
                    say('已删除')
                  },
-               }, h(Ico, { name: 'x', size: 14 })),
+               }),
              ]),
              revealed[s.id] ? h('div', { key: 'f', className: '__dk_fields' }, Object.entries(revealed[s.id].fields || {}).map(([k, v]) =>
                h('div', { key: k, className: '__dk_field' }, [

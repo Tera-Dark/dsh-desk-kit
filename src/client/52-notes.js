@@ -218,7 +218,7 @@
        const actions = []
        if (mode === 'trash') {
          actions.push(h('button', { key: 'rs', className: '__dk_mini', title: '恢复', 'aria-label': '恢复', onClick: () => run('note.restore', { id: n.id }) }, h(Ico, { name: 'undo', size: 14 })))
-         actions.push(h('button', { key: 'pg', className: '__dk_mini', title: '彻底删除', 'aria-label': '彻底删除', onClick: () => { if (window.confirm('彻底删除?不可恢复')) run('note.purge', { id: n.id }) } }, h(Ico, { name: 'x', size: 14 })))
+         actions.push(h(InlineConfirmBtn, { key: 'pg', size: 14, title: '彻底删除', confirmText: '彻底删除', onConfirm: () => run('note.purge', { id: n.id }) }))
        } else {
          actions.push(h('button', { key: 'e', className: '__dk_mini', title: '编辑', 'aria-label': '编辑', onClick: () => startEdit(n) }, h(Ico, { name: 'edit', size: 14 })))
          actions.push(h('button', {

@@ -231,10 +231,7 @@
                h('div', { key: 'x', className: '__dk_itext' }, l.title),
                h('div', { key: 'act', className: '__dk_iact' }, [
                  h('button', { key: 'rs', className: '__dk_mini', title: '恢复', onClick: () => run('link.restore', { id: l.id }) }, h(Ico, { name: 'undo', size: 15 })),
-                 h('button', {
-                   key: 'pg', className: '__dk_mini', title: '彻底删除',
-                   onClick: () => { if (window.confirm('彻底删除「' + l.title + '」?不可恢复')) run('link.purge', { id: l.id }) },
-                 }, h(Ico, { name: 'x', size: 15 })),
+                 h(InlineConfirmBtn, { key: 'pg', title: '彻底删除', confirmText: '彻底删除', onConfirm: () => run('link.purge', { id: l.id }) }),
                ]),
              ]),
              h('div', { key: 'm', className: '__dk_imeta' }, [h('span', { key: 'u' }, linkHost(l.url)), h('span', { key: 'd' }, '删除于 ' + fmtWhen(l.deletedAt))]),

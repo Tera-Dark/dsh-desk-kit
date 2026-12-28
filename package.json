@@ -1,6 +1,7 @@
 {
   "name": "dsh-desk-kit",
-  "version": "1.36.0",
+  "version": "1.37.0",
+  "icon": "icon.svg",
   "description": "定时提醒、随手便签(可带截图/文件)、网页收藏格子、加密保险库与 AI 跑图提示词工作台，支持独立桌面悬浮球（Alt+K/Alt+P 热调出）与智能分类整理；全局搜索 + 定时清理，另有 27 个 Agent 工具",
   "type": "module",
   "main": "index.js",
@@ -25,6 +26,7 @@
     "snapshot.js",
     "errors.js",
     "cordis.patch.yml",
+    "icon.svg",
     "README.md",
     "LICENSE",
     "docs",
@@ -57,10 +59,13 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0",
+    "dsh": ">=0.2.0-rc.2 <0.5.0-0",
     "node": ">=20.18"
   },
   "dsh": {
+    "engines": {
+      "dsh": ">=0.2.0-rc.2 <0.5.0-0"
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -70,11 +75,22 @@
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar"
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-commands"
       ]
     },
     "compatibility": {
-      "dsh": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0",
+      "dsh": ">=0.2.0-rc.2 <0.5.0-0",
+      "dshReleases": {
+        "0.2.1-rc.2": "compatible",
+        "0.2.2-rc.1": "compatible",
+        "0.3.0-rc.2": "compatible",
+        "0.3.0-rc.3": "compatible",
+        "0.4.0-alpha.1": "compatible",
+        "0.4.0-rc.1": "compatible"
+      },
       "node": ">=20.18",
       "profiles": [
         "web",

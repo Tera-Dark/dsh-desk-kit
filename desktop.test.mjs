@@ -172,15 +172,17 @@ test('snapBall 与 panelBoundsForBall 兼容停靠态、自由悬浮态与副屏
   assert.ok(pLeft.x + pLeft.width < freeRight.x)
 })
 
-test('alertBoundsForArea 贴右下角工作区并随条数限制高度', () => {
+test('alertBoundsForArea 贴右下角工作区并随汇总条数限制高度', () => {
   const a1 = alertBoundsForArea(AREA, 1)
   const a3 = alertBoundsForArea(AREA, 3)
+  const a6 = alertBoundsForArea(AREA, 6)
   const a9 = alertBoundsForArea(AREA, 9)
   assert.equal(a1.width, ALERT_W)
   assert.ok(a3.height > a1.height)
-  assert.equal(a9.height, a3.height)
-  assert.ok(a3.x + a3.width < AREA.width)
-  assert.ok(a3.y + a3.height < AREA.height)
+  assert.ok(a6.height > a3.height)
+  assert.equal(a9.height, a6.height, '超过 6 条由内部列表滚动,窗口高度封顶')
+  assert.ok(a6.x + a6.width < AREA.width)
+  assert.ok(a6.y + a6.height < AREA.height)
 })
 
 test('electron-path 定位各平台默认路径与覆盖优先级', () => {

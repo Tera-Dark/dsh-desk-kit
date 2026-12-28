@@ -343,6 +343,50 @@
        onRetry ? h('button', { key: 'r', type: 'button', className: '__dk_btn', onClick: onRetry }, '重试') : null,
      ])
    }
+
+   /**
+    * 非阻塞内联二次确认(Cupertino Craft v5.1 CX07):
+    * 彻底替代原生 window.confirm,点击首次展开确认胶囊,4.5 秒无操作自动收起。
+    */
+   function InlineConfirmBtn({ icon = 'x', size = 15, title = '彻底删除', confirmText = '确认删除', onConfirm }) {
+     const [armed, setArmed] = useState(false)
+     const [busy, setBusy] = useState(false)
+     useEffect(() => {
+       if (!armed) return undefined
+       const t = setTimeout(() => setArmed(false), 4500)
+       return () => clearTimeout(t)
+     }, [armed])
+     if (!armed) {
+       return h('button', {
+         type: 'button', className: '__dk_mini __dk_mini--danger', title, 'aria-label': title,
+         onClick: (e) => { e.stopPropagation(); setArmed(true) },
+       }, h(Ico, { name: icon, size }))
+     }
+     return h('span', { className: '__dk_confirm', onClick: (e) => e.stopPropagation() }, [
+       h('button', {
+         key: 'ok', type: 'button', className: '__dk_confirm_ok', disabled: busy,
+         onClick: async () => {
+           if (busy) return
+           setBusy(true)
+           try { await onConfirm() } finally { setBusy(false); setArmed(false) }
+         },
+       }, busy ? '处理中…' : confirmText),
+       h('button', {
+         key: 'no', type: 'button', className: '__dk_confirm_no',
+         onClick: () => setArmed(false),
+       }, '取消'),
+     ])
+   }
+
+   /** 首次加载骨架屏(零 CLS,替代冷冰冰的「正在读取…」)。 */
+   function LoadingSkeleton() {
+     return h('div', { className: '__dk_skelwrap', 'aria-busy': 'true', 'aria-label': '正在读取' }, [
+       h('div', { key: '1', className: '__dk_skel __dk_skel--bar' }),
+       h('div', { key: '2', className: '__dk_skel __dk_skel--sm' }),
+       h('div', { key: '3', className: '__dk_skel __dk_skel--card' }),
+       h('div', { key: '4', className: '__dk_skel __dk_skel--card' }),
+     ])
+   }
    /** 附件格子:图片显示缩略图,其它显示扩展名。支持上传中占位与点击看大图/移掉。 */
    function FileChip({ file, onOpen, onRemove }) {
      const img = isImage(file)

@@ -103,6 +103,19 @@
      const upcoming = sorted.filter((r) => r.status === 'upcoming' || r.status === 'not-today'
        || (r.status === 'silenced' && !!r.startTomorrow))
      const doneCount = todays.filter((r) => r.done).length
+     const undoneTodays = todays.filter((r) => !r.done)
+     const completeTodayAll = async () => {
+       if (!undoneTodays.length) return
+       const items = undoneTodays.map((r) => ({ id: r.id, date: r.dueDate }))
+       const res = await completeAllReminders(run, items, true)
+       if (!res.ok) { if (notify) notify('没能全部标为完成,请再点一次'); return }
+       if (notify) {
+         notify(
+           '已全部标记完成（' + res.completed.length + ' 项）',
+           { action: 'reminder.uncheckinAll', payload: { items: res.completed.map((c) => ({ id: c.id, date: c.date })) } },
+         )
+       }
+     }
      const activeNotes = (state.notes || []).filter((n) => !n.archived
        && !((n.deletedAt || 0) > 0) && !((n.completedAt || 0) > 0) && n.shelf !== 'long')
      // 「最近记的」就是最近记的:服务端按常用度排过序,这里按新建时间重新取前三条,
@@ -133,10 +146,15 @@
 
      return h(React.Fragment, null, [
        h(QuickFind, { key: 'qf', state, run, onGo }),
-       // L1:今天要动手的。标题后面直接给完成度,不用点进去数
+       // L1:今天要动手的。标题后面直接给完成度与一键全部完成
        h('div', { key: 's1', className: '__dk_sec __dk_sec--act' }, [
          h('span', { key: 'a' }, '今天'),
-         h('span', { key: 'b' }, todays.length ? doneCount + '/' + todays.length + ' 已完成' : ''),
+         h('span', { key: 'b', className: '__dk_sec_r' }, [
+           todays.length ? h('span', { key: 'cnt' }, doneCount + '/' + todays.length + ' 已完成') : null,
+           undoneTodays.length >= 2
+             ? h('button', { key: 'all', type: 'button', className: '__dk_linkbtn', title: '一键将今天未完成事项全部标为已完成', onClick: completeTodayAll }, '全部完成')
+             : null,
+         ]),
        ]),
        todays.length
          ? todays.slice(0, 6).map((r) => row(r, true))

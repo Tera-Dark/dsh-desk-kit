@@ -76,6 +76,8 @@ const ctx = {
 
 client.apply(ctx)
 
+assert.ok(slots.includes('sidebar.panellist'), '左侧主导航栏要有随手台入口')
+assert.ok(slots.includes('main'), '左侧栏点击后要在 main 槽渲染主工作页')
 assert.ok(slots.includes('shell.overlay'), '浮标/面板要挂在 shell.overlay')
 assert.ok(slots.includes('conversation.session.header.utilities'), '会话顶栏要有图标')
 assert.ok(slots.includes('conversation.header.leading'), '空白新会话页顶栏也要有兜底图标')
@@ -94,7 +96,39 @@ for (const c of commands) {
 const openCmd = commands.find((c) => c.name === 'desk-kit')
 openCmd.ui.run()
 assert.equal(opened, 1, '命令要能把面板叫出来')
-console.log('✓ 入口:侧栏标签 · 浮标/面板 · 顶栏图标 · 快捷键 · 设置→插件卡片 · 命令 ' + names.join(' / '))
+
+// ---- 验证 DSH 0.4.0 原生右侧栏(sidebarRightTabs)软依赖注册 ----
+{
+  const srTabs = []
+  const srSlots = []
+  let srOpened = 0
+  const ctx04 = {
+    slots: {
+      inject(name, fn) { srSlots.push(name); fn() },
+      register() { return () => {} },
+    },
+    effect(fn) { const off = fn(); return typeof off === 'function' ? off : () => {} },
+    inject(deps, cb) {
+      if (Array.isArray(deps) && deps.includes('sidebarRightTabs')) {
+        cb({
+          sidebarRightTabs: { register: (def) => { srTabs.push(def); return () => {} } },
+          sidebarRight: { openTab: () => { srOpened++; return true } },
+          effect: (fn) => { const off = fn(); return typeof off === 'function' ? off : () => {} },
+          get: (n) => (n === 'sidebarRight' ? { openTab: () => { srOpened++; return true } } : undefined),
+        })
+      }
+    },
+    get() { return undefined },
+    on() { return () => {} },
+  }
+  client.apply(ctx04)
+  assert.equal(srTabs.length, 1, 'DSH 0.4.0 原生右侧栏应注册 1 个 tab 类型')
+  assert.equal(srTabs[0].kind, 'desk-kit')
+  assert.ok(srSlots.includes('sidebar.right.pane.tab'), '原生右侧栏正文槽位要注册')
+  assert.ok(srSlots.includes('sidebar.right.pane.tab.title'), '原生右侧栏标题槽位要注册')
+  void srOpened
+}
+console.log('✓ 入口:左侧栏主入口 · 原生右侧栏(0.4.0) · BetterSidebar · 浮标/面板 · 顶栏图标 · 快捷键 · 设置→插件卡片 · 命令 ' + names.join(' / '))
 
 // ---- 设置→插件 卡片:概览行和整页两种视图 ----
 const summary = renderToString(h(T.PluginCard, { view: 'summary' }))

@@ -26,13 +26,13 @@ npm run test:ui      # 真浏览器 E2E（需要浏览器打开提示的地址�
 - `capture.js` / `lunar.js` / `tool.js`：一句话分拣、农历、工具 schema。
 - `paste.js`：粘贴网页图片时的公网地址校验、下载与大小限制。
 - `src/client/`：按文件名顺序拼成 `client.js`；**改这里，再 `npm run build`**。
-  样式只有一个真身：`20-style.js` 末尾的「4.0 Apple」区块 + `--dk-*` token。
+  样式只有一个真身：`20-style.js` 的「Cupertino Craft v5.1（Codex × Apple 融合体系）」区块 + `--dk-*` token（色对基线见 `docs/tokens.css`）。
 - `client.js` 是生成物，不要直接改；`npm run build:check` 和 `npm test` 会验一致性。
 - `test/`、`*.test.mjs`、`harness.mjs`：行为测试与真 HTTP 集成测试。
 - 文档口径：产品事实（用户、目的、边界）以 `PRODUCT.md` 为准；界面理念与视觉规范以 `docs/DESIGN.md` 为准（改 UI 前必读，改完跑它的「审计门」）；能力与安装以 `README.md` + `package.json` 为准；**问题与修复的台账在 `docs/ISSUES.md`**（新问题往后加行，明确不修的写进「接受」）；历史过程进 `CHANGELOG.md`；安全边界与残余风险以 `docs/SECURITY.md` 为准。
 
 ## 当前状态
 
-- 版本 1.36.0，27 个 Agent 工具，支持 DSH 0.2.x / 0.3.x，含独立 Electron 桌面悬浮球（`desktop/`）与 AI 跑图提示词工作台（`domains/prompts.js` / `src/client/56-prompts.js`）。
-- 设计语言：Utility（工具）模式，「一块浮在桌面上的玻璃」——四档 Vibrancy + 实体面 + 内凹，一个元素只取一种；60-30-10 色彩预算；同心圆角（内层 = 外层 − 内距）；石墨做动作、系统蓝做选中、系统红只报失败；静态元数据只用纯文本 + `·`。详见 `docs/DESIGN.md`，改完跑它的「审计门」。
-- 已知待办：动作表收敛、历史视觉层清理、空 catch 收敛（见 `docs/ARCHITECTURE.md`）；与 `docs/DESIGN.md` 的新规矩冲突的视觉残留见该文「落在哪」一节的迁移方向。
+- 版本 1.37.0，27 个 Agent 工具，支持 DSH 0.2.x / 0.3.x / 0.4.x（含左侧栏主入口、原生右侧栏标签页、插件详情设置卡），含独立 Electron 桌面悬浮球（`desktop/`）与 AI 跑图提示词工作台（`domains/prompts.js` / `src/client/56-prompts.js`）。
+- 设计语言：Cupertino Craft v5.1（Universal Codex × Apple Fusion）—— 宽屏悬浮实色画布 + Apple 两层材质铁律（内容层 100% 不透明，仅 Chrome/浮层轻磨砂 + `prefers-reduced-transparency` 回退）；单色黑曜石主动作 + 焦点蓝/加密暖橙/语义红绿；3 层人眼物理动效（160ms 微触感 / 240ms 浮层涌现 / 280-380ms 阅读揭示）；双层悬浮输入底座、弹性分段指示器与零阻塞内联确认。详见 `docs/DESIGN.md` 与 `docs/tokens.css`。
+- 已知待办：动作表收敛、空 catch 收敛（见 `docs/ARCHITECTURE.md`）。

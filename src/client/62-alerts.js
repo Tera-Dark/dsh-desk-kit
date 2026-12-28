@@ -1,12 +1,14 @@
    // ---------------------------------------------------------------- 到点提醒
    /**
-    * 提醒坞:右下角,一屏最多 3 条,超过 3 条按页轮转。
-    * 轮转 = 旧的一批渐隐 + 新的一批渐显(不是硬切),每条都带缓动入场。
+    * 提醒坞:右下角**单卡汇总模式**。
+    * 无论当前有 1 条还是 10 条未完成提醒,永远只弹出一张磨砂玻璃汇总卡,
+    * 一次性列出全部未完成事项,支持「一键全部完成」「全部稍后」「全部知道了」,
+    * 不再堆叠多张卡片、不再轮播打扰。
     */
    const DOCK_MAX = 3
    const DOCK_ROTATE_MS = 6500
 
-   /** 一屏取哪几条:page 从 0 开始,越界夹回,尾页也要填满 3 格。纯函数,好测。 */
+   /** 保留纯函数供旧单测/分页场景兼容使用。 */
    function dockSlice(alerts, page) {
      const total = alerts.length
      if (!total) return { shown: [], rest: 0, pages: 1, page: 0 }
@@ -15,6 +17,56 @@
      const start = Math.min(p * DOCK_MAX, Math.max(0, total - DOCK_MAX))
      const shown = alerts.slice(start, start + DOCK_MAX)
      return { shown: shown, rest: total - shown.length, pages: pages, page: p }
+   }
+
+   /** 按 refId 去重,确保同一事项不会在汇总卡里重复出现。 */
+   function uniqueAlerts(alerts) {
+     const seen = Object.create(null)
+     const out = []
+     for (const a of (alerts || [])) {
+       if (!a) continue
+       const key = a.refId ? (a.refId + '|' + (a.date || a.dueDate || '')) : a.id
+       if (seen[key]) continue
+       seen[key] = true
+       out.push(a)
+     }
+     return out
+   }
+
+   /**
+    * 批量打卡封装:优先调用原子接口 reminder.checkinAll;
+    * 若宿主仍运行旧版内存代码(尚未重启 DSH),自动降级逐条 checkin + ack,保证立即可用。
+    */
+   async function completeAllReminders(run, items, ackAlerts) {
+     const list = Array.isArray(items) ? items.filter((it) => it && it.id) : []
+     const body = await run('reminder.checkinAll', list.length ? { items: list } : {})
+     if (writeOk(body)) {
+       const doneList = (body.result && Array.isArray(body.result.completed) && body.result.completed.length)
+         ? body.result.completed
+         : list
+       return { ok: true, completed: doneList }
+     }
+     if (!list.length) return { ok: false, completed: [] }
+     const completed = []
+     for (const it of list) {
+       const r = await run('reminder.checkin', { id: it.id, date: it.date })
+       if (writeOk(r)) completed.push({ id: it.id, date: it.date })
+     }
+     if (ackAlerts && completed.length) await run('alert.ackAll')
+     return { ok: completed.length > 0, completed }
+   }
+
+   /** 批量稍后封装:优先调用 reminder.snoozeAll,旧宿主自动降级。 */
+   async function snoozeAllAlerts(run, alerts, minutes) {
+     const body = await run('reminder.snoozeAll', { minutes })
+     if (writeOk(body)) return true
+     const acked = await run('alert.ackAll')
+     if (!writeOk(acked)) return false
+     const list = uniqueAlerts(alerts)
+     for (const a of list) {
+       if (a.refId) await run('reminder.snooze', { id: a.refId, minutes })
+     }
+     return true
    }
 
    function alertMeta(a) {
@@ -82,75 +134,183 @@
    }
 
    /**
-    * 右下角提醒坞:多条时按页轮转。
-    * model 是纯函数式的:page 由 effect 每 DOCK_ROTATE_MS 推一格,切换前先 fade 300ms。
+    * 右下角提醒坞:单卡一次性汇总。
+    * 无论多少条未完成提醒,永远只弹出一张轻奢磨砂玻璃卡,列出所有未完成事项,
+    * 支持一键「全部完成」、一键「稍后」、一键「知道了(今天不再提醒)」。
     */
-   function AlertDock({ alerts, run, onOpen, offsetBottom, onAllAck }) {
-     const [page, setPage] = useState(0)
-     const [fading, setFading] = useState(false)
-     // 人正在读的时候不能把卡片换掉。鼠标移上去 / 键盘聚焦 / 指头按着,都算「正在看」。
-     const [paused, setPaused] = useState(false)
-     const total = alerts.length
-     const pages = Math.max(1, Math.ceil(total / DOCK_MAX))
-
-     // 条数变少时把页码夹回合法范围
-     useEffect(() => { setPage((p) => Math.min(p, Math.max(0, pages - 1))) }, [pages])
+   function AlertDock({ alerts, run, onOpen, offsetBottom, onAllAck, onAllComplete }) {
+     const [menu, setMenu] = useState(false)
+     const [busy, setBusy] = useState(false)
+     const [err, setErr] = useState('')
+     const list = uniqueAlerts(alerts)
+     const total = list.length
 
      useEffect(() => {
-       if (pages < 2 || paused) { setFading(false); return }
-       let outTimer = null
-       const tick = setInterval(() => {
-         setFading(true)
-         outTimer = setTimeout(() => { setPage((p) => (p + 1) % pages); setFading(false) }, 300)
-       }, DOCK_ROTATE_MS)
-       return () => { clearInterval(tick); if (outTimer) clearTimeout(outTimer) }
-     }, [pages, paused])
+       if (!total) { setMenu(false); setErr(''); setBusy(false) }
+     }, [total])
 
      if (!total) return null
-     const { shown, rest } = dockSlice(alerts, page)
+
+     const hasOver = list.some((a) => !!a.over)
+     const overCount = list.filter((a) => !!a.over).length
+     const single = total === 1 ? list[0] : null
+     const urls = []
+     const urlSeen = Object.create(null)
+     for (const a of list) {
+       if (a.url && !urlSeen[a.url]) { urlSeen[a.url] = true; urls.push(a.url) }
+     }
+
+     const completeAll = async () => {
+       if (busy) return
+       setBusy(true); setErr('')
+       try {
+         const items = list.filter((a) => a.refId).map((a) => ({ id: a.refId, date: a.dueDate || a.date }))
+         const res = await completeAllReminders(run, items, true)
+         if (!res.ok) { setErr('没能全部标为完成,请再点一次'); return }
+         if (onAllComplete) onAllComplete(res.completed)
+       } finally { setBusy(false) }
+     }
+
+     const completeOne = async (a) => {
+       if (busy) return
+       setErr('')
+       if (a.refId) {
+         const done = await run('reminder.checkin', { id: a.refId, date: a.dueDate || a.date })
+         if (!writeOk(done)) { setErr('「' + a.title + '」没打卡成功,再点一次'); return }
+       }
+       const acked = await run('alert.ack', { id: a.id })
+       if (!writeOk(acked)) setErr('已打卡,但提醒没收掉,再点一次')
+     }
+
+     const snoozeAll = async (minutes) => {
+       if (busy) return
+       setBusy(true); setErr('')
+       try {
+         const ok = await snoozeAllAlerts(run, list, minutes)
+         if (!ok) { setErr('稍后提醒没设上,请再点一次'); return }
+         setMenu(false)
+       } finally { setBusy(false) }
+     }
+
+     const ackAll = async () => {
+       if (busy) return
+       setErr('')
+       const body = await run('alert.ackAll')
+       if (!writeOk(body)) { setErr('没能关掉提醒,请再点一次'); return }
+       if (onAllAck) onAllAck()
+     }
+
+     const openAllLinks = () => {
+       if (!urls.length) return
+       openMany(urls)
+     }
 
      const off = Number.isFinite(offsetBottom) && offsetBottom > 0 ? offsetBottom : 0
      return h('div', {
-       className: '__dk_dock' + (paused ? ' __dk_dock--paused' : ''),
-       title: pages > 1 ? (paused ? '已暂停轮播' : '多条提醒在轮播:鼠标移上去可以停下来慢慢看') : null,
-       onMouseEnter: () => setPaused(true),
-       onMouseLeave: () => setPaused(false),
-       onPointerDown: () => setPaused(true),
-       onFocusCapture: () => setPaused(true),
-       onBlurCapture: () => setPaused(false),
-       style: Object.assign(
-         { opacity: fading ? 0 : 1, transition: 'opacity .3s ease' },
-         off ? { bottom: (22 + off) + 'px' } : null,
-       ),
+       className: '__dk_dock',
+       style: off ? { bottom: (22 + off) + 'px' } : null,
      }, [
-       rest > 0 || pages > 1
-         ? h('button', {
-           key: 'more', className: '__dk_dockmore', title: '把所有提醒标为已读',
-           onClick: async () => {
-             const body = await run('alert.ackAll')
-             // 没标成功就别弹「全部标为已读」:回执说了假话,人就不会再看第二眼
-             if (!writeOk(body)) return
-             if (onAllAck) onAllAck()
-           },
-         }, rest > 0 ? '还有 ' + rest + ' 条 · 全部知道了' : '全部知道了')
-         : null,
-       ...shown.map((a) => h(AlertCard, { key: a.id, a, run, onOpen })),
+       h('div', {
+         key: 'digest',
+         className: '__dk_alert __dk_alert--digest' + (hasOver ? '' : ' __dk_alert--calm'),
+       }, [
+         h('div', { key: 'hd', className: '__dk_ahead' }, [
+           h('span', { key: 'i', className: '__dk_aicon' }, h(Ico, { name: hasOver ? 'bell' : 'clock', size: 14 })),
+           h('div', { key: 'm', className: '__dk_amain' }, [
+             h('div', { key: 't', className: '__dk_atitle', title: single ? single.title : ('还有 ' + total + ' 项未完成') },
+               single ? single.title : ('还有 ' + total + ' 项未完成')),
+             h('div', { key: 's', className: '__dk_ameta' },
+               single
+                 ? (alertHead(single) + alertMeta(single))
+                 : ((overCount ? overCount + ' 项已到点' : '快到点了') + ' · 本次汇总提醒')),
+           ]),
+           h('button', {
+             key: 'x', type: 'button', className: '__dk_ax', title: '知道了，今天不再提醒', 'aria-label': '知道了，今天不再提醒',
+             onClick: ackAll,
+           }, h(Ico, { name: 'x', size: 13 })),
+         ]),
+         total > 1
+           ? h('div', { key: 'list', className: '__dk_alist' }, list.map((a) => h('div', { key: a.id, className: '__dk_arow' }, [
+             h('button', {
+               key: 'chk', type: 'button', className: '__dk_arowchk',
+               title: '单独标记「' + a.title + '」已完成', 'aria-label': '标记完成 ' + a.title,
+               onClick: () => completeOne(a),
+             }, h(Ico, { name: 'check', size: 10 })),
+             h('span', { key: 't', className: '__dk_arowt', title: a.title }, a.title),
+             h('span', { key: 'tm', className: '__dk_arowm' }, (a.late ? '错过 ' : '') + fmtClock(a.dueAt)),
+             a.url
+               ? h('a', {
+                 key: 'u', className: '__dk_arowlink', href: a.url, target: '_blank', rel: 'noreferrer',
+                 title: '打开链接', 'aria-label': '打开 ' + a.title,
+               }, h(Ico, { name: 'link', size: 12 }))
+               : null,
+           ])))
+           : null,
+         urls.length >= 2
+           ? h('div', { key: 'links', className: '__dk_alinkbar' }, [
+             h('span', { key: 'h', className: '__dk_ameta' }, urls.length + ' 项带签到链接'),
+             h('button', { key: 'b', type: 'button', className: '__dk_linkbtn', onClick: openAllLinks }, '全部打开'),
+           ])
+           : null,
+         h('div', { key: 'r', className: '__dk_trow' }, [
+           h('button', {
+             key: 'c', type: 'button', className: '__dk_tbtn p', disabled: busy,
+             title: total > 1 ? ('一键将全部 ' + total + ' 项标记为已完成') : '标记今天已完成',
+             onClick: completeAll,
+           }, busy ? '处理中…' : (total > 1 ? '全部完成' : '完成')),
+           h('button', {
+             key: 's', type: 'button', className: '__dk_tbtn', disabled: busy,
+             title: '稍后再统一提醒一次', onClick: () => setMenu((v) => !v),
+           }, [h('span', { key: 't' }, '稍后'), h(Ico, { key: 'i', name: menu ? 'chevronUp' : 'chevronDown', size: 12 })]),
+           single && single.url
+             ? h('a', { key: 'u', className: '__dk_tbtn', href: single.url, target: '_blank', rel: 'noreferrer', title: '打开对应链接' }, '去打卡')
+             : (onOpen ? h('button', { key: 'o', type: 'button', className: '__dk_tbtn', title: '打开随手台', onClick: onOpen }, '打开') : null),
+         ]),
+         menu
+           ? h('div', { key: 'menu', className: '__dk_chips' }, SNOOZE_CHOICES.map(([m, label]) =>
+             h('button', { key: m, type: 'button', className: '__dk_chip', disabled: busy, onClick: () => snoozeAll(m) }, label)))
+           : null,
+         err ? h('div', { key: 'err', className: '__dk_aerr', role: 'alert' }, err) : null,
+       ]),
      ])
    }
 
-   /** 侧栏页里的同款提醒,横排一条一条铺开(不是浮层)。 */
-   function AlertInline({ alerts, run }) {
-     if (!alerts || !alerts.length) return null
+   /** 侧栏页里的紧凑汇总提醒条:支持一键全部完成或知道了。 */
+   function AlertInline({ alerts, run, notify }) {
+     const list = uniqueAlerts(alerts)
+     if (!list.length) return null
+     const total = list.length
+     const completeAll = async () => {
+       const items = list.filter((a) => a.refId).map((a) => ({ id: a.refId, date: a.dueDate || a.date }))
+       const res = await completeAllReminders(run, items, true)
+       if (!res.ok) { if (notify) notify('没能全部标为完成,请再点一次'); return }
+       if (notify) {
+         notify(
+           total > 1 ? ('已全部标记完成（' + res.completed.length + ' 项）') : '已标记完成',
+           res.completed.length ? { action: 'reminder.uncheckinAll', payload: { items: res.completed.map((c) => ({ id: c.id, date: c.date })) } } : null,
+         )
+       }
+     }
      return h('div', { className: '__dk_inline' }, [
-       h('span', { key: 'i', className: '__dk_aicon' }, h(Ico, { name: 'bell', size: 13 })),
-       h('div', { key: 'm', className: '__dk_amain' }, [
-         h('div', { key: 't', className: '__dk_atitle' }, alerts.length === 1 ? alerts[0].title : (alerts[0].title + ' 等 ' + alerts.length + ' 项')),
-         h('div', { key: 's', className: '__dk_ameta' }, alerts.length === 1 ? alertMeta(alerts[0]) : '点下面的按钮处理,或切到「提醒」页'),
+       h('div', { key: 'top', className: '__dk_inline_top' }, [
+         h('span', { key: 'i', className: '__dk_aicon' }, h(Ico, { name: 'bell', size: 13 })),
+         h('div', { key: 'm', className: '__dk_amain' }, [
+           h('div', { key: 't', className: '__dk_atitle' }, total === 1 ? list[0].title : ('还有 ' + total + ' 项未完成')),
+           h('div', { key: 's', className: '__dk_ameta' }, total === 1 ? alertMeta(list[0]) : list.map((a) => a.title).join(' · ')),
+         ]),
        ]),
-       h('button', {
-         key: 'go', className: '__dk_chip',
-         onClick: () => { run('alert.ackAll') },
-       }, '全部知道了'),
+       h('div', { key: 'acts', className: '__dk_inline_acts' }, [
+         h('button', {
+           key: 'done', type: 'button', className: '__dk_tbtn p',
+           title: total > 1 ? '一键全部标记为已完成' : '标记为已完成',
+           onClick: completeAll,
+         }, total > 1 ? '全部完成' : '完成'),
+         h('button', {
+           key: 'go', type: 'button', className: '__dk_tbtn',
+           title: '知道了，今天不再提醒',
+           onClick: () => { run('alert.ackAll') },
+         }, '知道了'),
+       ]),
      ])
    }
 
@@ -592,6 +752,10 @@
          onOpen: () => { if (sidebar.open) { sidebar.open(); return } setOpen(true) },
          offsetBottom: showFab ? 62 : 0,
          onAllAck: () => showReply('全部标为已读', { action: 'alert.unackAll', payload: {} }),
+         onAllComplete: (completed) => showReply(
+           completed && completed.length > 1 ? ('已全部标记完成（' + completed.length + ' 项）') : '已标记完成',
+           completed && completed.length ? { action: 'reminder.uncheckinAll', payload: { items: completed.map((c) => ({ id: c.id, date: c.date })) } } : null,
+         ),
        }),
 
        (showFab || open) ? h('div', { key: 'root', className: '__dk_root', style: fabStyle }, [

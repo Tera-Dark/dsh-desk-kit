@@ -690,36 +690,37 @@ test('侧门监听归插件所有:apply 挂一个,dispose 必须摘掉', () => {
   }
 })
 
-test('提醒坞:最多 3 条,超出按页轮转,尾页不满也不空', () => {
-  const mk = (i) => ({ id: 'a' + i, refId: 'r' + i, title: 'T' + i, dueAt: 1, over: i === 0, dueDate: '2026-11-16' })
-  assert.equal(T.DOCK_MAX, 3, '一屏最多 3 条')
-  // 空
+test('提醒坞:单卡一次性汇总全部未完成事项,支持一键全部完成', () => {
+  const mk = (i) => ({ id: 'a' + i, refId: 'r' + i, title: 'T' + i, dueAt: 1, over: i === 0, dueDate: '2026-11-16', url: 'https://s' + i + '.example.com' })
+  assert.equal(T.DOCK_MAX, 3, '保留分页兼容常量')
+  // dockSlice 纯函数仍兼容
   assert.deepEqual(T.dockSlice([], 0).shown, [])
   assert.equal(T.dockSlice([], 0).pages, 1)
-  // 1 / 3 条:只有一页
-  assert.equal(T.dockSlice([mk(0)], 0).pages, 1)
-  assert.equal(T.dockSlice([mk(0), mk(1), mk(2)], 0).pages, 1)
-  assert.equal(T.dockSlice([mk(0), mk(1), mk(2)], 0).shown.length, 3)
-  // 5 条:2 页,第 2 页也要给满 3 格(取尾部 3 条)
   const five = [mk(0), mk(1), mk(2), mk(3), mk(4)]
   assert.equal(T.dockSlice(five, 0).pages, 2)
-  assert.deepEqual(T.dockSlice(five, 0).shown.map((a) => a.id), ['a0', 'a1', 'a2'])
-  assert.deepEqual(T.dockSlice(five, 1).shown.map((a) => a.id), ['a2', 'a3', 'a4'], '尾页填满 3 格')
-  assert.equal(T.dockSlice(five, 1).rest, 2, '提示「还有 N 条」')
-  // 越界页码夹回,不崩
-  assert.equal(T.dockSlice(five, 99).page, 1)
-  assert.equal(T.dockSlice(five, -3).page, 0)
-  // 轮转间隔合理(不闪)
-  assert.ok(T.DOCK_ROTATE_MS >= 4000 && T.DOCK_ROTATE_MS <= 12000)
+  assert.equal(T.dockSlice(five, 1).rest, 2)
 
-  // 渲染:3 条就是 3 个卡片,5 条也只渲染 3 个
-  const html3 = renderToString(h(T.AlertDock, { alerts: five.slice(0, 3), run, onOpen: () => {} }))
-  assert.equal((html3.match(/__dk_alert/g) || []).length >= 3, true, '渲染 3 个卡片')
+  // 单条渲染:只渲染 1 张卡片 + 完成按钮
+  const html1 = renderToString(h(T.AlertDock, { alerts: [mk(0)], run, onOpen: () => {} }))
+  assert.equal(html1.split('class="__dk_alert').length - 1, 1, '1 条渲染 1 张卡片')
+  assert.ok(html1.includes('T0'), '单条直接展示标题')
+  assert.ok(html1.includes('完成'), '单条有完成按钮')
+
+  // 多条渲染:5 条依然只渲染 1 张汇总卡,一次性列出全部 5 项 + 一键全部完成
   const html5 = renderToString(h(T.AlertDock, { alerts: five, run, onOpen: () => {} }))
   const cardCount = html5.split('class="__dk_alert').length - 1
-  assert.equal(cardCount, 3, '5 条也只渲染 3 个')
-  assert.ok(html5.includes('__dk_dockmore'), '要提示还有几条')
+  assert.equal(cardCount, 1, '无论多少条都只弹出 1 张汇总卡')
+  assert.ok(html5.includes('还有 5 项未完成'), '标题标明未完成总数')
+  assert.ok(html5.includes('全部完成'), '提供一键全部完成按钮')
+  assert.ok(html5.includes('全部打开'), '多条带链接时提供一键全部打开')
+  for (const a of five) assert.ok(html5.includes(a.title), '汇总卡必须列出 ' + a.title)
   assert.ok(!html5.includes('undefined'), '不能泄漏 undefined')
+
+  // 侧栏内联条也支持一键全部完成
+  const inlineHtml = renderToString(h(T.AlertInline, { alerts: five, run }))
+  assert.ok(inlineHtml.includes('全部完成'), '侧栏内联提醒应有一键全部完成')
+  assert.ok(inlineHtml.includes('知道了'), '侧栏内联提醒保留知道了')
+
   // 空列表不渲染任何东西
   assert.equal(renderToString(h(T.AlertDock, { alerts: [], run, onOpen: () => {} })), '')
 })
@@ -871,12 +872,13 @@ test('首页超过 4 条提醒:给「查看全部」出口', () => {
   assert.ok(html.includes('查看全部 7 项'), '要能跳到提醒页看全量')
 })
 
-test('提醒坞轮播:鼠标停留时暂停,离开再继续', () => {
+test('提醒坞单卡汇总:一次性列出未完成事项并支持一键全部完成与批量稍后', () => {
   const src = readFileSync(join(HERE, 'client.js'), 'utf8')
-  assert.ok(src.includes('setPaused(true)') && src.includes('setPaused(false)'), '缺悬停暂停')
-  assert.ok(src.includes('[pages, paused]'), '暂停要真的停掉轮播定时器')
-  assert.ok(src.includes('onMouseEnter') && src.includes('onMouseLeave'), '悬停事件没挂上')
-  assert.ok(src.includes('onFocusCapture'), '键盘聚焦时也要停')
+  assert.ok(src.includes('completeAllReminders'), '缺批量完成封装')
+  assert.ok(src.includes('snoozeAllAlerts'), '缺批量稍后封装')
+  assert.ok(src.includes('reminder.checkinAll'), '缺原子批量完成接口调用')
+  assert.ok(src.includes('reminder.snoozeAll'), '缺原子批量稍后接口调用')
+  assert.ok(src.includes('__dk_alert--digest'), '缺单卡汇总样式类')
 })
 
 test('保险库明文会自动收起', () => {

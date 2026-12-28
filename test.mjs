@@ -397,6 +397,42 @@ test('「全部知道了」可撤销', () => {
   assert.equal(s.pendingAlerts().length, 2, '撤销要恢复成未读')
 })
 
+test('「一键全部完成」与「批量稍后」:一次处理全部未完成提醒并支持撤销', () => {
+  const s = fresh()
+  const r1 = s.addReminder({ title: '站点A签到', time: '21:00', weekdays: [], leadMin: 0, url: 'https://a.example.com' })
+  const r2 = s.addReminder({ title: '站点B签到', time: '21:00', weekdays: [], leadMin: 0, url: 'https://b.example.com' })
+  const at = fixedNow('2026-11-17T21:05:00')
+  s.tick(at.getTime())
+  const pending = s.pendingAlerts()
+  assert.equal(pending.length, 2)
+  assert.ok(pending.every((a) => a.url && a.url.startsWith('https://')), 'pendingAlerts 应透传提醒链接')
+
+  // 批量稍后 30 分钟
+  const sn = s.snoozeAll(30, at.getTime())
+  assert.equal(sn.count, 2)
+  assert.equal(s.pendingAlerts().length, 0, '批量稍后后当前弹窗应立即清空')
+  s.tick(at.getTime() + 10 * 60000)
+  assert.equal(s.pendingAlerts().length, 0, '未到稍后时间不重复弹')
+  s.tick(at.getTime() + 31 * 60000)
+  assert.equal(s.pendingAlerts().length, 2, '稍后到点一起重新汇总')
+
+  // 一键全部标记为已完成
+  const done = s.checkinAll({}, at)
+  assert.equal(done.count, 2)
+  assert.equal(s.pendingAlerts().length, 0, '全部完成后未读告警清空')
+  const viewAfter = s.todayView(at)
+  assert.ok(viewAfter.every((r) => r.done), '所有提醒当天都应标记为已完成')
+  s.tick(at.getTime() + 60 * 60000)
+  assert.equal(s.pendingAlerts().length, 0, '完成后当天不再弹出')
+
+  // 撤销批量完成
+  const undone = s.uncheckinAll({ items: done.completed })
+  assert.equal(undone.count, 2)
+  const viewUndone = s.todayView(at)
+  assert.ok(viewUndone.every((r) => !r.done), '撤销后应恢复为未完成')
+  assert.ok(r1.id && r2.id)
+})
+
 test('一次性提醒过期后状态是 expired,不再装成进行中', () => {
   const s = fresh()
   const r = s.addReminder({ title: '交电费', time: '10:00', date: '2026-11-17' })

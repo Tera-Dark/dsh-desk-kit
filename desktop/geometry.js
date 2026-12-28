@@ -233,12 +233,13 @@ export function panelBoundsForBall(ballRect, edge, area) {
   return { x, y, width: Math.round(w), height: Math.round(h) }
 }
 
-/** 计算桌面到期提醒浮窗位置:固定贴右下工作区,不盖任务栏。 */
+/** 计算桌面到期提醒浮窗位置:单张汇总磨砂卡,固定贴右下工作区,不盖任务栏。 */
 export function alertBoundsForArea(area, count = 1) {
   const a = area || { x: 0, y: 0, width: 1280, height: 800 }
-  const shown = Math.max(1, Math.min(3, Number(count) || 1))
+  const n = Math.max(1, Number(count) || 1)
   const w = Math.min(ALERT_W, a.width - 24)
-  const h = Math.min(a.height - 40, shown * 132 + 44)
+  const rawH = n === 1 ? 184 : (Math.min(n, 6) * 38 + 206)
+  const h = Math.min(a.height - 40, rawH)
   return {
     x: Math.round(a.x + a.width - w - 18),
     y: Math.round(a.y + a.height - h - 18),
