@@ -5,6 +5,7 @@
 
 :root,
 [data-cx-theme="light"] {
+  color-scheme: light;
   --cx-bg: #F5F5F7;
   --cx-sidebar: #F5F5F7;
   --cx-canvas: #FFFFFF;
@@ -33,14 +34,18 @@
   --cx-diff-del-bg: rgba(207, 34, 46, 0.09);
   --cx-diff-del-fg: #CF222E;
 
-  --cx-glass-bg: rgba(252, 252, 254, 0.80);
+  --cx-glass-bg: rgba(252, 252, 254, 0.92);
   --cx-glass-solid: #FFFFFF;
-  --cx-glass-rim: rgba(255, 255, 255, 0.85);
+  --cx-glass-rim: rgba(255, 255, 255, 0.92);
   --cx-glass-blur: saturate(180%) blur(20px);
+  --cx-selection-bg: rgba(0, 102, 204, 0.16);
+  --cx-scrollbar: rgba(60, 60, 67, 0.22);
+  --cx-scrollbar-hover: rgba(60, 60, 67, 0.42);
 }
 
 [data-cx-theme="dark"],
 [data-cx-theme="oled"] {
+  color-scheme: dark;
   --cx-bg: #141416;
   --cx-sidebar: #141416;
   --cx-canvas: #1B1B1E;
@@ -69,9 +74,12 @@
   --cx-diff-del-bg: rgba(255, 107, 107, 0.15);
   --cx-diff-del-fg: #FF6B6B;
 
-  --cx-glass-bg: rgba(34, 34, 38, 0.78);
+  --cx-glass-bg: rgba(30, 30, 34, 0.92);
   --cx-glass-solid: #202024;
   --cx-glass-rim: rgba(255, 255, 255, 0.14);
+  --cx-selection-bg: rgba(64, 156, 255, 0.28);
+  --cx-scrollbar: rgba(255, 255, 255, 0.18);
+  --cx-scrollbar-hover: rgba(255, 255, 255, 0.34);
 }
 
 [data-cx-theme="oled"] {
@@ -88,6 +96,6 @@
   --cx-subtle: #8E8E93;
   --cx-action-bg: #FFFFFF;
   --cx-action-fg: #000000;
-  --cx-glass-bg: rgba(18, 18, 22, 0.84);
+  --cx-glass-bg: rgba(16, 16, 20, 0.94);
   --cx-glass-solid: #121215;
 }

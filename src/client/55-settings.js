@@ -37,32 +37,38 @@
      const current = list.find(function (x) { return x && x.id === p });
      const models = current && Array.isArray(current.models) ? current.models : [];
 
+     const providerOptions = [{ value: '', label: '跟随默认模型', sub: '自动使用宿主当前默认' }].concat(
+       list.map(function (prov) {
+         const cnt = Array.isArray(prov.models) ? prov.models.length : 0
+         return { value: prov.id, label: prov.name || prov.id, sub: cnt ? cnt + ' 个模型' : '' }
+       })
+     )
+     const modelOptions = [{ value: '', label: '请选择模型' }].concat(
+       models.map(function (mod) {
+         const sub = mod.image === true ? '支持识图' : mod.image === false ? '纯文本' : ''
+         return { value: mod.id, label: mod.name || mod.id, sub }
+       })
+     )
+
      return h('div', { className: '__dk_form' }, [
        h('div', { key: 't', className: '__dk_hint' }, label),
        hint ? h('div', { key: 'hh', className: '__dk_hint' }, hint) : null,
-       h('select', {
+       h(CraftSelect, {
          key: 'selP',
-         className: '__dk_input',
          value: p,
-         onChange: function (e) { var patch = {}; patch[providerKey] = e.target.value; patch[modelKey] = ''; onUpdate(patch) },
-       }, [
-         h('option', { key: '__auto', value: '' }, '跟随默认模型'),
-         ...list.map(function (prov) {
-           return h('option', { key: prov.id, value: prov.id }, prov.name || prov.id)
-         }),
-       ]),
-       p ? h('select', {
+         options: providerOptions,
+         placeholder: '跟随默认模型',
+         ariaLabel: label + ' 服务商',
+         onChange: function (val) { var patch = {}; patch[providerKey] = val; patch[modelKey] = ''; onUpdate(patch) },
+       }),
+       p ? h(CraftSelect, {
          key: 'selM',
-         className: '__dk_input',
          value: m,
-         onChange: function (e) { var patch = {}; patch[providerKey] = p; patch[modelKey] = e.target.value; onUpdate(patch) },
-       }, [
-         h('option', { key: '__none', value: '' }, '请选择模型'),
-         ...models.map(function (mod) {
-           const label = (mod.name || mod.id) + (mod.image === true ? ' ✓识图' : mod.image === false ? ' (不支持图片)' : '')
-           return h('option', { key: mod.id, value: mod.id }, label)
-         }),
-       ]) : null,
+         options: modelOptions,
+         placeholder: '请选择模型',
+         ariaLabel: label + ' 模型',
+         onChange: function (val) { var patch = {}; patch[providerKey] = p; patch[modelKey] = val; onUpdate(patch) },
+       }) : null,
        failed ? h('div', { key: 'e', className: '__dk_hint' }, '模型目录读取失败:' + failed) : null,
        list.length === 0 && !failed
          ? h('div', { key: 'n', className: '__dk_hint' }, '宿主没返回任何模型')

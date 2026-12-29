@@ -4,6 +4,26 @@
 
 每个版本的「为什么」和「验收」都写在下面,功能和用法看 [README](README.md)。
 
+## 1.37.1 · Cupertino Craft v5.1 二轮全量深度打磨：CraftSelect 玻璃下拉、零阻塞弹窗与无箭头滚动条（2026-12-29）
+
+### 为什么
+
+对照最新版 Cupertino Craft（含 `CX13` 与 `controls.css` 规范）做二轮全局逐文件巡检与 Electron 真机像素复核，定位并清零 8 处漏网细节：设置页仍残留 2 个裸原生 `<select>`、首页绑定网址仍残留 2 处原生 `window.prompt`、Chromium 121+ 中直接声明 `scrollbar-width: thin` 会令 `::-webkit-scrollbar-button { display: none }` 失效从而露出 Windows 滚动条上下三角、多处 `Enter`/`Ctrl+Enter` 缺少中文输入法组词守卫、侧栏拖拽改宽时滑动指示器不会即时重测，以及桌面捕获框占位词在 400px 宽度下会孤立折出一个“号…”。
+
+### 改成什么样
+
+- **轻磨砂玻璃下拉组件 `CraftSelect`（`CX13`）**：在 [src/client/30-core.js](src/client/30-core.js) 新增带完整 `combobox / listbox / option` 无障碍语义、`↑/↓/Enter/Esc` 键盘导航、靠底自动向上翻转与副标题展示的 `CraftSelect`，在 [src/client/55-settings.js](src/client/55-settings.js) 全量替换 `ModelPicker` 的原生 `<select>`。
+- **彻底清零原生阻塞弹窗（`CX07`）**：移除 [src/client/62-alerts.js](src/client/62-alerts.js) 与 [src/client/70-sidebar.js](src/client/70-sidebar.js) 最后 2 处 `window.prompt`，在 [src/client/50-home.js](src/client/50-home.js) 改为原地展开的行内网址编辑条（`.__dk_urledit`）。
+- **全面接管原生浏览器铬件（`controls.css`）**：在 [src/client/20-style.js](src/client/20-style.js)、[desktop/panel.html](desktop/panel.html) 与 [desktop/alert.html](desktop/alert.html) 中将 `scrollbar-width: thin` 隔离至 `@supports (-moz-appearance: none)` 以恢复 Chromium/Electron 的 `7px` 无箭头细药丸滚动条，并补全 `color-scheme`、`caret-color`、`-webkit-tap-highlight-color`、`:-webkit-autofill` 与数字/搜索框原生按钮清理。
+- **高可读玻璃与细腻物理动效**：同步提高 Chrome Glass 不透明度至 `91%–94%`（[docs/tokens.css](docs/tokens.css) / [src/client/20-style.js](src/client/20-style.js) / [desktop/panel.html](desktop/panel.html)），将分段滑动药丸曲线收敛为 `240ms cubic-bezier(0.22, 1, 0.36, 1)` 并接入 `ResizeObserver` 实时贴合侧栏宽窄变化。
+- **全量中文输入法守卫与文案微调**：新增 `isImeComposing(e)` 覆盖全仓所有 `Enter` / `Ctrl+Enter` 热键（首页快搜、提醒、便签、网页、保险库、跑图工作台），精简 [src/client/42-capture.js](src/client/42-capture.js) 占位词为单行利落排版，并在 [client-test.mjs](client-test.mjs) 补齐回归测试护栏。
+
+### 验证
+
+- `npm run build` / `npm test`（含 76/76 客户端测试与 `check-docs`）、`npm run test:host`、`npm run test:installed`、`npm run detect` 全绿。
+- `contrast.mjs docs/tokens.css`（亮/暗/OLED 33/33 色对 PASS）、新版 `audit-ui.mjs src --strict` 与 `desktop --strict`（均 `P0=0 P1=0 P2=0 · PASS`）。
+- Electron 实机 `DSH_DK_SMOKE=1` 截图复核通过，Windows 滚动条上下三角与孤字折行均已清零，本机运行中的桌面悬浮球热重启生效。
+
 ## 1.37.0 · DSH 0.4.0 全面适配、Cupertino Craft v5.1 前端重构、单卡汇总提醒与黑白磨砂悬浮球（2026-12-28）
 
 ### 为什么

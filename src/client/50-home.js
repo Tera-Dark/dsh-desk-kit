@@ -53,6 +53,7 @@
            onChange: (e) => { setQ(e.target.value); setAllFor(''); setActiveIdx(0) },
            onKeyDown: (e) => {
              if (e.key === 'Escape') { e.stopPropagation(); setQ(''); setActiveIdx(0); return }
+             if (isImeComposing(e)) return
              if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i + 1) % rows.length); return }
              if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i - 1 + rows.length) % rows.length); return }
              if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[clampedIdx]) }
@@ -92,6 +93,8 @@
 
    // ---------------------------------------------------------------- 首页
    function Home({ state, run, onLink, onGo, notify }) {
+     const [linkEdit, setLinkEdit] = useState(null)       // { id, url } 非阻塞内联网址绑定
+     const [linkBusy, setLinkBusy] = useState(false)
      const list = (state.reminders || []).filter((r) => r.active !== false && r.status !== 'paused')
      const rank = (r) => (r.done ? 3 : r.status === 'pending' ? 0 : r.status === 'upcoming' ? 1 : 2)
      const sorted = list.slice().sort((a, b) => rank(a) - rank(b) || (a.occurrenceAt || 0) - (b.occurrenceAt || 0))
@@ -124,22 +127,59 @@
      // 常去:置顶优先,其余按「用过几次 × 多久没碰」—— 首页直接点,不用先进「网页」页
      const quick = (state.links || []).slice(0, 8)
 
-     const row = (r, withCheck) => h('div', { key: r.id, className: '__dk_row' + (r.done ? ' __dk_done' : '') + (r.status === 'pending' && !r.done ? ' __dk_row--act' : '') }, [
-       withCheck
-         ? h('button', {
-           key: 'c', className: '__dk_check' + (r.done ? ' on' : ''),
-           onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }),
-           title: r.done ? '取消完成' : '标记完成',
-         }, r.done ? h(Ico, { name: 'check', size: 12 }) : null)
-         : h('span', { key: 'c', className: '__dk_dotsep' }),
-       h('div', { key: 'm', className: '__dk_rowmain' }, [
-         h('div', { key: 't', className: '__dk_rt' }, r.title),
-         h('div', { key: 's', className: '__dk_rm' }, reminderMeta(r)),
+     const saveLinkEdit = async (id, rawUrl) => {
+       if (linkBusy) return
+       const clean = String(rawUrl || '').trim()
+       setLinkBusy(true)
+       try {
+         const body = await run('reminder.update', { id, url: clean })
+         if (!writeOk(body)) { if (notify) notify('没绑上,再点一次', null, null, { tone: 'err' }); return }
+         setLinkEdit(null)
+         if (notify) notify(clean ? '已绑定打开链接' : '已清除链接')
+       } finally { setLinkBusy(false) }
+     }
+
+     const row = (r, withCheck) => h(React.Fragment, { key: r.id }, [
+       h('div', { key: 'r', className: '__dk_row' + (r.done ? ' __dk_done' : '') + (r.status === 'pending' && !r.done ? ' __dk_row--act' : '') }, [
+         withCheck
+           ? h('button', {
+             key: 'c', className: '__dk_check' + (r.done ? ' on' : ''),
+             onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }),
+             title: r.done ? '取消完成' : '标记完成',
+           }, r.done ? h(Ico, { name: 'check', size: 12 }) : null)
+           : h('span', { key: 'c', className: '__dk_dotsep' }),
+         h('div', { key: 'm', className: '__dk_rowmain' }, [
+           h('div', { key: 't', className: '__dk_rt' }, r.title),
+           h('div', { key: 's', className: '__dk_rm' }, reminderMeta(r)),
+         ]),
+         r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
+         withCheck
+           ? h('div', { key: 'act', className: '__dk_iact' }, [
+             h('button', {
+               key: 'k', type: 'button', className: '__dk_mini' + (linkEdit && linkEdit.id === r.id ? ' on' : ''),
+               title: '设置网址', 'aria-label': '设置打开网址',
+               onClick: () => setLinkEdit((cur) => (cur && cur.id === r.id ? null : { id: r.id, url: r.url || '' })),
+             }, h(Ico, { name: 'link', size: 15 })),
+           ])
+           : null,
        ]),
-       r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
-       withCheck
-         ? h('div', { key: 'act', className: '__dk_iact' }, [
-           h('button', { key: 'k', className: '__dk_mini', title: '设置网址', 'aria-label': '设置打开网址', onClick: () => onLink(r) }, h(Ico, { name: 'link', size: 15 })),
+       withCheck && linkEdit && linkEdit.id === r.id
+         ? h('div', {
+           key: 'le', className: '__dk_urledit',
+           onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setLinkEdit(null) } },
+         }, [
+           h('input', {
+             key: 'in', className: '__dk_input', type: 'url', autoFocus: true,
+             placeholder: '粘贴要打开的网址（留空保存即清除）',
+             value: linkEdit.url,
+             onChange: (e) => setLinkEdit({ id: r.id, url: e.target.value }),
+             onKeyDown: (e) => {
+               if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveLinkEdit(r.id, linkEdit.url) }
+             },
+           }),
+           h('button', { key: 'ok', type: 'button', className: '__dk_btn p', disabled: linkBusy, onClick: () => saveLinkEdit(r.id, linkEdit.url) }, linkBusy ? '保存中…' : '保存'),
+           r.url ? h('button', { key: 'cl', type: 'button', className: '__dk_btn', disabled: linkBusy, onClick: () => saveLinkEdit(r.id, '') }, '清除') : null,
+           h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => setLinkEdit(null) }, '取消'),
          ])
          : null,
      ])

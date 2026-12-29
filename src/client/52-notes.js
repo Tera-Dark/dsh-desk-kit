@@ -265,7 +265,7 @@
                key: 't', className: '__dk_input __dk_area', rows: 5, value: editText,
                placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)',
                onChange: (e) => setEditText(e.target.value),
-               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(n) } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveEdit(n) } },
              }),
              editFiles.length ? h('div', { key: 'f', className: '__dk_editsection' }, [
                h('div', { key: 'h', className: '__dk_editsectionh' }, [
@@ -456,7 +456,7 @@
              key: 't', className: '__dk_input __dk_area', rows: 4, autoFocus: true,
              placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)', value: draft,
              onChange: (e) => setDraft(e.target.value),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); add() } },
            }),
            h('input', { key: 'g2', className: '__dk_input', placeholder: '标签,空格分隔(可选)', value: tags, onChange: (e) => setTags(e.target.value) }),
          ]),

@@ -687,13 +687,12 @@
        showReply('没存上,请检查连接后再试', null, null, { label: '保存失败', title: '这次没有存进去', tone: 'err' })
      }, [showReply])
 
-     const onLink = useCallback(async (r) => {
-       const v = window.prompt('粘贴要打开的网址(留空可清除)', r.url || '')
-       if (v === null) return
-       const body = await run('reminder.update', { id: r.id, url: String(v).trim() })
+     const onLink = useCallback(async (r, rawUrl) => {
+       if (rawUrl === undefined || rawUrl === null) return
+       const body = await run('reminder.update', { id: r.id, url: String(rawUrl).trim() })
        // 没写进去就别报「已绑定」:回执说假话,人下次还会以为点过了
        if (!writeOk(body)) { showReply('没绑上,再点一次', null, null, { tone: 'err' }); return }
-       showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
+       showReply(String(rawUrl).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
      const fabAutoHide = !(state && state.settings && state.settings.fabAutoHide === false)

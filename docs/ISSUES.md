@@ -31,6 +31,7 @@
 | D-18 | 2026-12-27 | 中 | 多条到期提醒弹出 3 张叠卡且每 6.5 秒轮播，需逐条点完成；且待办角标把 `pending` 与对应 `alerts` 重复相加（6 条显 12） | 全做/全不做习惯下操作繁琐、角标数字失真 | 提醒坞改为单张磨砂汇总卡一次性列出全部未完成项；新增 `reminder.checkinAll / uncheckinAll / snoozeAll` 与一键「全部完成 / 全部打开」；`dueCount / dueOf` 按 `refId` 去重 | `test.mjs` 批量完成/稍后用例、`client-test` 单卡汇总测试、`desktop.test` 与 Electron 实机截图；1.37.0 |
 | D-19 | 2026-12-27 | **高** | 升级 DSH `0.4.0-rc.1` 后因 `engines.dsh <0.4.0-0` 被拦截停运，且依赖旧版 `dsh-better-sidebar` 导致 0.4.0 缺少侧栏主入口与设置页 | 0.4.0 下插件无法启动、设置页空白 | 兼容声明升级至 `>=0.2.0-rc.2 <0.5.0-0`，对接左侧主导航栏（`sidebar.panellist` + `main`）、0.4.0 原生右侧栏（`sidebarRightTabs`）与 `icon.svg`，设置卡补齐悬浮球开关 | `entry.test.mjs` 0.4.0 入口测试与真实 DSH `0.4.0-rc.1` 运行验收；1.37.0 |
 | D-20 | 2026-12-28 | 中 | 垃圾箱彻底删除、保险库删除与备份导入含 7 处原生阻塞 `window.confirm`（违反 Cupertino Craft v5.1 `CX07`） | 弹出系统阻塞对话框打断操作流、体验割裂 | 新增 `InlineConfirmBtn` 非阻塞内联二次确认胶囊与备份导入内联确认卡，彻底清除 7 处 `window.confirm` | `audit-ui.mjs --strict`（`src/` 与 `desktop/` 均 0 违规）与 `npm test`；1.37.0 |
+| D-21 | 2026-12-29 | 中 | 设置页模型选择残留裸原生 `<select>`（`CX13`）、首页绑链接残留 2 处 `window.prompt`、Chromium 121+ 上 `scrollbar-width: thin` 覆盖 `::-webkit-scrollbar-button` 导致 Windows 滚动条三角残留、多处 `Enter` 缺 IME 组词守卫、侧栏滑块缺 `ResizeObserver`、桌面捕获框占位词孤字折行 | 原生控件割裂、中文选词回车误提交、拖拽侧栏宽度滑块错位 | 新增 `CraftSelect` 轻磨砂下拉列表与行内网址编辑条；`scrollbar-width` 隔离到 `@supports (-moz-appearance:none)`；全量接入 `isImeComposing` 守卫与 `ResizeObserver`；精简桌面占位词 | `client-test` 76/76、`audit-ui.mjs --strict` 0 违规、Electron 截图复核通过；1.37.1 |
 
 ## 接受（明确不修，理由在此）
 

@@ -378,7 +378,98 @@
      ])
    }
 
-   /** 首次加载骨架屏(零 CLS,替代冷冰冰的「正在读取…」)。 */
+   /** 中文/日文输入法正在组合选词时返回 true,防止按 Enter 误触发提交或跳转。 */
+   function isImeComposing(e) {
+     return !!(e && ((e.nativeEvent && e.nativeEvent.isComposing) || e.isComposing || e.keyCode === 229))
+   }
+
+   /**
+    * Cupertino Craft v5.1 轻磨砂玻璃下拉选择器(CX13 替代裸原生 <select>):
+    * - 支持键盘 ArrowUp / ArrowDown / Enter / Escape 导航;
+    * - 距视口底部不足时自动向上翻转(__dk_selmenu--up);
+    * - 选项支持副标题与选中对勾,兼顾 SSR 完整输出与无障碍 role="combobox" / role="listbox"。
+    */
+   function CraftSelect({ value, options, placeholder, onChange, ariaLabel }) {
+     const list = Array.isArray(options) ? options : []
+     const [open, setOpen] = useState(false)
+     const [flipUp, setFlipUp] = useState(false)
+     const [hi, setHi] = useState(0)
+     const wrapRef = useRef(null)
+     const curIdx = list.findIndex((o) => String(o.value) === String(value || ''))
+     const current = curIdx >= 0 ? list[curIdx] : null
+
+     useEffect(() => {
+       if (!open) return undefined
+       setHi(curIdx >= 0 ? curIdx : 0)
+       try {
+         const el = wrapRef.current
+         if (el && typeof el.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+           const r = el.getBoundingClientRect()
+           const spaceBelow = (window.innerHeight || 800) - r.bottom
+           setFlipUp(spaceBelow < 220 && r.top > spaceBelow)
+         }
+       } catch {}
+       const onDown = (e) => {
+         if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+       }
+       document.addEventListener('pointerdown', onDown, true)
+       return () => document.removeEventListener('pointerdown', onDown, true)
+     }, [open, curIdx])
+
+     const pick = (opt) => {
+       setOpen(false)
+       if (onChange) onChange(opt ? opt.value : '')
+     }
+
+     const onKeyDown = (e) => {
+       if (isImeComposing(e)) return
+       if (!open) {
+         if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+           e.preventDefault(); setOpen(true)
+         }
+         return
+       }
+       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); return }
+       if (e.key === 'ArrowDown' && list.length) { e.preventDefault(); setHi((i) => (i + 1) % list.length); return }
+       if (e.key === 'ArrowUp' && list.length) { e.preventDefault(); setHi((i) => (i - 1 + list.length) % list.length); return }
+       if (e.key === 'Enter' && list[hi]) { e.preventDefault(); pick(list[hi]) }
+     }
+
+     return h('div', { className: '__dk_sel' + (open ? ' __dk_sel--open' : ''), ref: wrapRef }, [
+       h('button', {
+         key: 'btn', type: 'button', className: '__dk_selbtn',
+         role: 'combobox', 'aria-expanded': open, 'aria-haspopup': 'listbox',
+         'aria-label': ariaLabel || placeholder || '选择',
+         onClick: () => setOpen((v) => !v),
+         onKeyDown,
+       }, [
+         h('span', { key: 't', className: '__dk_selval' + (current ? '' : ' __dk_selval--empty') },
+           current ? current.label : (placeholder || '请选择')),
+         h(Ico, { key: 'i', name: 'chevronDown', size: 14, className: '__dk_selchev' }),
+       ]),
+       h('div', {
+         key: 'menu', role: 'listbox', 'aria-hidden': !open,
+         className: '__dk_selmenu' + (open ? ' on' : '') + (flipUp ? ' __dk_selmenu--up' : ''),
+       }, list.map((opt, idx) => {
+         const selected = String(opt.value) === String(value || '')
+         return h('button', {
+           key: String(opt.value || '__empty_' + idx), type: 'button', role: 'option', 'aria-selected': selected,
+           className: '__dk_selopt' + (selected ? ' __dk_selopt--on' : '') + (idx === hi && open ? ' __dk_selopt--hi' : ''),
+           onMouseEnter: () => setHi(idx),
+           onClick: () => pick(opt),
+         }, [
+           h('span', { key: 'm', className: '__dk_selopt_m' }, [
+             h('span', { key: 'l', className: '__dk_selopt_l' }, opt.label),
+             opt.sub ? h('span', { key: 's', className: '__dk_selsub' }, opt.sub) : null,
+           ]),
+           selected ? h(Ico, { key: 'c', name: 'check', size: 13, className: '__dk_selchk' }) : null,
+         ])
+       })),
+     ])
+   }
+
+   /**
+    * 首次加载骨架屏(零 CLS,替代冷冰冰的「正在读取…」)。 */
    function LoadingSkeleton() {
      return h('div', { className: '__dk_skelwrap', 'aria-busy': 'true', 'aria-label': '正在读取' }, [
        h('div', { key: '1', className: '__dk_skel __dk_skel--bar' }),

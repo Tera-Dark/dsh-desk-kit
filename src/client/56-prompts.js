@@ -518,7 +518,7 @@
              if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); setActiveIdx(0); setKbdNav(false); return }
              if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i + 1) % shown.length); return }
              if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i - 1 + shown.length) % shown.length); return }
-             if (e.key === 'Enter' && shown.length && !form) {
+             if (e.key === 'Enter' && shown.length && !form && !isImeComposing(e)) {
                e.preventDefault()
                const target = shown[clampedIdx]
                if (!target) return
@@ -593,7 +593,7 @@
              placeholder: '直接粘贴你的跑图提示词正文…\n需要替换主体可写 {{主体:默认值}} · 也可以直接 Ctrl+V 贴一张成图当封面',
              value: form.prompt,
              onChange: (e) => setForm((f) => ({ ...f, prompt: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
            }),
            formVars.length
              ? h('div', { key: 'fv', className: '__dk_hint' }, '已识别动态变量:' + formVars.map((v) => v.name + (v.defaultValue ? '(默认:' + v.defaultValue + ')' : '')).join(' · '))
@@ -604,7 +604,7 @@
                placeholder: autoTitle ? '标题(留空自动命名:「' + autoTitle + '」)' : '标题(可选,留空自动从内容提取关键词)',
                value: form.title,
                onChange: (e) => setForm((f) => ({ ...f, title: e.target.value })),
-               onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); saveForm() } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
              }),
              !String(form.title || '').trim() && autoTitle
                ? h('button', {
@@ -669,7 +669,7 @@
                placeholder: '负向提示词(可选)',
                value: form.negative,
                onChange: (e) => setForm((f) => ({ ...f, negative: e.target.value })),
-               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
              }),
              h('input', {
                key: 'pa', className: '__dk_input',
@@ -791,7 +791,7 @@
                        const nextVal = e.target.value
                        setVarMap((cur) => ({ ...cur, [p.id]: { ...(cur[p.id] || {}), [v.name]: nextVal } }))
                      },
-                     onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); doCopy(p, 'pos') } },
+                     onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); doCopy(p, 'pos') } },
                    }),
                  ])))
                : null,

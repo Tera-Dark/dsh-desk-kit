@@ -216,7 +216,7 @@
          h('textarea', {
            key: 'i', ref: ref, rows: 1, className: '__dk_input __dk_grow', autoFocus: true,
            // 一行放得下才读得完:示例保持简洁,快捷键说明在聚焦时浮现
-           placeholder: '记件事、设提醒、存网址或账号…',
+           placeholder: '记件事、设提醒或存网址…',
            title: '说人话就行,比如「明天10点交电费」「每天7:50吃药」「把这段存起来」;Shift+Enter 换行;可直接粘贴截图',
            value: text,
            onFocus: () => setFocused(true),

@@ -1282,3 +1282,31 @@ test('跑图提示词工作模式:工作台卡片、用途摘要、动态变量�
   const autoT2 = T.inferPromptTitleClient('请帮我把画面转成复古电影感水彩风景插画')
   assert.ok(autoT2.includes('水彩') || autoT2.includes('电影'), '前端应提炼中文风格关键词: ' + autoT2)
 })
+
+test('Cupertino Craft v5.1 深度适配:CraftSelect / 无原生弹窗 / IME 守卫 / 无箭头滚动条', () => {
+  const html = renderToString(h(T.CraftSelect, {
+    value: 'p1',
+    ariaLabel: '服务商',
+    options: [
+      { value: '', label: '跟随默认模型', sub: '自动使用宿主当前默认' },
+      { value: 'p1', label: '站A', sub: '2 个模型' },
+    ],
+    onChange: () => {},
+  }))
+  assert.ok(html.includes('role="combobox"'), 'CraftSelect 应具备 combobox ARIA 角色')
+  assert.ok(html.includes('role="listbox"'), 'CraftSelect 应具备 listbox ARIA 角色')
+  assert.ok(html.includes('role="option"'), 'CraftSelect 选项应具备 option ARIA 角色')
+  assert.ok(html.includes('站A') && html.includes('2 个模型'), 'CraftSelect 应渲染选中项与副标题')
+  assert.ok(html.includes('aria-selected="true"'), 'CraftSelect 应标出当前选中项')
+
+  assert.equal(T.isImeComposing({ isComposing: true }), true)
+  assert.equal(T.isImeComposing({ nativeEvent: { isComposing: true } }), true)
+  assert.equal(T.isImeComposing({ keyCode: 229 }), true)
+  assert.equal(T.isImeComposing({ key: 'Enter', isComposing: false, keyCode: 13 }), false)
+
+  const bundle = readFileSync(join(HERE, 'client.js'), 'utf8')
+  assert.ok(!/h\(\s*['"]select['"]/.test(bundle), 'CX13: 禁止出现裸原生 <select>')
+  assert.ok(!/\bwindow\.(prompt|confirm|alert)\s*\(/.test(bundle), 'CX07: 禁止调用原生阻塞弹窗')
+  assert.ok(bundle.includes('::-webkit-scrollbar-button{display:none'), '应隐藏 Windows 原生滚动条上下三角箭头')
+  assert.ok(bundle.includes('__dk_selmenu') && bundle.includes('__dk_urledit'), '应包含玻璃下拉框与行内网址编辑样式')
+})

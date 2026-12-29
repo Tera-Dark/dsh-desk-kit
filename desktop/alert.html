@@ -16,17 +16,38 @@
     -webkit-font-smoothing: antialiased;
   }
   :root {
+    color-scheme: light;
     --dsw-alias-bg-base: #F5F5F7;
     --dsw-alias-bg-layer-1: #FFFFFF;
     --dsw-alias-label-primary: #1D1D1F;
     --dsw-alias-brand-primary: #0066CC;
+    --dk-sb: rgba(60, 60, 67, 0.22);
+    --dk-sb-hover: rgba(60, 60, 67, 0.42);
+  }
+  body {
+    caret-color: var(--dsw-alias-brand-primary);
+    -webkit-tap-highlight-color: transparent;
   }
   body.dark {
+    color-scheme: dark;
     --dsw-alias-bg-base: #141416;
     --dsw-alias-bg-layer-1: #1B1B1E;
     --dsw-alias-label-primary: #F5F5F7;
     --dsw-alias-brand-primary: #409CFF;
+    --dk-sb: rgba(255, 255, 255, 0.18);
+    --dk-sb-hover: rgba(255, 255, 255, 0.34);
   }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--dk-sb);
+    border-radius: 9999px;
+    border: 1.5px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--dk-sb-hover); }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
   #root {
     width: 100%;
     height: 100%;

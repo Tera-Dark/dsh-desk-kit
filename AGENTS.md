@@ -33,6 +33,6 @@ npm run test:ui      # 真浏览器 E2E（需要浏览器打开提示的地址�
 
 ## 当前状态
 
-- 版本 1.37.0，27 个 Agent 工具，支持 DSH 0.2.x / 0.3.x / 0.4.x（含左侧栏主入口、原生右侧栏标签页、插件详情设置卡），含独立 Electron 桌面悬浮球（`desktop/`）与 AI 跑图提示词工作台（`domains/prompts.js` / `src/client/56-prompts.js`）。
-- 设计语言：Cupertino Craft v5.1（Universal Codex × Apple Fusion）—— 宽屏悬浮实色画布 + Apple 两层材质铁律（内容层 100% 不透明，仅 Chrome/浮层轻磨砂 + `prefers-reduced-transparency` 回退）；单色黑曜石主动作 + 焦点蓝/加密暖橙/语义红绿；3 层人眼物理动效（160ms 微触感 / 240ms 浮层涌现 / 280-380ms 阅读揭示）；双层悬浮输入底座、弹性分段指示器与零阻塞内联确认。详见 `docs/DESIGN.md` 与 `docs/tokens.css`。
+- 版本 1.37.1，27 个 Agent 工具，支持 DSH 0.2.x / 0.3.x / 0.4.x（含左侧栏主入口、原生右侧栏标签页、插件详情设置卡），含独立 Electron 桌面悬浮球（`desktop/`）与 AI 跑图提示词工作台（`domains/prompts.js` / `src/client/56-prompts.js`）。
+- 设计语言与红线：Cupertino Craft v5.1（Universal Codex × Apple Fusion）—— 内容层 100% 不透明，仅 Chrome/浮层用 `91%–94%` 轻磨砂 + `prefers-reduced-transparency` 回退；**禁裸原生 `<select>`（用 `CraftSelect`）、禁原生 `window.alert/confirm/prompt`（用 `InlineConfirmBtn` 或行内编辑）、所有 `Enter` 热键必须走 `isImeComposing(e)`、Chromium 滚动条 `scrollbar-width` 须隔离在 `@supports (-moz-appearance:none)` 内以免失效 `::-webkit-scrollbar-button`**。详见 `docs/DESIGN.md` 与 `docs/tokens.css`。
 - 已知待办：动作表收敛、空 catch 收敛（见 `docs/ARCHITECTURE.md`）。

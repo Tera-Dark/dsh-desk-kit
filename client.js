@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
    const LS_FAB = 'desk-kit.fab'
    const WEEK = ['日', '一', '二', '三', '四', '五', '六']
    // 构建时由 scripts/build-client.mjs 用 package.json 的版本号替换,不在源码里手写
-   const VERSION = '1.37.0'
+   const VERSION = '1.37.1'
    // 和底部导航同序:提醒 便签 [首页] 网页 保险库,设置在最右(滑动可到)
    const ORDER = ['reminders', 'notes', 'home', 'links', 'vault', 'settings']
    // 侧栏页面顶部分类条用(和浮标里的底部导航是同一批页面,只是横排)
@@ -208,9 +208,9 @@ window.__ModuleLoader__.load({
        + '--dk-action-bg:var(--dk-ink);'
        + '--dk-action-fg:var(--dk-paper);'
        + '--dk-mat-ultrathin:color-mix(in srgb,var(--dk-paper) 58%,transparent);'
-       + '--dk-mat-thin:color-mix(in srgb,var(--dk-paper) 76%,transparent);'
-       + '--dk-mat-regular:color-mix(in srgb,var(--dk-paper) 84%,transparent);'
-       + '--dk-mat-thick:color-mix(in srgb,var(--dk-paper) 92%,transparent);'
+       + '--dk-mat-thin:color-mix(in srgb,var(--dk-paper) 78%,transparent);'
+       + '--dk-mat-regular:color-mix(in srgb,var(--dk-paper) 91%,transparent);'
+       + '--dk-mat-thick:color-mix(in srgb,var(--dk-paper) 94%,transparent);'
        + '--dk-mat-border:var(--dsw-alias-border-l3,color-mix(in srgb,var(--dk-ink) 10%,transparent));'
        + '--dk-blur-thin:18px;--dk-blur-regular:20px;--dk-blur-thick:24px;'
        + '--dk-sheen:color-mix(in srgb,#fff 68%,transparent);'
@@ -245,7 +245,7 @@ window.__ModuleLoader__.load({
        + '--dk-text:var(--dk-ink);--dk-muted:var(--dk-ink-2);--dk-faint:var(--dk-ink-2);'
        + '--dk-brand:var(--dk-accent)}',
 
-     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_dock,.__dk_fab,.__dk_toast,.__dk_alert{font-family:var(--dk-font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}',
+     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_dock,.__dk_fab,.__dk_toast,.__dk_alert{font-family:var(--dk-font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;caret-color:var(--dk-accent);-webkit-tap-highlight-color:transparent}',
      '.__dk_spacer{flex:1}',
      '.__dk_area{resize:vertical;font-family:inherit;line-height:1.72}',
      '.__dk_lockrow{display:flex;gap:8px;align-items:center}',
@@ -268,7 +268,7 @@ window.__ModuleLoader__.load({
 
      // 弹性滑动分段控件:日常/跑图模式 + 6 栏导航
      '.__dk_modebar{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;padding:3px;border-radius:var(--dk-r-pill);background:var(--dk-tray);border:1px solid var(--dk-rule);flex:none}',
-     '.__dk_modepill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--dk-r-pill);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;transition:transform 260ms var(--dk-ease-spring-bounce);will-change:transform}',
+     '.__dk_modepill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--dk-r-pill);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;transition:transform 240ms var(--dk-ease-spring);will-change:transform}',
      '.__dk_modebar[data-mode="prompts"] .__dk_modepill{transform:translate3d(100%,0,0)}',
      '.__dk_modebtn{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:26px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
      '.__dk_modebtn:hover{color:var(--dk-ink)}',
@@ -277,7 +277,7 @@ window.__ModuleLoader__.load({
 
      '.__dk_spnav{position:relative;display:flex;align-items:center;gap:2px;flex:none;margin:8px 16px 0;padding:3px;border-radius:var(--dk-r-control);background:var(--dk-tray);border:1px solid var(--dk-rule);overflow-x:auto;scrollbar-width:none}',
      '.__dk_spnav::-webkit-scrollbar{display:none}',
-     '.__dk_tabpill{position:absolute;top:3px;bottom:3px;left:0;border-radius:var(--dk-r-segment);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;opacity:0;transition:transform 260ms var(--dk-ease-spring-bounce),width 260ms var(--dk-ease-spring-bounce),opacity var(--dk-dur-micro) var(--dk-ease-spring);will-change:transform,width}',
+     '.__dk_tabpill{position:absolute;top:3px;bottom:3px;left:0;border-radius:var(--dk-r-segment);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;opacity:0;transition:transform 240ms var(--dk-ease-spring),width 240ms var(--dk-ease-spring),opacity var(--dk-dur-micro) var(--dk-ease-spring);will-change:transform,width}',
      '.__dk_tabpill--ready{opacity:1}',
      '.__dk_spnav .__dk_stab svg{display:none}',
      '.__dk_stab{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;flex:1 0 auto;cursor:pointer;transition:color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
@@ -286,7 +286,7 @@ window.__ModuleLoader__.load({
      '.__dk_stab.on{color:var(--dk-ink);font-weight:600}',
      '.__dk_spnav:not([data-pill="1"]) .__dk_stab.on{background:var(--dk-surface);box-shadow:var(--dk-shadow-control)}',
 
-     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 28px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 16%,transparent) transparent}',
+     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 28px;position:relative}',
      '.__dk_spbody .__dk_page{max-width:740px;margin:0 auto}',
      '.__dk_page{background:var(--dk-canvas);color:var(--dk-ink);font-family:var(--dk-font);animation:__dkTabIn 280ms var(--dk-ease-out-expo) both}',
      '.__dk_sp .__dk_page,.__dk_panel .__dk_page{background:transparent}',
@@ -325,9 +325,14 @@ window.__ModuleLoader__.load({
      '.__dk_icobtn:hover{background:var(--dk-fill);color:var(--dk-ink)}',
      '.__dk_icobtn:active{transform:scale(.94)}',
      '.__dk_icobtn.on{color:var(--dk-ink);background:var(--dk-wash-2)}',
-     '.__dk_body{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 16px 12px;position:relative;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 16%,transparent) transparent}',
-     '.__dk_spbody::-webkit-scrollbar,.__dk_body::-webkit-scrollbar{width:10px}',
-     '.__dk_spbody::-webkit-scrollbar-thumb,.__dk_body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-ink) 16%,transparent);border:3px solid transparent;border-radius:var(--dk-r-micro);background-clip:content-box}',
+     '.__dk_body{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 16px 12px;position:relative}',
+     '@supports (-moz-appearance:none){.__dk_spbody,.__dk_body,.__dk_alist,.__dk_selmenu{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 20%,transparent) transparent}}',
+     '.__dk_spbody::-webkit-scrollbar,.__dk_body::-webkit-scrollbar,.__dk_alist::-webkit-scrollbar,.__dk_selmenu::-webkit-scrollbar{width:7px;height:7px}',
+     '.__dk_spbody::-webkit-scrollbar-track,.__dk_body::-webkit-scrollbar-track,.__dk_alist::-webkit-scrollbar-track,.__dk_selmenu::-webkit-scrollbar-track{background:transparent}',
+     '.__dk_spbody::-webkit-scrollbar-thumb,.__dk_body::-webkit-scrollbar-thumb,.__dk_alist::-webkit-scrollbar-thumb,.__dk_selmenu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-ink) 20%,transparent);border:1.5px solid transparent;border-radius:var(--dk-r-pill);background-clip:content-box}',
+     '.__dk_spbody::-webkit-scrollbar-thumb:hover,.__dk_body::-webkit-scrollbar-thumb:hover,.__dk_alist::-webkit-scrollbar-thumb:hover,.__dk_selmenu::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--dk-ink) 38%,transparent);border:1.5px solid transparent;background-clip:content-box}',
+     '.__dk_spbody::-webkit-scrollbar-button,.__dk_body::-webkit-scrollbar-button,.__dk_alist::-webkit-scrollbar-button,.__dk_selmenu::-webkit-scrollbar-button{display:none;width:0;height:0}',
+     '.__dk_spbody::-webkit-scrollbar-corner,.__dk_body::-webkit-scrollbar-corner,.__dk_alist::-webkit-scrollbar-corner,.__dk_selmenu::-webkit-scrollbar-corner{background:transparent}',
 
      // 双层悬浮捕获底座(Dual-Layer Floating Composer:上层柔灰上下文托盘 + 下层 18px 实色浮卡 + 单色发送键)
      '.__dk_capwrap{margin:0 0 14px}',
@@ -362,7 +367,34 @@ window.__ModuleLoader__.load({
      '.__dk_input:hover{border-color:var(--dk-rule-2);background:var(--dk-surface)}',
      '.__dk_input:focus{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);background:var(--dk-surface);box-shadow:var(--dk-focus-ring)}',
      '.__dk_input::placeholder{color:var(--dk-ink-2)}',
+     '.__dk_sp input:-webkit-autofill,.__dk_sp input:-webkit-autofill:hover,.__dk_sp input:-webkit-autofill:focus,.__dk_sp textarea:-webkit-autofill,.__dk_panel input:-webkit-autofill,.__dk_panel textarea:-webkit-autofill{-webkit-text-fill-color:var(--dk-ink);box-shadow:inset 0 0 0 1000px var(--dk-surface);transition:background-color 9999s ease-in-out 0s}',
+     '.__dk_sp input[type="number"]::-webkit-inner-spin-button,.__dk_sp input[type="number"]::-webkit-outer-spin-button,.__dk_sp input[type="search"]::-webkit-search-cancel-button,.__dk_panel input[type="number"]::-webkit-inner-spin-button,.__dk_panel input[type="number"]::-webkit-outer-spin-button,.__dk_panel input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;margin:0}',
+     '.__dk_sp input[type="number"],.__dk_panel input[type="number"]{-moz-appearance:textfield}',
+     '.__dk_sp summary::-webkit-details-marker,.__dk_panel summary::-webkit-details-marker{display:none}',
      '.__dk_textarea{min-height:80px;resize:vertical;line-height:1.72;font-family:inherit;padding:10px 12px}',
+
+     // 轻磨砂玻璃下拉选择器(CraftSelect — 替代裸原生 <select>,CX13) & 行内网址编辑器(替代 window.prompt)
+     '.__dk_sel{position:relative;width:100%;margin-top:8px}',
+     '.__dk_sel--open{z-index:40}',
+     '.__dk_selbtn{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-control);background:var(--dk-grouped);color:var(--dk-ink);font-family:var(--dk-font);font-size:14.5px;line-height:1.4;text-align:left;cursor:pointer;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),border-color var(--dk-dur-micro) var(--dk-ease-spring),box-shadow var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_selbtn:hover{border-color:var(--dk-rule-2);background:var(--dk-surface)}',
+     '.__dk_sel--open .__dk_selbtn{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);background:var(--dk-surface);box-shadow:var(--dk-focus-ring)}',
+     '.__dk_selval{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_selval--empty{color:var(--dk-ink-2)}',
+     '.__dk_selchev{flex:none;color:var(--dk-ink-2);transition:transform 200ms var(--dk-ease-spring)}',
+     '.__dk_sel--open .__dk_selchev{transform:rotate(180deg);color:var(--dk-ink)}',
+     '.__dk_selmenu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:45;max-height:240px;overflow-y:auto;padding:5px;border-radius:var(--dk-r-card);border:1px solid var(--dk-mat-border);background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));box-shadow:var(--dk-shadow-sheet),inset 0 1px 0 var(--dk-sheen);display:none;flex-direction:column;gap:2px}',
+     '.__dk_selmenu.on{display:flex;animation:__dkPopIn 180ms var(--dk-ease-out-expo) both}',
+     '.__dk_selmenu--up{top:auto;bottom:calc(100% + 6px)}',
+     '.__dk_selopt{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink);font-family:var(--dk-font);font-size:13.5px;line-height:1.4;text-align:left;cursor:pointer;transition:background-color 140ms var(--dk-ease-spring),color 140ms var(--dk-ease-spring)}',
+     '.__dk_selopt:hover,.__dk_selopt--hi{background:var(--dk-fill)}',
+     '.__dk_selopt--on{background:var(--dk-wash-2);font-weight:600}',
+     '.__dk_selopt_m{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}',
+     '.__dk_selopt_l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_selsub{font-size:11.5px;font-weight:400;color:var(--dk-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_selchk{flex:none;color:var(--dk-ink)}',
+     '.__dk_urledit{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 12px 10px 44px;animation:__dkPopIn 200ms var(--dk-ease-out-expo) both}',
+     '.__dk_urledit .__dk_input{flex:1 1 180px;min-width:140px;height:34px;padding:6px 10px;font-size:13.5px}',
 
      // 快搜(药丸框 + 240ms 弹簧浮起结果卡)
      '.__dk_qf{margin:0 0 16px}',
@@ -731,7 +763,7 @@ window.__ModuleLoader__.load({
      '.__dk_ameta{font-family:var(--dk-font);font-size:12.5px;color:var(--dk-ink-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
      '.__dk_ax{position:relative;flex:none;width:26px;height:26px;border:none;border-radius:50%;background:transparent;color:var(--dk-ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_ax:hover{background:var(--dk-wash-2);color:var(--dk-ink)}',
-     '.__dk_alist{display:flex;flex-direction:column;border-radius:var(--dk-r-control);background:var(--dk-surface);border:1px solid var(--dk-rule);max-height:220px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 16%,transparent) transparent}',
+     '.__dk_alist{display:flex;flex-direction:column;border-radius:var(--dk-r-control);background:var(--dk-surface);border:1px solid var(--dk-rule);max-height:220px;overflow-y:auto}',
      '.__dk_arow{display:flex;align-items:center;gap:8px;padding:7px 10px;min-height:36px;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_arow:hover{background:var(--dk-fill)}',
      '.__dk_arow+.__dk_arow{border-top:1px solid var(--dk-rule)}',
@@ -777,10 +809,10 @@ window.__ModuleLoader__.load({
      '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
      '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
      '.__dk_capture .__dk_input:focus-visible,.__dk_qfbar .__dk_qfinput:focus-visible{outline:none;box-shadow:none}',
-     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light{background:var(--dk-surface)}}',
-     '@media (prefers-reduced-transparency: reduce){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--dk-surface)!important}.__dk_spchrome::after{display:none}}',
+     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu{background:var(--dk-surface)}}',
+     '@media (prefers-reduced-transparency: reduce){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--dk-surface)!important}.__dk_spchrome::after{display:none}}',
      '@media (prefers-contrast: more){.__dk_sp,.__dk_panel{--dk-rule:color-mix(in srgb,var(--dk-ink) 22%,transparent);--dk-rule-2:color-mix(in srgb,var(--dk-ink) 34%,transparent)}}',
-     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast,.__dk_modepill,.__dk_tabpill,.__dk_skel{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
+     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast,.__dk_modepill,.__dk_tabpill,.__dk_skel,.__dk_selmenu,.__dk_urledit{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
      '@media (max-width:420px){.__dk_tabbar{padding-left:6px;padding-right:6px;gap:0}.__dk_sphead{padding:14px 14px 4px}.__dk_spnav{margin:8px 14px 0}.__dk_stab{padding:0 8px;font-size:12px}.__dk_spbody{padding:14px 14px 24px}.__dk_body{padding:10px 14px 10px}.__dk_field{align-items:flex-start;flex-direction:column;gap:4px}.__dk_field .v{text-align:left}.__dk_vaulthead{align-items:flex-start}.__dk_vaultacts{margin-left:auto}.__dk_edittools .__dk_hint{display:none}.__dk_editacts{justify-content:stretch}.__dk_editacts .__dk_btn{flex:1 1 0}}',
    ].join('\n')
 
@@ -1163,7 +1195,98 @@ window.__ModuleLoader__.load({
      ])
    }
 
-   /** 首次加载骨架屏(零 CLS,替代冷冰冰的「正在读取…」)。 */
+   /** 中文/日文输入法正在组合选词时返回 true,防止按 Enter 误触发提交或跳转。 */
+   function isImeComposing(e) {
+     return !!(e && ((e.nativeEvent && e.nativeEvent.isComposing) || e.isComposing || e.keyCode === 229))
+   }
+
+   /**
+    * Cupertino Craft v5.1 轻磨砂玻璃下拉选择器(CX13 替代裸原生 <select>):
+    * - 支持键盘 ArrowUp / ArrowDown / Enter / Escape 导航;
+    * - 距视口底部不足时自动向上翻转(__dk_selmenu--up);
+    * - 选项支持副标题与选中对勾,兼顾 SSR 完整输出与无障碍 role="combobox" / role="listbox"。
+    */
+   function CraftSelect({ value, options, placeholder, onChange, ariaLabel }) {
+     const list = Array.isArray(options) ? options : []
+     const [open, setOpen] = useState(false)
+     const [flipUp, setFlipUp] = useState(false)
+     const [hi, setHi] = useState(0)
+     const wrapRef = useRef(null)
+     const curIdx = list.findIndex((o) => String(o.value) === String(value || ''))
+     const current = curIdx >= 0 ? list[curIdx] : null
+
+     useEffect(() => {
+       if (!open) return undefined
+       setHi(curIdx >= 0 ? curIdx : 0)
+       try {
+         const el = wrapRef.current
+         if (el && typeof el.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+           const r = el.getBoundingClientRect()
+           const spaceBelow = (window.innerHeight || 800) - r.bottom
+           setFlipUp(spaceBelow < 220 && r.top > spaceBelow)
+         }
+       } catch {}
+       const onDown = (e) => {
+         if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+       }
+       document.addEventListener('pointerdown', onDown, true)
+       return () => document.removeEventListener('pointerdown', onDown, true)
+     }, [open, curIdx])
+
+     const pick = (opt) => {
+       setOpen(false)
+       if (onChange) onChange(opt ? opt.value : '')
+     }
+
+     const onKeyDown = (e) => {
+       if (isImeComposing(e)) return
+       if (!open) {
+         if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+           e.preventDefault(); setOpen(true)
+         }
+         return
+       }
+       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); return }
+       if (e.key === 'ArrowDown' && list.length) { e.preventDefault(); setHi((i) => (i + 1) % list.length); return }
+       if (e.key === 'ArrowUp' && list.length) { e.preventDefault(); setHi((i) => (i - 1 + list.length) % list.length); return }
+       if (e.key === 'Enter' && list[hi]) { e.preventDefault(); pick(list[hi]) }
+     }
+
+     return h('div', { className: '__dk_sel' + (open ? ' __dk_sel--open' : ''), ref: wrapRef }, [
+       h('button', {
+         key: 'btn', type: 'button', className: '__dk_selbtn',
+         role: 'combobox', 'aria-expanded': open, 'aria-haspopup': 'listbox',
+         'aria-label': ariaLabel || placeholder || '选择',
+         onClick: () => setOpen((v) => !v),
+         onKeyDown,
+       }, [
+         h('span', { key: 't', className: '__dk_selval' + (current ? '' : ' __dk_selval--empty') },
+           current ? current.label : (placeholder || '请选择')),
+         h(Ico, { key: 'i', name: 'chevronDown', size: 14, className: '__dk_selchev' }),
+       ]),
+       h('div', {
+         key: 'menu', role: 'listbox', 'aria-hidden': !open,
+         className: '__dk_selmenu' + (open ? ' on' : '') + (flipUp ? ' __dk_selmenu--up' : ''),
+       }, list.map((opt, idx) => {
+         const selected = String(opt.value) === String(value || '')
+         return h('button', {
+           key: String(opt.value || '__empty_' + idx), type: 'button', role: 'option', 'aria-selected': selected,
+           className: '__dk_selopt' + (selected ? ' __dk_selopt--on' : '') + (idx === hi && open ? ' __dk_selopt--hi' : ''),
+           onMouseEnter: () => setHi(idx),
+           onClick: () => pick(opt),
+         }, [
+           h('span', { key: 'm', className: '__dk_selopt_m' }, [
+             h('span', { key: 'l', className: '__dk_selopt_l' }, opt.label),
+             opt.sub ? h('span', { key: 's', className: '__dk_selsub' }, opt.sub) : null,
+           ]),
+           selected ? h(Ico, { key: 'c', name: 'check', size: 13, className: '__dk_selchk' }) : null,
+         ])
+       })),
+     ])
+   }
+
+   /**
+    * 首次加载骨架屏(零 CLS,替代冷冰冰的「正在读取…」)。 */
    function LoadingSkeleton() {
      return h('div', { className: '__dk_skelwrap', 'aria-busy': 'true', 'aria-label': '正在读取' }, [
        h('div', { key: '1', className: '__dk_skel __dk_skel--bar' }),
@@ -1758,7 +1881,7 @@ window.__ModuleLoader__.load({
          h('textarea', {
            key: 'i', ref: ref, rows: 1, className: '__dk_input __dk_grow', autoFocus: true,
            // 一行放得下才读得完:示例保持简洁,快捷键说明在聚焦时浮现
-           placeholder: '记件事、设提醒、存网址或账号…',
+           placeholder: '记件事、设提醒或存网址…',
            title: '说人话就行,比如「明天10点交电费」「每天7:50吃药」「把这段存起来」;Shift+Enter 换行;可直接粘贴截图',
            value: text,
            onFocus: () => setFocused(true),
@@ -1963,6 +2086,7 @@ window.__ModuleLoader__.load({
            onChange: (e) => { setQ(e.target.value); setAllFor(''); setActiveIdx(0) },
            onKeyDown: (e) => {
              if (e.key === 'Escape') { e.stopPropagation(); setQ(''); setActiveIdx(0); return }
+             if (isImeComposing(e)) return
              if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i + 1) % rows.length); return }
              if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActiveIdx((i) => (i - 1 + rows.length) % rows.length); return }
              if (e.key === 'Enter' && rows.length) { e.preventDefault(); openHit(rows[clampedIdx]) }
@@ -2002,6 +2126,8 @@ window.__ModuleLoader__.load({
 
    // ---------------------------------------------------------------- 首页
    function Home({ state, run, onLink, onGo, notify }) {
+     const [linkEdit, setLinkEdit] = useState(null)       // { id, url } 非阻塞内联网址绑定
+     const [linkBusy, setLinkBusy] = useState(false)
      const list = (state.reminders || []).filter((r) => r.active !== false && r.status !== 'paused')
      const rank = (r) => (r.done ? 3 : r.status === 'pending' ? 0 : r.status === 'upcoming' ? 1 : 2)
      const sorted = list.slice().sort((a, b) => rank(a) - rank(b) || (a.occurrenceAt || 0) - (b.occurrenceAt || 0))
@@ -2034,22 +2160,59 @@ window.__ModuleLoader__.load({
      // 常去:置顶优先,其余按「用过几次 × 多久没碰」—— 首页直接点,不用先进「网页」页
      const quick = (state.links || []).slice(0, 8)
 
-     const row = (r, withCheck) => h('div', { key: r.id, className: '__dk_row' + (r.done ? ' __dk_done' : '') + (r.status === 'pending' && !r.done ? ' __dk_row--act' : '') }, [
-       withCheck
-         ? h('button', {
-           key: 'c', className: '__dk_check' + (r.done ? ' on' : ''),
-           onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }),
-           title: r.done ? '取消完成' : '标记完成',
-         }, r.done ? h(Ico, { name: 'check', size: 12 }) : null)
-         : h('span', { key: 'c', className: '__dk_dotsep' }),
-       h('div', { key: 'm', className: '__dk_rowmain' }, [
-         h('div', { key: 't', className: '__dk_rt' }, r.title),
-         h('div', { key: 's', className: '__dk_rm' }, reminderMeta(r)),
+     const saveLinkEdit = async (id, rawUrl) => {
+       if (linkBusy) return
+       const clean = String(rawUrl || '').trim()
+       setLinkBusy(true)
+       try {
+         const body = await run('reminder.update', { id, url: clean })
+         if (!writeOk(body)) { if (notify) notify('没绑上,再点一次', null, null, { tone: 'err' }); return }
+         setLinkEdit(null)
+         if (notify) notify(clean ? '已绑定打开链接' : '已清除链接')
+       } finally { setLinkBusy(false) }
+     }
+
+     const row = (r, withCheck) => h(React.Fragment, { key: r.id }, [
+       h('div', { key: 'r', className: '__dk_row' + (r.done ? ' __dk_done' : '') + (r.status === 'pending' && !r.done ? ' __dk_row--act' : '') }, [
+         withCheck
+           ? h('button', {
+             key: 'c', className: '__dk_check' + (r.done ? ' on' : ''),
+             onClick: () => run(r.done ? 'reminder.uncheckin' : 'reminder.checkin', { id: r.id }),
+             title: r.done ? '取消完成' : '标记完成',
+           }, r.done ? h(Ico, { name: 'check', size: 12 }) : null)
+           : h('span', { key: 'c', className: '__dk_dotsep' }),
+         h('div', { key: 'm', className: '__dk_rowmain' }, [
+           h('div', { key: 't', className: '__dk_rt' }, r.title),
+           h('div', { key: 's', className: '__dk_rm' }, reminderMeta(r)),
+         ]),
+         r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
+         withCheck
+           ? h('div', { key: 'act', className: '__dk_iact' }, [
+             h('button', {
+               key: 'k', type: 'button', className: '__dk_mini' + (linkEdit && linkEdit.id === r.id ? ' on' : ''),
+               title: '设置网址', 'aria-label': '设置打开网址',
+               onClick: () => setLinkEdit((cur) => (cur && cur.id === r.id ? null : { id: r.id, url: r.url || '' })),
+             }, h(Ico, { name: 'link', size: 15 })),
+           ])
+           : null,
        ]),
-       r.url ? h('a', { key: 'go', className: '__dk_go', href: r.url, target: '_blank', rel: 'noreferrer' }, '打开') : null,
-       withCheck
-         ? h('div', { key: 'act', className: '__dk_iact' }, [
-           h('button', { key: 'k', className: '__dk_mini', title: '设置网址', 'aria-label': '设置打开网址', onClick: () => onLink(r) }, h(Ico, { name: 'link', size: 15 })),
+       withCheck && linkEdit && linkEdit.id === r.id
+         ? h('div', {
+           key: 'le', className: '__dk_urledit',
+           onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setLinkEdit(null) } },
+         }, [
+           h('input', {
+             key: 'in', className: '__dk_input', type: 'url', autoFocus: true,
+             placeholder: '粘贴要打开的网址（留空保存即清除）',
+             value: linkEdit.url,
+             onChange: (e) => setLinkEdit({ id: r.id, url: e.target.value }),
+             onKeyDown: (e) => {
+               if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveLinkEdit(r.id, linkEdit.url) }
+             },
+           }),
+           h('button', { key: 'ok', type: 'button', className: '__dk_btn p', disabled: linkBusy, onClick: () => saveLinkEdit(r.id, linkEdit.url) }, linkBusy ? '保存中…' : '保存'),
+           r.url ? h('button', { key: 'cl', type: 'button', className: '__dk_btn', disabled: linkBusy, onClick: () => saveLinkEdit(r.id, '') }, '清除') : null,
+           h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => setLinkEdit(null) }, '取消'),
          ])
          : null,
      ])
@@ -2790,7 +2953,7 @@ window.__ModuleLoader__.load({
                key: 't', className: '__dk_input __dk_area', rows: 5, value: editText,
                placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)',
                onChange: (e) => setEditText(e.target.value),
-               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(n) } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveEdit(n) } },
              }),
              editFiles.length ? h('div', { key: 'f', className: '__dk_editsection' }, [
                h('div', { key: 'h', className: '__dk_editsectionh' }, [
@@ -2981,7 +3144,7 @@ window.__ModuleLoader__.load({
              key: 't', className: '__dk_input __dk_area', rows: 4, autoFocus: true,
              placeholder: '写点什么…(Ctrl/Cmd+Enter 保存)', value: draft,
              onChange: (e) => setDraft(e.target.value),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); add() } },
            }),
            h('input', { key: 'g2', className: '__dk_input', placeholder: '标签,空格分隔(可选)', value: tags, onChange: (e) => setTags(e.target.value) }),
          ]),
@@ -3394,17 +3557,17 @@ window.__ModuleLoader__.load({
            h('input', {
              key: 'u', className: '__dk_input', autoFocus: true, placeholder: '网址(example.com 也行)',
              value: form.url, onChange: (e) => setForm((f) => ({ ...f, url: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('input', {
              key: 't', className: '__dk_input', placeholder: '叫什么(不填就用域名)',
              value: form.title, onChange: (e) => setForm((f) => ({ ...f, title: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('input', {
              key: 'g2', className: '__dk_input', placeholder: '分类(可选,如「工作」「工具」)',
              value: form.group, onChange: (e) => setForm((f) => ({ ...f, group: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('div', { key: 'gp', className: '__dk_collpick' }, [
              h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选'),
@@ -3425,7 +3588,7 @@ window.__ModuleLoader__.load({
              key: 'nt', className: '__dk_input __dk_textarea', rows: 3,
              placeholder: '简介(可选,Ctrl/Cmd+Enter 保存)。卡片上留三行位置',
              value: form.note || '', onChange: (e) => setForm((f) => ({ ...f, note: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('div', { key: 'pin', className: '__dk_groupchips', style: { padding: '2px 0 0' } }, [
              h('button', {
@@ -3885,7 +4048,7 @@ window.__ModuleLoader__.load({
              style: { resize: 'vertical', fontFamily: 'inherit' },
              value: editing.body,
              onChange: (e) => setEditing((cur) => ({ ...cur, body: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveEdit() } },
            }),
            h('div', { key: 'tip', className: '__dk_gtip' }, '支持「字段: 值」或「邮箱----密码----辅助邮箱----2FA」格式,保存后自动拆分可一键复制;可直接贴图加附件,Ctrl/Cmd+Enter 保存。'),
          ]),
@@ -3961,7 +4124,7 @@ window.__ModuleLoader__.load({
              style: { resize: 'vertical', fontFamily: 'inherit' },
              placeholder: '想记什么就写什么:\n账号 demo@gmail.com 密码 abc123\n或直接贴卡密: 邮箱----密码----辅助邮箱----2FA密钥\n保存时自动拆分字段并本地加密 (Ctrl/Cmd+Enter 保存)',
              value: body, onChange: (e) => setBody(e.target.value),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); add() } },
            }),
            h('div', { key: 'tip', className: '__dk_gtip' }, '提交后本地加密落盘,列表里只看到标题;要看内容点「显示」。支持粘贴截图或拖入文件作为加密附件。'),
          ]),
@@ -4140,32 +4303,38 @@ window.__ModuleLoader__.load({
      const current = list.find(function (x) { return x && x.id === p });
      const models = current && Array.isArray(current.models) ? current.models : [];
 
+     const providerOptions = [{ value: '', label: '跟随默认模型', sub: '自动使用宿主当前默认' }].concat(
+       list.map(function (prov) {
+         const cnt = Array.isArray(prov.models) ? prov.models.length : 0
+         return { value: prov.id, label: prov.name || prov.id, sub: cnt ? cnt + ' 个模型' : '' }
+       })
+     )
+     const modelOptions = [{ value: '', label: '请选择模型' }].concat(
+       models.map(function (mod) {
+         const sub = mod.image === true ? '支持识图' : mod.image === false ? '纯文本' : ''
+         return { value: mod.id, label: mod.name || mod.id, sub }
+       })
+     )
+
      return h('div', { className: '__dk_form' }, [
        h('div', { key: 't', className: '__dk_hint' }, label),
        hint ? h('div', { key: 'hh', className: '__dk_hint' }, hint) : null,
-       h('select', {
+       h(CraftSelect, {
          key: 'selP',
-         className: '__dk_input',
          value: p,
-         onChange: function (e) { var patch = {}; patch[providerKey] = e.target.value; patch[modelKey] = ''; onUpdate(patch) },
-       }, [
-         h('option', { key: '__auto', value: '' }, '跟随默认模型'),
-         ...list.map(function (prov) {
-           return h('option', { key: prov.id, value: prov.id }, prov.name || prov.id)
-         }),
-       ]),
-       p ? h('select', {
+         options: providerOptions,
+         placeholder: '跟随默认模型',
+         ariaLabel: label + ' 服务商',
+         onChange: function (val) { var patch = {}; patch[providerKey] = val; patch[modelKey] = ''; onUpdate(patch) },
+       }),
+       p ? h(CraftSelect, {
          key: 'selM',
-         className: '__dk_input',
          value: m,
-         onChange: function (e) { var patch = {}; patch[providerKey] = p; patch[modelKey] = e.target.value; onUpdate(patch) },
-       }, [
-         h('option', { key: '__none', value: '' }, '请选择模型'),
-         ...models.map(function (mod) {
-           const label = (mod.name || mod.id) + (mod.image === true ? ' ✓识图' : mod.image === false ? ' (不支持图片)' : '')
-           return h('option', { key: mod.id, value: mod.id }, label)
-         }),
-       ]) : null,
+         options: modelOptions,
+         placeholder: '请选择模型',
+         ariaLabel: label + ' 模型',
+         onChange: function (val) { var patch = {}; patch[providerKey] = p; patch[modelKey] = val; onUpdate(patch) },
+       }) : null,
        failed ? h('div', { key: 'e', className: '__dk_hint' }, '模型目录读取失败:' + failed) : null,
        list.length === 0 && !failed
          ? h('div', { key: 'n', className: '__dk_hint' }, '宿主没返回任何模型')
@@ -5057,7 +5226,7 @@ window.__ModuleLoader__.load({
              if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); setActiveIdx(0); setKbdNav(false); return }
              if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i + 1) % shown.length); return }
              if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); setKbdNav(true); setActiveIdx((i) => (i - 1 + shown.length) % shown.length); return }
-             if (e.key === 'Enter' && shown.length && !form) {
+             if (e.key === 'Enter' && shown.length && !form && !isImeComposing(e)) {
                e.preventDefault()
                const target = shown[clampedIdx]
                if (!target) return
@@ -5132,7 +5301,7 @@ window.__ModuleLoader__.load({
              placeholder: '直接粘贴你的跑图提示词正文…\n需要替换主体可写 {{主体:默认值}} · 也可以直接 Ctrl+V 贴一张成图当封面',
              value: form.prompt,
              onChange: (e) => setForm((f) => ({ ...f, prompt: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
            }),
            formVars.length
              ? h('div', { key: 'fv', className: '__dk_hint' }, '已识别动态变量:' + formVars.map((v) => v.name + (v.defaultValue ? '(默认:' + v.defaultValue + ')' : '')).join(' · '))
@@ -5143,7 +5312,7 @@ window.__ModuleLoader__.load({
                placeholder: autoTitle ? '标题(留空自动命名:「' + autoTitle + '」)' : '标题(可选,留空自动从内容提取关键词)',
                value: form.title,
                onChange: (e) => setForm((f) => ({ ...f, title: e.target.value })),
-               onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); saveForm() } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
              }),
              !String(form.title || '').trim() && autoTitle
                ? h('button', {
@@ -5208,7 +5377,7 @@ window.__ModuleLoader__.load({
                placeholder: '负向提示词(可选)',
                value: form.negative,
                onChange: (e) => setForm((f) => ({ ...f, negative: e.target.value })),
-               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveForm() } },
+               onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
              }),
              h('input', {
                key: 'pa', className: '__dk_input',
@@ -5330,7 +5499,7 @@ window.__ModuleLoader__.load({
                        const nextVal = e.target.value
                        setVarMap((cur) => ({ ...cur, [p.id]: { ...(cur[p.id] || {}), [v.name]: nextVal } }))
                      },
-                     onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); doCopy(p, 'pos') } },
+                     onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); doCopy(p, 'pos') } },
                    }),
                  ])))
                : null,
@@ -6219,13 +6388,12 @@ window.__ModuleLoader__.load({
        showReply('没存上,请检查连接后再试', null, null, { label: '保存失败', title: '这次没有存进去', tone: 'err' })
      }, [showReply])
 
-     const onLink = useCallback(async (r) => {
-       const v = window.prompt('粘贴要打开的网址(留空可清除)', r.url || '')
-       if (v === null) return
-       const body = await run('reminder.update', { id: r.id, url: String(v).trim() })
+     const onLink = useCallback(async (r, rawUrl) => {
+       if (rawUrl === undefined || rawUrl === null) return
+       const body = await run('reminder.update', { id: r.id, url: String(rawUrl).trim() })
        // 没写进去就别报「已绑定」:回执说假话,人下次还会以为点过了
        if (!writeOk(body)) { showReply('没绑上,再点一次', null, null, { tone: 'err' }); return }
-       showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
+       showReply(String(rawUrl).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
      const fabAutoHide = !(state && state.settings && state.settings.fabAutoHide === false)
@@ -6562,13 +6730,12 @@ window.__ModuleLoader__.load({
        showReply('没存上,请检查连接后再试', null, null, { label: '保存失败', title: '这次没有存进去', tone: 'err' })
      }, [showReply])
 
-     const onLink = useCallback(async (r) => {
-       const v = window.prompt('粘贴要打开的网址(留空可清除)', r.url || '')
-       if (v === null) return
-       const body = await run('reminder.update', { id: r.id, url: String(v).trim() })
+     const onLink = useCallback(async (r, rawUrl) => {
+       if (rawUrl === undefined || rawUrl === null) return
+       const body = await run('reminder.update', { id: r.id, url: String(rawUrl).trim() })
        // 没写进去就别报「已绑定」:回执说假话,人下次还会以为点过了
        if (!writeOk(body)) { showReply('没绑上,再点一次', null, null, { tone: 'err' }); return }
-       showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
+       showReply(String(rawUrl).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
      const intake = useCallback(async (files) => {
@@ -6637,11 +6804,19 @@ window.__ModuleLoader__.load({
          if (w > 0) setTabPill((cur) => (cur && cur.x === x && cur.w === w ? cur : { x, w }))
        }
        measure()
+       const cleanups = []
+       if (typeof ResizeObserver === 'function' && navRef.current) {
+         try {
+           const ro = new ResizeObserver(measure)
+           ro.observe(navRef.current)
+           cleanups.push(() => ro.disconnect())
+         } catch {}
+       }
        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
          window.addEventListener('resize', measure)
-         return () => window.removeEventListener('resize', measure)
+         cleanups.push(() => window.removeEventListener('resize', measure))
        }
-       return undefined
+       return () => { for (const fn of cleanups) fn() }
      }, [page, activeMode, !!state])
 
      if (!state) {
@@ -7113,7 +7288,7 @@ window.__ModuleLoader__.load({
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,

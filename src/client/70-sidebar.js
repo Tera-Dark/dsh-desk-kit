@@ -195,13 +195,12 @@
        showReply('没存上,请检查连接后再试', null, null, { label: '保存失败', title: '这次没有存进去', tone: 'err' })
      }, [showReply])
 
-     const onLink = useCallback(async (r) => {
-       const v = window.prompt('粘贴要打开的网址(留空可清除)', r.url || '')
-       if (v === null) return
-       const body = await run('reminder.update', { id: r.id, url: String(v).trim() })
+     const onLink = useCallback(async (r, rawUrl) => {
+       if (rawUrl === undefined || rawUrl === null) return
+       const body = await run('reminder.update', { id: r.id, url: String(rawUrl).trim() })
        // 没写进去就别报「已绑定」:回执说假话,人下次还会以为点过了
        if (!writeOk(body)) { showReply('没绑上,再点一次', null, null, { tone: 'err' }); return }
-       showReply(String(v).trim() ? '已绑定打开链接' : '已清除链接')
+       showReply(String(rawUrl).trim() ? '已绑定打开链接' : '已清除链接')
      }, [run, showReply])
 
      const intake = useCallback(async (files) => {
@@ -270,11 +269,19 @@
          if (w > 0) setTabPill((cur) => (cur && cur.x === x && cur.w === w ? cur : { x, w }))
        }
        measure()
+       const cleanups = []
+       if (typeof ResizeObserver === 'function' && navRef.current) {
+         try {
+           const ro = new ResizeObserver(measure)
+           ro.observe(navRef.current)
+           cleanups.push(() => ro.disconnect())
+         } catch {}
+       }
        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
          window.addEventListener('resize', measure)
-         return () => window.removeEventListener('resize', measure)
+         cleanups.push(() => window.removeEventListener('resize', measure))
        }
-       return undefined
+       return () => { for (const fn of cleanups) fn() }
      }, [page, activeMode, !!state])
 
      if (!state) {
@@ -746,7 +753,7 @@
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,

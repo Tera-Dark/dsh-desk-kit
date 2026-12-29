@@ -273,17 +273,17 @@
            h('input', {
              key: 'u', className: '__dk_input', autoFocus: true, placeholder: '网址(example.com 也行)',
              value: form.url, onChange: (e) => setForm((f) => ({ ...f, url: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('input', {
              key: 't', className: '__dk_input', placeholder: '叫什么(不填就用域名)',
              value: form.title, onChange: (e) => setForm((f) => ({ ...f, title: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('input', {
              key: 'g2', className: '__dk_input', placeholder: '分类(可选,如「工作」「工具」)',
              value: form.group, onChange: (e) => setForm((f) => ({ ...f, group: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('div', { key: 'gp', className: '__dk_collpick' }, [
              h('span', { key: 'l', className: '__dk_collpicklabel' }, '快速选'),
@@ -304,7 +304,7 @@
              key: 'nt', className: '__dk_input __dk_textarea', rows: 3,
              placeholder: '简介(可选,Ctrl/Cmd+Enter 保存)。卡片上留三行位置',
              value: form.note || '', onChange: (e) => setForm((f) => ({ ...f, note: e.target.value })),
-             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } },
+             onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeComposing(e)) { e.preventDefault(); save() } },
            }),
            h('div', { key: 'pin', className: '__dk_groupchips', style: { padding: '2px 0 0' } }, [
              h('button', {
