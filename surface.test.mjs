@@ -31,19 +31,20 @@ test('快照:字段齐全,能当浏览器侧的完整视图', () => {
   const s = fresh()
   s.addNote({ text: '结构测试' })
   const snap = s.snapshot(new Date('2026-11-21T12:00:00'))
-  for (const key of ['now', 'today', 'notes', 'noteCounts', 'reminders', 'alerts', 'links', 'linkGroups', 'files', 'fileCounts', 'trash', 'secrets', 'settings', 'root']) {
+  for (const key of ['now', 'today', 'notes', 'noteCounts', 'reminders', 'alerts', 'links', 'linkGroups', 'apiProviders', 'apiKeyStats', 'files', 'fileCounts', 'trash', 'secrets', 'settings', 'root']) {
     assert.ok(key in snap, '快照缺字段:' + key)
   }
   assert.ok(snap.notes.some((n) => n.text === '结构测试'))
 })
 
 test('四个功能模块能单独 import:mixin 不是唯一入口', async () => {
-  const [backup, search, maintenance, snapshot] = await Promise.all([
-    import('./backup.js'), import('./search.js'), import('./maintenance.js'), import('./snapshot.js'),
+  const [backup, search, maintenance, snapshot, apikeysMod] = await Promise.all([
+    import('./backup.js'), import('./search.js'), import('./maintenance.js'), import('./snapshot.js'), import('./domains/apikeys.js'),
   ])
   assert.equal(typeof backup.backup.importBackup, 'function')
   assert.equal(typeof search.search.searchAll, 'function')
   assert.equal(typeof maintenance.maintenance.sweepTrash, 'function')
   assert.equal(typeof maintenance.humanBytes, 'function')
   assert.equal(typeof snapshot.snapshot.snapshot, 'function')
+  assert.equal(typeof apikeysMod.apikeys.addApiProvider, 'function')
 })

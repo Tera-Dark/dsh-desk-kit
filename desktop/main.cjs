@@ -54,8 +54,10 @@ function resolveStoreRoot() {
 app.setName('dsh-desk-kit-desktop')
 if (process.platform === 'win32') {
   app.setAppUserModelId(BRIDGE_MODE ? 'com.dsh.deskkit.helper' : 'com.dsh.deskkit.app')
-  // 与 dsh-pet 一致:Windows 透明分层小窗改用软件合成,避开 DWM 拖拽黑边与虚拟显示器 GPU 沙箱崩溃
-  app.disableHardwareAcceleration()
+  // 默认启用 GPU 硬件加速以保证 60/120fps 丝滑翻页与滚动;仅在显式设置 DSH_DK_SOFTWARE_GL=1 时回退软件合成
+  if (process.env.DSH_DK_SOFTWARE_GL === '1') {
+    app.disableHardwareAcceleration()
+  }
   if (process.env.DSH_DK_GPU_SANDBOX !== '1') {
     app.commandLine.appendSwitch('disable-gpu-sandbox')
   }
@@ -275,6 +277,20 @@ async function getStandaloneBackend() {
       case 'prompt.seed': return store.seedStarterPrompts()
       case 'prompt.export': return store.exportPromptPack()
       case 'prompt.import': return store.importPromptPack(payload.pack || payload)
+      case 'apikey.provider.add': return store.addApiProvider(payload)
+      case 'apikey.provider.update': return store.updateApiProvider(payload.id, payload)
+      case 'apikey.provider.delete': return store.deleteApiProvider(payload.id)
+      case 'apikey.bulkImport': return store.bulkImportApiProviders(payload)
+      case 'apikey.key.models': return store.updateApiKeyModels(payload)
+      case 'apikey.pingModel': return await store.pingApiModel(payload)
+      case 'apikey.reveal': return store.revealApiKeys(payload)
+      case 'apikey.probe': return await store.probeApiKeys({
+        scope: payload.scope,
+        providerId: payload.providerId,
+        keyId: payload.keyId,
+        category: payload.category,
+        forAI: false,
+      })
       case 'item.convert': {
         const r = store.convertItem(payload.kind, payload.id, payload.to)
         const NAME = { note: '便签', link: '网页', secret: '保险库', reminder: '提醒' }
@@ -344,15 +360,53 @@ async function apiState() {
   const st = BRIDGE_MODE
     ? await bridgeCall('snapshot')
     : (await getStandaloneBackend()).getState()
+  // 用当前最新本地 domains/apikeys.js 补齐最新字段（consoleUrl/headers/favoriteModels/customModels/quota/modelPings），
+  // 避免宿主旧进程缓存缺少新字段
+  if (BRIDGE_MODE && st) {
+    try {
+      const local = (await getStandaloneBackend()).getState()
+      if (local && Array.isArray(local.apiProviders)) {
+        st.apiProviders = local.apiProviders
+        st.apiKeyStats = local.apiKeyStats
+      }
+    } catch {}
+  }
   latestState = st
   onStatePush(st)
   return st
 }
 
+const LOCAL_APIKEY_ACTIONS = new Set([
+  'apikey.provider.add',
+  'apikey.provider.update',
+  'apikey.provider.delete',
+  'apikey.bulkImport',
+  'apikey.key.models',
+  'apikey.pingModel',
+  'apikey.probe',
+  'apikey.reveal',
+])
+
 async function apiAct(action, payload) {
-  const res = BRIDGE_MODE
-    ? await bridgeCall('act', { action, payload })
-    : await (await getStandaloneBackend()).act(action, payload)
+  let res
+  if (LOCAL_APIKEY_ACTIONS.has(action)) {
+    // 全部 apikey.* 走当前进程最新加载的 domains/apikeys.js 执行落盘，热更新后无需重启 DSH 宿主即可立刻生效
+    res = await (await getStandaloneBackend()).act(action, payload)
+    if (BRIDGE_MODE) {
+      try {
+        const fresh = await bridgeCall('snapshot')
+        if (fresh) {
+          fresh.apiProviders = res.state.apiProviders
+          fresh.apiKeyStats = res.state.apiKeyStats
+          res = { ...res, state: fresh }
+        }
+      } catch {}
+    }
+  } else {
+    res = BRIDGE_MODE
+      ? await bridgeCall('act', { action, payload })
+      : await (await getStandaloneBackend()).act(action, payload)
+  }
   if (res && res.state) {
     latestState = res.state
     onStatePush(res.state)
@@ -665,7 +719,7 @@ app.whenReady().then(async () => {
 
   const primaryArea = () => screen.getPrimaryDisplay().workArea
   let cfg = { autoHide: true, theme: 'system', pinned: false, mode: 'daily', ...loadConfig() }
-  if (cfg.mode !== 'prompts') cfg.mode = 'daily'
+  if (cfg.mode !== 'work' && cfg.mode !== 'prompts') cfg.mode = 'daily'
   if (!Number.isFinite(cfg.x) || !Number.isFinite(cfg.y)) {
     const d = geom.defaultBallState(primaryArea())
     cfg.edge = d.edge; cfg.x = d.x; cfg.y = d.y
@@ -724,16 +778,20 @@ app.whenReady().then(async () => {
     },
   })
 
+  const panelBgColor = () => (isDark() ? '#141416' : '#F5F5F7')
+
   const panelWin = new BrowserWindow({
     width: geom.PANEL_W,
     height: geom.PANEL_H,
-    transparent: true,
+    transparent: false,
+    backgroundColor: panelBgColor(),
     frame: false,
+    roundedCorners: true,
     alwaysOnTop: true,
     skipTaskbar: true,
     focusable: true,
     resizable: false,
-    hasShadow: false,
+    hasShadow: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -793,13 +851,16 @@ app.whenReady().then(async () => {
         hovering,
         magnetEdge,
         dockAt,
-        mode: cfg.mode === 'prompts' ? 'prompts' : 'daily',
+        mode: (cfg.mode === 'work' || cfg.mode === 'prompts') ? 'work' : 'daily',
       })
     }
   }
   const pushTheme = () => {
-    const payload = { dark: isDark(), pinned: !!cfg.pinned }
-    if (!panelWin.isDestroyed()) panelWin.webContents.send('dk:theme', payload)
+    const payload = { dark: isDark(), pinned: !!cfg.pinned, expanded: !!panelExpanded }
+    if (!panelWin.isDestroyed()) {
+      try { panelWin.setBackgroundColor(panelBgColor()) } catch {}
+      panelWin.webContents.send('dk:theme', payload)
+    }
     pushBallUi()
     syncAlertsUi()
   }
@@ -882,22 +943,41 @@ app.whenReady().then(async () => {
   }
 
   let panelReady = Promise.resolve()
+  let panelExpanded = false
+
+  const applyPanelBounds = () => {
+    if (panelWin.isDestroyed()) return
+    const pb = panelExpanded
+      ? geom.panelExpandedBoundsForArea(currentArea())
+      : geom.panelBoundsForBall(ballBounds, cfg.edge, currentArea())
+    panelWin.setBounds(pb)
+  }
+
+  const pushThemeWithPanel = () => {
+    pushTheme()
+    if (!panelWin.isDestroyed()) {
+      panelWin.webContents.send('dk:theme', { dark: isDark(), pinned: !!cfg.pinned, expanded: !!panelExpanded })
+    }
+  }
 
   const openPanel = async (opts = {}) => {
     clearTuckTimer()
     clearWakeTimer()
     setTucked(false)
-    if (opts && (opts.mode === 'prompts' || opts.mode === 'daily') && cfg.mode !== opts.mode) {
-      cfg.mode = opts.mode
-      saveConfig(cfg)
+    if (opts && typeof opts.expanded === 'boolean') panelExpanded = opts.expanded
+    if (opts && (opts.mode === 'work' || opts.mode === 'prompts' || opts.mode === 'daily')) {
+      const normMode = (opts.mode === 'work' || opts.mode === 'prompts') ? 'work' : 'daily'
+      if (cfg.mode !== normMode) {
+        cfg.mode = normMode
+        saveConfig(cfg)
+      }
     }
     const targetMode = (opts && opts.mode) || cfg.mode || 'daily'
     try { await panelReady } catch {}
     if (panelWin.isDestroyed()) return
-    const pb = geom.panelBoundsForBall(ballBounds, cfg.edge, currentArea())
-    panelWin.setBounds(pb)
-    panelWin.webContents.send('dk:theme', { dark: isDark(), pinned: !!cfg.pinned })
-    panelWin.webContents.send('dk:panel-focus', { at: Date.now(), mode: targetMode })
+    applyPanelBounds()
+    panelWin.webContents.send('dk:theme', { dark: isDark(), pinned: !!cfg.pinned, expanded: !!panelExpanded })
+    panelWin.webContents.send('dk:panel-focus', { at: Date.now(), mode: targetMode, tab: (opts && opts.tab) || '', expanded: !!panelExpanded })
     panelWin.show()
     panelWin.focus()
     try { panelWin.setAlwaysOnTop(true, 'screen-saver'); panelWin.setSkipTaskbar(true) } catch {}
@@ -916,8 +996,8 @@ app.whenReady().then(async () => {
   }
 
   const togglePromptPanel = () => {
-    if (panelWin.isVisible() && cfg.mode === 'prompts') hidePanel()
-    else openPanel({ mode: 'prompts' })
+    if (panelWin.isVisible() && (cfg.mode === 'work' || cfg.mode === 'prompts')) hidePanel()
+    else openPanel({ mode: 'work', tab: 'prompts' })
   }
 
   // 光标精准探测泵(双层滞回 + 邻近预加速 + 低功耗自适应节频):
@@ -933,6 +1013,10 @@ app.whenReady().then(async () => {
     if (dragging || menuOpen) {
       setBallIgnore(false)
       nextMs = 24
+    } else if (!panelWin.isDestroyed() && panelWin.isVisible()) {
+      // 面板已展开时把悬浮球光标轮询降频,避免主线程与面板滚动争抢时间片
+      setBallIgnore(false)
+      nextMs = panelExpanded ? 200 : 140
     } else {
       let pt
       try { pt = screen.getCursorScreenPoint() } catch { pt = null }
@@ -1092,7 +1176,8 @@ app.whenReady().then(async () => {
   }
 
   const buildMenu = () => Menu.buildFromTemplate([
-    { label: '热调出 · 跑图提示词工作台 (Ctrl+Alt+P)', click: () => openPanel({ mode: 'prompts' }) },
+    { label: '工作台 · 跑图提示词 (Ctrl+Alt+P)', click: () => openPanel({ mode: 'work', tab: 'prompts' }) },
+    { label: '工作台 · API 密钥管理（全屏查看）', click: () => openPanel({ mode: 'work', tab: 'apikeys', expanded: true }) },
     { label: '日常随手台 / 速记 (Ctrl+Alt+K)', click: () => openPanel({ mode: 'daily' }) },
     { type: 'separator' },
     {
@@ -1156,7 +1241,7 @@ app.whenReady().then(async () => {
   })
   ipcMain.on('dk:ball-prompts', () => togglePromptPanel())
   ipcMain.on('dk:mode-set', (_e, m) => {
-    const next = m === 'prompts' ? 'prompts' : 'daily'
+    const next = (m === 'work' || m === 'prompts') ? 'work' : 'daily'
     if (cfg.mode !== next) {
       cfg.mode = next
       saveConfig(cfg)
@@ -1168,7 +1253,14 @@ app.whenReady().then(async () => {
   ipcMain.handle('dk:panel-pin-toggle', () => {
     cfg.pinned = !cfg.pinned
     saveConfig(cfg)
+    pushThemeWithPanel()
     return { pinned: cfg.pinned }
+  })
+  ipcMain.handle('dk:panel-expand-toggle', (_e, force) => {
+    panelExpanded = typeof force === 'boolean' ? force : !panelExpanded
+    applyPanelBounds()
+    pushThemeWithPanel()
+    return { expanded: panelExpanded }
   })
   ipcMain.on('dk:open-external', (_e, url) => {
     if (/^https?:\/\//i.test(String(url || ''))) shell.openExternal(String(url))
@@ -1176,9 +1268,9 @@ app.whenReady().then(async () => {
   ipcMain.on('dk:file-dialog', (_e, busy) => { fileDialogOpen = !!busy })
 
   panelWin.on('blur', () => {
-    if (!cfg.pinned && !fileDialogOpen) {
+    if (!cfg.pinned && !panelExpanded && !fileDialogOpen) {
       setTimeout(() => {
-        if (!panelWin.isDestroyed() && !panelWin.isFocused() && !cfg.pinned && !fileDialogOpen) {
+        if (!panelWin.isDestroyed() && !panelWin.isFocused() && !cfg.pinned && !panelExpanded && !fileDialogOpen) {
           hidePanel()
         }
       }, 120)
@@ -1234,14 +1326,20 @@ app.whenReady().then(async () => {
         const bPopped = ballWin.getBounds()
         if (outDir) {
           fs.mkdirSync(outDir, { recursive: true })
-          const img = await ballWin.webContents.capturePage()
-          fs.writeFileSync(path.join(outDir, 'ball-popped.png'), img.toPNG())
+          try {
+            const img = await ballWin.webContents.capturePage()
+            fs.writeFileSync(path.join(outDir, 'ball-popped.png'), img.toPNG())
+          } catch {}
           if (alertWin.isVisible()) {
-            const aImg = await alertWin.webContents.capturePage()
-            fs.writeFileSync(path.join(outDir, 'alert-digest.png'), aImg.toPNG())
+            try {
+              const aImg = await alertWin.webContents.capturePage()
+              fs.writeFileSync(path.join(outDir, 'alert-digest.png'), aImg.toPNG())
+            } catch {}
           }
         }
-        openPanel()
+        openPanel(process.env.DSH_DK_SMOKE_MODE || process.env.DSH_DK_SMOKE_EXPANDED
+          ? { mode: process.env.DSH_DK_SMOKE_MODE || undefined, tab: process.env.DSH_DK_SMOKE_TAB || '', expanded: process.env.DSH_DK_SMOKE_EXPANDED === '1' }
+          : undefined)
         await new Promise((r) => setTimeout(r, 450))
         const panelDom = await panelWin.webContents.executeJavaScript(`({
           hasSp: !!document.querySelector('.__dk_sp'),

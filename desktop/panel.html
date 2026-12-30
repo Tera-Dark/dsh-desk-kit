@@ -11,9 +11,12 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: transparent;
+    background: #F5F5F7;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "PingFang SC", sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+  body.dark {
+    background: #141416;
   }
   :root {
     color-scheme: light;
@@ -50,41 +53,21 @@
   ::-webkit-scrollbar-corner { background: transparent; }
   .shell {
     position: relative;
-    width: calc(100% - 12px);
-    height: calc(100% - 12px);
-    margin: 6px;
-    border-radius: 22px;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(
-      160deg,
-      rgba(252, 252, 254, 0.92) 0%,
-      rgba(244, 245, 248, 0.88) 100%
-    );
-    backdrop-filter: blur(36px) saturate(1.4);
-    -webkit-backdrop-filter: blur(36px) saturate(1.4);
-    color: #141518;
-    border: 1px solid rgba(255, 255, 255, 0.78);
-    box-shadow:
-      0 0 0 1px rgba(17, 19, 24, 0.08),
-      0 24px 54px rgba(15, 17, 22, 0.16),
-      0 4px 12px rgba(15, 17, 22, 0.07),
-      inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    background: #F5F5F7;
+    color: #1D1D1F;
+    border: 1px solid rgba(17, 19, 24, 0.08);
   }
   body.dark .shell {
-    background: linear-gradient(
-      160deg,
-      rgba(32, 33, 38, 0.92) 0%,
-      rgba(19, 20, 24, 0.90) 100%
-    );
-    color: #F5F6F8;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.44),
-      0 26px 58px rgba(0, 0, 0, 0.54),
-      0 4px 12px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background: #141416;
+    color: #F5F5F7;
+    border: 1px solid rgba(255, 255, 255, 0.10);
   }
   .bar {
     flex: none;
@@ -94,18 +77,12 @@
     justify-content: space-between;
     padding: 2px 12px 0 16px;
     -webkit-app-region: drag;
-    background: rgba(255, 255, 255, 0.46);
+    background: #FFFFFF;
     border-bottom: 1px solid rgba(17, 19, 24, 0.06);
   }
   body.dark .bar {
-    background: rgba(255, 255, 255, 0.03);
+    background: #1B1B1E;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  @media (prefers-reduced-transparency: reduce) {
-    .shell { backdrop-filter: none; -webkit-backdrop-filter: none; background: #F5F6F8; }
-    body.dark .shell { background: #18191D; }
-    .bar { background: #FFFFFF; }
-    body.dark .bar { background: #18191D; }
   }
   .bar-title {
     font-size: 12px;
@@ -164,16 +141,21 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    background: var(--dsw-alias-bg-base);
   }
-  .content .__dk_sp { background: transparent; }
+  .content .__dk_sp { background: var(--dsw-alias-bg-base); }
   .content .__dk_sphead { padding-top: 6px; }
+  body.expanded .bar { height: 38px; padding: 2px 14px 0 18px; }
 </style>
 </head>
 <body>
   <div class="shell">
-    <div class="bar">
+    <div class="bar" id="titleBar">
       <div class="bar-title"><span class="bar-dot" aria-hidden="true"></span>随手台 · Alt+K / Alt+P</div>
       <div class="bar-acts">
+        <button class="bar-btn" id="expandBtn" title="全屏放大查看所有内容 (F11 / 双击顶栏)" aria-label="全屏放大">
+          <svg id="expandIco" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+        </button>
         <button class="bar-btn" id="pinBtn" title="固定在桌面(点击外部不自动收起)" aria-label="固定在桌面">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>
         </button>
@@ -230,15 +212,56 @@
     })
 
     const pinBtn = document.getElementById('pinBtn')
+    const expandBtn = document.getElementById('expandBtn')
+    const expandIco = document.getElementById('expandIco')
+    const titleBar = document.getElementById('titleBar')
     const hideBtn = document.getElementById('hideBtn')
+    let isExpanded = false
+    const setExpandListeners = new Set()
+
+    const applyExpandUi = (next) => {
+      isExpanded = !!next
+      document.body.classList.toggle('expanded', isExpanded)
+      if (expandBtn) {
+        expandBtn.classList.toggle('on', isExpanded)
+        expandBtn.title = isExpanded ? '还原为缩略小窗 (F11 / Esc)' : '全屏放大查看所有内容 (F11 / 双击顶栏)'
+        expandBtn.setAttribute('aria-label', isExpanded ? '还原小窗' : '全屏放大')
+      }
+      if (expandIco) {
+        expandIco.innerHTML = isExpanded
+          ? '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>'
+          : '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>'
+      }
+      for (const fn of setExpandListeners) { try { fn(isExpanded) } catch {} }
+    }
+
+    const doToggleExpand = async (force) => {
+      if (typeof api.toggleExpand !== 'function') return
+      const res = await api.toggleExpand(force)
+      applyExpandUi(!!(res && res.expanded))
+    }
+
     pinBtn.addEventListener('click', async () => {
       const res = await api.togglePin()
       pinBtn.classList.toggle('on', !!(res && res.pinned))
     })
+    if (expandBtn) expandBtn.addEventListener('click', () => doToggleExpand())
+    if (titleBar) {
+      titleBar.addEventListener('dblclick', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.bar-acts')) return
+        doToggleExpand()
+      })
+    }
     hideBtn.addEventListener('click', () => api.hidePanel())
 
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'F11') {
+        e.preventDefault()
+        doToggleExpand()
+        return
+      }
       if (e.key === 'Escape' && !e.defaultPrevented) {
+        if (isExpanded) { doToggleExpand(false); return }
         api.hidePanel()
       }
     })
@@ -246,6 +269,7 @@
     api.onTheme((t) => {
       document.body.classList.toggle('dark', !!(t && t.dark))
       if (t && typeof t.pinned === 'boolean') pinBtn.classList.toggle('on', t.pinned)
+      if (t && typeof t.expanded === 'boolean') applyExpandUi(t.expanded)
     })
 
     const bridge = {
@@ -253,22 +277,20 @@
       subscribe: () => () => {},
     }
 
-    const shellEl = document.querySelector('.shell')
-    const replayPop = () => {
-      if (!shellEl) return
-      shellEl.classList.remove('pop-in')
-      void shellEl.offsetWidth
-      shellEl.classList.add('pop-in')
-    }
-
     function DesktopApp() {
+      const [expanded, setExpanded] = React.useState(isExpanded)
+      React.useEffect(() => {
+        setExpandListeners.add(setExpanded)
+        return () => setExpandListeners.delete(setExpanded)
+      }, [])
       React.useEffect(() => api.onPanelFocus((info) => {
-        replayPop()
-        if (info && (info.mode === 'prompts' || info.mode === 'daily') && T.PROMPT_EVENT) {
-          try { window.dispatchEvent(new CustomEvent(T.PROMPT_EVENT, { detail: { mode: info.mode } })) } catch {}
+        if (info && typeof info.expanded === 'boolean') applyExpandUi(info.expanded)
+        if (info && (info.mode === 'work' || info.mode === 'prompts' || info.mode === 'daily') && T.PROMPT_EVENT) {
+          try { window.dispatchEvent(new CustomEvent(T.PROMPT_EVENT, { detail: { mode: info.mode, tab: info.tab || '' } })) } catch {}
         }
         setTimeout(() => {
-          const el = (info && info.mode === 'prompts')
+          const isWork = !!(info && (info.mode === 'work' || info.mode === 'prompts'))
+          const el = isWork
             ? document.querySelector('[data-dk-prompt-search]')
             : (document.querySelector('[data-dk-prompt-search]') || document.querySelector('.__dk_capture textarea'))
           if (el) {
@@ -279,7 +301,7 @@
           }
         }, 45)
       }), [])
-      return h(T.SidebarPage, { visible: true, bridge })
+      return h(T.SidebarPage, { visible: true, bridge, desktopExpanded: expanded, onToggleExpand: () => doToggleExpand() })
     }
 
     ReactDOM.createRoot(document.getElementById('app')).render(h(DesktopApp))

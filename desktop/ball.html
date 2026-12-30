@@ -444,7 +444,7 @@
     <div class="magnet m-left"></div>
     <div class="magnet m-top"></div>
     <div class="magnet m-bottom"></div>
-    <div class="orb" id="orb" title="随手台 · 左键打开 · 中键直达跑图提示词 · 拖动任意摆放或靠边吸附">
+    <div class="orb" id="orb" title="随手台 · 左键打开 · 中键直达工作台 · 拖动任意摆放或靠边吸附">
       <div class="pulse"></div>
       <div class="core">
         <!-- 极简黑白层叠卡片几何徽章 -->
@@ -500,7 +500,7 @@
     document.body.classList.toggle('tucked', !!s.tucked)
     document.body.classList.toggle('panel-open', !!s.panelOpen)
     document.body.classList.toggle('hovering', !!s.hovering)
-    document.body.classList.toggle('work-mode', s.mode === 'prompts')
+    document.body.classList.toggle('work-mode', s.mode === 'work' || s.mode === 'prompts')
     document.body.classList.remove('edge-left', 'edge-right', 'edge-top', 'edge-bottom', 'edge-none')
     document.body.classList.add('edge-' + (s.edge || 'none'))
 

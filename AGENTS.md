@@ -1,6 +1,6 @@
 # dsh-desk-kit
 
-给 DSH 的随手台插件：提醒、便签、网页收藏、加密保险库，外加 27 个 Agent 工具。
+给 DSH 的随手台插件：提醒、便签、网页收藏、加密保险库、工作台（跑图提示词 + 多平台 API 密钥管理），外加 30 个 Agent 工具。
 数据只落本机 `$DSH_HOME/desk-kit/`（默认 `~/.dsh/desk-kit/`）。
 
 ## 怎么跑
@@ -8,7 +8,7 @@
 ```bash
 npm test             # 文档一致性 + 单元 + 渲染 + 入口 + AI 分类 + 所有权
 npm run check:docs   # 只查文档:版本号/链接/必备文件/测试文件清单
-npm run test:host    # 真起 HTTP + 桩 ctx，跑 27 个工具
+npm run test:host    # 真起 HTTP + 桩 ctx，跑 30 个工具
 npm run test:installed
 npm run test:ui      # 真浏览器 E2E（需要浏览器打开提示的地址）
 ```
@@ -21,8 +21,8 @@ npm run test:ui      # 真浏览器 E2E（需要浏览器打开提示的地址�
 
 ## 目录与约定
 
-- `index.js`：装配 store、HTTP 路由、27 个工具、定时器；不要在这里塞领域逻辑。
-- `store.js`：数据模型、`loadData/save/refresh`、JSON 读写；`backup.js` / `search.js` / `maintenance.js` / `snapshot.js` 各管一摊。
+- `index.js`：装配 store、HTTP 路由、30 个工具、定时器；不要在这里塞领域逻辑。
+- `store.js`：数据模型、`loadData/save/refresh`、JSON 读写；`domains/apikeys.js` 独立读写 `apikeys.json`（复用 `vault.key` AES-256-GCM 加密）；`backup.js` / `search.js` / `maintenance.js` / `snapshot.js` 各管一摊。
 - `capture.js` / `lunar.js` / `tool.js`：一句话分拣、农历、工具 schema。
 - `paste.js`：粘贴网页图片时的公网地址校验、下载与大小限制。
 - `src/client/`：按文件名顺序拼成 `client.js`；**改这里，再 `npm run build`**。
@@ -33,6 +33,6 @@ npm run test:ui      # 真浏览器 E2E（需要浏览器打开提示的地址�
 
 ## 当前状态
 
-- 版本 1.37.1，27 个 Agent 工具，支持 DSH 0.2.x / 0.3.x / 0.4.x（含左侧栏主入口、原生右侧栏标签页、插件详情设置卡），含独立 Electron 桌面悬浮球（`desktop/`）与 AI 跑图提示词工作台（`domains/prompts.js` / `src/client/56-prompts.js`）。
-- 设计语言与红线：Cupertino Craft v5.1（Universal Codex × Apple Fusion）—— 内容层 100% 不透明，仅 Chrome/浮层用 `91%–94%` 轻磨砂 + `prefers-reduced-transparency` 回退；**禁裸原生 `<select>`（用 `CraftSelect`）、禁原生 `window.alert/confirm/prompt`（用 `InlineConfirmBtn` 或行内编辑）、所有 `Enter` 热键必须走 `isImeComposing(e)`、Chromium 滚动条 `scrollbar-width` 须隔离在 `@supports (-moz-appearance:none)` 内以免失效 `::-webkit-scrollbar-button`**。详见 `docs/DESIGN.md` 与 `docs/tokens.css`。
+- 版本 1.38.0，30 个 Agent 工具，支持 DSH 0.2.x / 0.3.x / 0.4.x（含左侧栏主入口、原生右侧栏标签页、插件详情设置卡），含独立 Electron 桌面悬浮球（`desktop/`）与工作台（`跑图` `domains/prompts.js` + `API 密钥` `domains/apikeys.js`）。
+- 设计语言与红线：Cupertino Craft v5.1（Universal Codex × Apple Fusion）—— 内容层 100% 不透明，仅 Chrome/浮层用 `91%–94%` 轻磨砂 + `prefers-reduced-transparency` 回退；**禁裸原生 `<select>`（用 `CraftSelect`）、禁原生 `window.alert/confirm/prompt`（用 `InlineConfirmBtn` 或行内编辑）、所有 `Enter` 热键必须走 `isImeComposing(e)`、Chromium 滚动条 `scrollbar-width` 须隔离在 `@supports (-moz-appearance:none)` 内以免失效 `::-webkit-scrollbar-button`、`.__dk_spbody` 禁设 `contain: layout/paint`（防劫持 `position: fixed` 弹窗，模态窗走 `ReactDOM.createPortal(..., document.body)` 并纳入 `--dk-*` 作用域）**。详见 `docs/DESIGN.md` 与 `docs/tokens.css`。
 - 已知待办：动作表收敛、空 catch 收敛（见 `docs/ARCHITECTURE.md`）。

@@ -65,7 +65,7 @@ motion:
 
 ## 1. 五大核心设计哲学
 
-1. **纯净内容优先**：提醒、便签、网页、保险库与跑图提示词永远是视觉主角；界面退后一步，90% 空间保持中性灰阶与单色石墨动作。
+1. **纯净内容优先**：提醒、便签、网页、保险库与工作台（跑图提示词 / API 密钥）永远是视觉主角；界面退后一步，90% 空间保持中性灰阶与单色石墨动作。
 2. **悬浮实色画布（Inset Floating Canvas）**：宽屏独立工作页（左侧栏「随手台」）以柔灰外框（`#F5F5F7` / `#141416`）衬托 `16px` 圆角实色画布（`#FFFFFF` / `#1B1B1E`），靠 `1px` 发丝边线与空气微阴影自然建立纵深；320–420px 窄栏自动无缝铺满，不浪费 1px 空间。
 3. **Apple 两层材质铁律（`CX08 / CX12`）**：
    - **内容层 100% 不透明**：列表项、卡片、表单、搜索结果、保险库字段、提示词预设全部使用纯净实色表面，禁止玻璃套玻璃。
@@ -83,7 +83,7 @@ motion:
   - 上层上下文托盘（`--dk-tray`）：输入或拖入附件时轻盈展开，显示实时意图识别（`识别为 · 提醒 / 便签 / 网页 / 保险库`）、AES-256 暖橙加密提示，以及手动模式切换胶囊。
   - 下层悬浮输入卡（`--dk-surface`）：`18px` 柔和圆角 + 空气投影，左下附图、右下单色圆形发送键 `↑`。
 - **弹性滑动指示器（Spring Segmented Pill）**：
-  - 「日常 / 跑图」模式切换条与顶部 6 栏导航条均使用真实滑动药丸指示器，采用 `240ms cubic-bezier(0.22, 1, 0.36, 1)` 物理阻尼曲线并监听 `ResizeObserver`，侧栏拖拽改宽时指示器实时对齐，只动 GPU 合成层 `transform`。
+  - 「日常 / 工作」模式切换条、工作二级栏（跑图 | API 密钥）与顶部 6 栏导航条均使用真实滑动药丸指示器，采用 `240ms cubic-bezier(0.22, 1, 0.36, 1)` 物理阻尼曲线并监听 `ResizeObserver`，侧栏拖拽改宽时指示器实时对齐，只动 GPU 合成层 `transform`。
 - **零阻塞交互与原生控件全量定制（`CX07 / CX13`）**：
   - 彻底移除全部原生 `window.confirm` / `window.prompt` / `window.alert`：不可逆删除与备份替换采用原地平滑展开的内联二次确认胶囊（4.5 秒无操作自动收起）；首页提醒绑定网址采用行内展开的网址编辑条；常规删除与一键全部完成即时生效并弹出顶部 HUD 撤销条。
   - 彻底移除裸原生 `<select>`：模型与服务商选择统一采用 `CraftSelect` 轻磨砂玻璃下拉列表（支持键盘 `↑ / ↓ / Enter / Esc`、自动向上翻转防截断、副标题与完整 `combobox / listbox` ARIA）。
@@ -122,7 +122,7 @@ npm run build:check
 npm test
 npm run test:host
 npm run detect
-node D:/MyCode/04_核心基建/cupertino-craft/cupertino-craft/scripts/contrast.mjs docs/tokens.css
-node D:/MyCode/04_核心基建/cupertino-craft/cupertino-craft/scripts/audit-ui.mjs src --strict
-node D:/MyCode/04_核心基建/cupertino-craft/cupertino-craft/scripts/audit-ui.mjs desktop --strict
+node <cupertino-craft>/scripts/contrast.mjs docs/tokens.css
+node <cupertino-craft>/scripts/audit-ui.mjs src --strict
+node <cupertino-craft>/scripts/audit-ui.mjs desktop --strict
 ```

@@ -32,6 +32,7 @@
 | D-19 | 2026-12-27 | **高** | 升级 DSH `0.4.0-rc.1` 后因 `engines.dsh <0.4.0-0` 被拦截停运，且依赖旧版 `dsh-better-sidebar` 导致 0.4.0 缺少侧栏主入口与设置页 | 0.4.0 下插件无法启动、设置页空白 | 兼容声明升级至 `>=0.2.0-rc.2 <0.5.0-0`，对接左侧主导航栏（`sidebar.panellist` + `main`）、0.4.0 原生右侧栏（`sidebarRightTabs`）与 `icon.svg`，设置卡补齐悬浮球开关 | `entry.test.mjs` 0.4.0 入口测试与真实 DSH `0.4.0-rc.1` 运行验收；1.37.0 |
 | D-20 | 2026-12-28 | 中 | 垃圾箱彻底删除、保险库删除与备份导入含 7 处原生阻塞 `window.confirm`（违反 Cupertino Craft v5.1 `CX07`） | 弹出系统阻塞对话框打断操作流、体验割裂 | 新增 `InlineConfirmBtn` 非阻塞内联二次确认胶囊与备份导入内联确认卡，彻底清除 7 处 `window.confirm` | `audit-ui.mjs --strict`（`src/` 与 `desktop/` 均 0 违规）与 `npm test`；1.37.0 |
 | D-21 | 2026-12-29 | 中 | 设置页模型选择残留裸原生 `<select>`（`CX13`）、首页绑链接残留 2 处 `window.prompt`、Chromium 121+ 上 `scrollbar-width: thin` 覆盖 `::-webkit-scrollbar-button` 导致 Windows 滚动条三角残留、多处 `Enter` 缺 IME 组词守卫、侧栏滑块缺 `ResizeObserver`、桌面捕获框占位词孤字折行 | 原生控件割裂、中文选词回车误提交、拖拽侧栏宽度滑块错位 | 新增 `CraftSelect` 轻磨砂下拉列表与行内网址编辑条；`scrollbar-width` 隔离到 `@supports (-moz-appearance:none)`；全量接入 `isImeComposing` 守卫与 `ResizeObserver`；精简桌面占位词 | `client-test` 76/76、`audit-ui.mjs --strict` 0 违规、Electron 截图复核通过；1.37.1 |
+| D-22 | 2026-12-30 | 中 | Windows Electron 禁用 GPU 加速 + 透明主面板叠加多层 `backdrop-filter` 导致翻页卡帧残影；`.__dk_spbody` 设置 `contain: layout paint` 劫持 `position: fixed` 模型弹窗导致下滚后顶部裁剪与半屏遮罩，且三列过窄截断长模型名 | 翻页掉帧重影；滚动后打开全屏模型列表被裁掉标题栏、遮罩只盖半屏、型号后缀全省略 | 恢复 GPU 硬件加速并切换主面板为不透明原生圆角阴影窗口；移除 `.__dk_spbody` 的 `contain` 并将模型弹窗通过 `ReactDOM.createPortal` 挂载至 `document.body`；改为 2 列全名折行布局并新增回归断言 | `client-test` 77/77、`apikeys.test` 7/7、Electron 滚动后开弹窗实机截图验收通过；1.38.0 |
 
 ## 接受（明确不修，理由在此）
 
@@ -55,7 +56,7 @@
 |---|---|---|
 | E-01 | 本仓库在 DSH 沙箱里跑 `pnpm add/install` 会因 spawn `git ls-remote` 报 EPERM | 安装走 `node install.mjs`（复制或 `--link`）；包装依赖手工解包 |
 | E-02 | 本机 DNS 走 fake-IP 代理，`dns.lookup` 任何域名都返回 `198.18.0.0/15` | D-09 的实现刻意豁免该段；写「解析结果必须公网」的校验时要记得 |
-| E-03 | `~/.mnemon/runtime/MEMORY.md` 由 dsh-mnemon 从 `memories.json` 生成，手改会被下次整理覆盖 | 改记忆改 `memories.json` 再重生成；规则已写进 `E:\DSH\agents\AGENTS.md` |
+| E-03 | `~/.mnemon/runtime/MEMORY.md` 由 dsh-mnemon 从 `memories.json` 生成，手改会被下次整理覆盖 | 改记忆改 `memories.json` 再重生成；规则已写进 `$DSH_HOME/agents/AGENTS.md` |
 
 ## 怎么用这份台账
 

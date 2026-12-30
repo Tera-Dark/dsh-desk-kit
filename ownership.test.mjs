@@ -27,15 +27,16 @@ assert.equal(name, 'dsh-desk-kit')
 apply(ctx)
 
 assert.equal(effects.length >= 3, true, 'apply 至少要登记 tick / 工具回收 / 路由 三个 effect,实际 ' + effects.length)
-assert.equal(toolDisposers.length, 27, '27 个工具的 disposer 都要被收集,实际 ' + toolDisposers.length)
+assert.equal(toolDisposers.length, 30, '30 个工具的 disposer 都要被收集,实际 ' + toolDisposers.length)
 assert.equal(routeDisposers.length, 1, '路由注册的 disposer 要被 ctx.effect 持有')
 
 // 按 Cordis 语义逆序回收
 for (const { dispose } of effects.slice().reverse()) dispose()
 
-assert.equal(toolDisposers.filter((d) => typeof d === 'function').length, 27, '27 个工具 disposer 都得跑')
+assert.equal(toolDisposers.filter((d) => typeof d === 'function').length, 30, '30 个工具 disposer 都得跑')
 const released = toolDisposers.filter((d) => typeof d === 'string')
 assert.deepEqual(released.slice().sort(), [
+  'desk_apikey_get', 'desk_apikey_list', 'desk_apikey_test',
   'desk_capture', 'desk_cleanup', 'desk_due', 'desk_file_add', 'desk_file_list',
   'desk_search',
   'desk_note_add', 'desk_note_complete', 'desk_note_delete',
@@ -44,7 +45,7 @@ assert.deepEqual(released.slice().sort(), [
   'desk_reminder_purge', 'desk_reminder_restore', 'desk_secret_add', 'desk_secret_delete',
   'desk_secret_get', 'desk_secret_list',
   'desk_link_add', 'desk_link_list', 'desk_link_delete', 'desk_item_move',
-].sort(), 'dispose 后 27 个工具都要被注销')
+].sort(), 'dispose 后 30 个工具都要被注销')
 assert.equal(routeDisposers.includes('unregistered'), true, 'dispose 后路由要取消注册')
 
 // 迟到的 ctx.inject 回调:插件已经 dispose 了,不能再生效

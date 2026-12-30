@@ -329,7 +329,7 @@
        type: 'button',
        className: '__dk_hbtn' + (due ? ' __dk_hbtn--due' : ''),
        'aria-label': '随手台',
-       title: '随手台' + (due ? '（' + due + ' 项待办）' : '') + ' · 点击打开，右键直达跑图工作台',
+       title: '随手台' + (due ? '（' + due + ' 项待办）' : '') + ' · 点击打开，右键直达工作台',
        onClick: () => requestOpen(),
        onContextMenu: (e) => { e.preventDefault(); requestOpenPrompts() },
      }, [
@@ -383,6 +383,7 @@
      const panelEl = useRef(null)
      const [page, setPage] = useState('home')
      const [mode, setMode] = useState('daily')
+     const [workTab, setWorkTab] = useState('prompts')
      const [dir, setDir] = useState('left')
      const [seq, setSeq] = useState(0)
      const [state, setState] = useState(null)
@@ -427,8 +428,11 @@
      useEffect(() => {
        const onOpen = (e) => {
          if (e && e.defaultPrevented) return
-         const wantPrompts = !!(e && e.detail && e.detail.mode === 'prompts')
-         setOpen(true); load(); setMode(wantPrompts ? 'prompts' : 'daily'); setPage('home'); setFocus(null); setSeq((s) => s + 1)
+         const detail = (e && e.detail) || {}
+         const wantWork = detail.mode === 'prompts' || detail.mode === 'work'
+         setOpen(true); load(); setMode(wantWork ? 'work' : 'daily')
+         if (detail.tab === 'apikeys' || detail.tab === 'prompts') setWorkTab(detail.tab)
+         setPage('home'); setFocus(null); setSeq((s) => s + 1)
        }
        window.addEventListener(OPEN_EVENT, onOpen)
        return () => window.removeEventListener(OPEN_EVENT, onOpen)
@@ -520,8 +524,16 @@
     }, [intake, saveMetas, showReply])
      const go = useCallback((next, opts) => {
        if (next === 'prompts') {
-         setMode('prompts')
+         setMode('work')
+         setWorkTab('prompts')
          setFocus(opts || { focusSearch: true, at: Date.now() })
+         setSeq((s) => s + 1)
+         return
+       }
+       if (next === 'apikeys') {
+         setMode('work')
+         setWorkTab('apikeys')
+         setFocus(opts || { at: Date.now() })
          setSeq((s) => s + 1)
          return
        }
@@ -733,9 +745,14 @@
      const showFab = floatEnabled(state, sidebar.ready)
      const goTo = go
      const lv = LEVELS[page] || LEVELS.home
+     const isWork = mode === 'work' || mode === 'prompts'
      const body = (() => {
        const notify = showReply
-       if (mode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
+       if (isWork) {
+         return workTab === 'apikeys'
+           ? [h(ApiKeysPage, { key: 'ak', state, run, notify, focus })]
+           : [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
+       }
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
@@ -777,32 +794,47 @@
            h('div', { key: 'h', className: '__dk_head' }, [
              h('div', { key: 't', className: '__dk_titlewrap' }, [
                h('div', { key: 'tt', className: '__dk_title' }, [
-                 mode === 'prompts' ? '跑图工作台' : (TITLES[page] || '随手台'),
-                 mode === 'prompts'
-                   ? h('span', { key: 'l', className: '__dk_lvl' }, '工作模式')
+                 isWork ? '工作台' : (TITLES[page] || '随手台'),
+                 isWork
+                   ? h('span', { key: 'l', className: '__dk_lvl' }, workTab === 'apikeys' ? 'API 密钥' : '跑图')
                    : h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
                      h('i', { key: 'i' }), lv.name,
                    ]),
                ]),
                // 标题下面一条轻量状态:日期 + 待办,不用切到首页也知道今天有没有事
                h('div', { key: 'st', className: '__dk_subtitle' },
-                 mode === 'prompts'
-                   ? ((state.prompts || []).length + ' 条跑图提示词预设')
+                 isWork
+                   ? (workTab === 'apikeys'
+                     ? (((state.apiKeyStats && state.apiKeyStats.providers) || 0) + ' 个平台 · ' + ((state.apiKeyStats && state.apiKeyStats.keys) || 0) + ' 条密钥')
+                     : ((state.prompts || []).length + ' 条跑图提示词预设'))
                    : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办'))),
              ]),
              h('div', { key: 'act', className: '__dk_headact' }, [
                h('button', {
-                 key: 'pr', className: '__dk_icobtn' + (mode === 'prompts' ? ' on' : ''),
-                 title: mode === 'prompts' ? '切回日常模式' : '切到跑图提示词工作模式',
-                 onClick: () => setMode((m) => (m === 'prompts' ? 'daily' : 'prompts')),
+                 key: 'pr', className: '__dk_icobtn' + (isWork ? ' on' : ''),
+                 title: isWork ? '切回日常模式' : '切到工作台（跑图与 API 密钥）',
+                 onClick: () => setMode((m) => ((m === 'work' || m === 'prompts') ? 'daily' : 'work')),
                }, h(Ico, { name: 'sparkles', size: 16 })),
                h('button', {
-                 key: 's', className: '__dk_icobtn' + (mode === 'daily' && page === 'settings' ? ' on' : ''), title: '设置',
+                 key: 's', className: '__dk_icobtn' + (!isWork && page === 'settings' ? ' on' : ''), title: '设置',
                  onClick: () => go('settings'),
                }, h(Ico, { name: 'gear', size: 16 })),
                h('button', { key: 'x', className: '__dk_icobtn', title: '关闭 (Esc)', onClick: () => setOpen(false) }, h(Ico, { name: 'x', size: 17 })),
              ]),
-           ]),            h('div', {
+           ]),
+           isWork ? h('div', { key: 'wb', className: '__dk_workbar', role: 'tablist', 'aria-label': '工作台子分类' }, [
+             h('button', {
+               key: 'p', type: 'button', role: 'tab', 'aria-selected': workTab === 'prompts',
+               className: '__dk_chip' + (workTab === 'prompts' ? ' on' : ''),
+               onClick: () => setWorkTab('prompts'),
+             }, '跑图'),
+             h('button', {
+               key: 'a', type: 'button', role: 'tab', 'aria-selected': workTab === 'apikeys',
+               className: '__dk_chip' + (workTab === 'apikeys' ? ' on' : ''),
+               onClick: () => setWorkTab('apikeys'),
+             }, 'API 密钥'),
+           ]) : null,
+           h('div', {
              key: 'body', className: '__dk_body', onPointerDown, onPointerUp,
              // 截完图直接 Ctrl+V:不用先切到便签页,也不用手动点上传
              onPaste: (e) => {

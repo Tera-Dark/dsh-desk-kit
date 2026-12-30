@@ -21,6 +21,7 @@ import {
   hitZoneForBall,
   ballGlideDuration,
   panelBoundsForBall,
+  panelExpandedBoundsForArea,
   alertBoundsForArea,
 } from './desktop/geometry.js'
 import { defaultElectronExe, resolveElectronPath } from './desktop/electron-path.js'
@@ -170,6 +171,18 @@ test('snapBall 与 panelBoundsForBall 兼容停靠态、自由悬浮态与副屏
   const freeRight = { x: 1100, y: 300, width: BALL_WIN, height: BALL_WIN }
   const pLeft = panelBoundsForBall(freeRight, null, AREA)
   assert.ok(pLeft.x + pLeft.width < freeRight.x)
+})
+
+test('panelExpandedBoundsForArea 全屏放大始终留在当前工作区内并留轻奢边距', () => {
+  const big = panelExpandedBoundsForArea(AREA)
+  assert.ok(big.width >= 1000 && big.width < AREA.width, '大屏应铺展且保留四周呼吸边距')
+  assert.ok(big.height >= 700 && big.height < AREA.height)
+  assert.ok(big.x >= AREA.x && big.x + big.width <= AREA.x + AREA.width)
+  assert.ok(big.y >= AREA.y && big.y + big.height <= AREA.y + AREA.height)
+
+  const secBig = panelExpandedBoundsForArea(SECOND_MONITOR)
+  assert.ok(secBig.x >= SECOND_MONITOR.x && secBig.x + secBig.width <= SECOND_MONITOR.x + SECOND_MONITOR.width)
+  assert.ok(secBig.y >= SECOND_MONITOR.y && secBig.y + secBig.height <= SECOND_MONITOR.y + SECOND_MONITOR.height)
 })
 
 test('alertBoundsForArea 贴右下角工作区并随汇总条数限制高度', () => {

@@ -42,19 +42,30 @@
    }
 
    const LS_MODE = 'desk-kit.mode'
+   const LS_WORK_TAB = 'desk-kit.workTab'
    const PROMPT_EVENT = 'desk-kit:prompts'
    function readSavedMode() {
-     try { return window.localStorage.getItem(LS_MODE) === 'prompts' ? 'prompts' : 'daily' } catch { return 'daily' }
+     try {
+       const v = window.localStorage.getItem(LS_MODE)
+       return (v === 'work' || v === 'prompts') ? 'work' : 'daily'
+     } catch { return 'daily' }
    }
    function writeSavedMode(mode) {
-     try { window.localStorage.setItem(LS_MODE, mode === 'prompts' ? 'prompts' : 'daily') } catch { /* 隐私模式忽略 */ }
+     try { window.localStorage.setItem(LS_MODE, (mode === 'work' || mode === 'prompts') ? 'work' : 'daily') } catch { /* 隐私模式忽略 */ }
+   }
+   function readSavedWorkTab() {
+     try { return window.localStorage.getItem(LS_WORK_TAB) === 'apikeys' ? 'apikeys' : 'prompts' } catch { return 'prompts' }
+   }
+   function writeSavedWorkTab(tab) {
+     try { window.localStorage.setItem(LS_WORK_TAB, tab === 'apikeys' ? 'apikeys' : 'prompts') } catch { /* 隐私模式忽略 */ }
    }
 
-   function SidebarPage({ visible, bridge }) {
+   function SidebarPage({ visible, bridge, desktopExpanded, onToggleExpand }) {
      // 先用上次的快照画一帧,再在后台对一次;失败也不会退回空白
      const [state, setState] = useState(() => readSnapCache())
      const [err, setErr] = useState('')
-     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'prompts'
+     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'work'
+     const [workTab, setWorkTab] = useState(() => readSavedWorkTab()) // 'prompts' | 'apikeys'
      const [page, setPage] = useState('home')
      const [seq, setSeq] = useState(0)
      const [focus, setFocus] = useState(null)
@@ -65,10 +76,14 @@
      const timerOut = useRef(null)
      const capToken = useRef('')
 
-     const switchMode = useCallback((nextMode, nextFocus) => {
-       const m = nextMode === 'prompts' ? 'prompts' : 'daily'
+     const switchMode = useCallback((nextMode, nextFocus, nextWorkTab) => {
+       const m = (nextMode === 'work' || nextMode === 'prompts') ? 'work' : 'daily'
        setMode(m)
        writeSavedMode(m)
+       if (nextWorkTab === 'apikeys' || nextWorkTab === 'prompts') {
+         setWorkTab(nextWorkTab)
+         writeSavedWorkTab(nextWorkTab)
+       }
        if (nextFocus !== undefined) setFocus(nextFocus)
        setSeq((s) => s + 1)
        try {
@@ -76,6 +91,16 @@
            window.__DK_DESKTOP__.setMode(m)
          }
        } catch { /* 非桌面壳忽略 */ }
+     }, [])
+
+     const switchWorkTab = useCallback((nextTab, nextFocus) => {
+       const t = nextTab === 'apikeys' ? 'apikeys' : 'prompts'
+       setMode('work')
+       writeSavedMode('work')
+       setWorkTab(t)
+       writeSavedWorkTab(t)
+       if (nextFocus !== undefined) setFocus(nextFocus)
+       setSeq((s) => s + 1)
      }, [])
 
      const load = useCallback(async () => {
@@ -121,7 +146,11 @@
 
      const go = useCallback((next, opts) => {
        if (next === 'prompts') {
-         switchMode('prompts', opts || { focusSearch: true, at: Date.now() })
+         switchMode('work', opts || { focusSearch: true, at: Date.now() }, 'prompts')
+         return
+       }
+       if (next === 'apikeys') {
+         switchMode('work', opts || { at: Date.now() }, 'apikeys')
          return
        }
        setMode('daily')
@@ -136,7 +165,7 @@
        } catch { /* 非桌面壳忽略 */ }
      }, [switchMode])
 
-     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进跑图工作台并聚焦搜索框
+     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进工作台并落到指定子栏
      useEffect(() => {
        const onPrompts = (e) => {
          const d = (e && e.detail) || {}
@@ -144,7 +173,8 @@
            switchMode('daily', null)
            return
          }
-         switchMode('prompts', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', at: Date.now() })
+         const targetTab = d.tab === 'apikeys' ? 'apikeys' : (d.tab === 'prompts' ? 'prompts' : (d.mode === 'prompts' ? 'prompts' : undefined))
+         switchMode('work', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', providerId: d.providerId || '', at: Date.now() }, targetTab)
        }
        window.addEventListener(PROMPT_EVENT, onPrompts)
        return () => window.removeEventListener(PROMPT_EVENT, onPrompts)
@@ -239,8 +269,9 @@
      }, [intake, run, showReply])
 
      return h(SidebarView, {
-       state, mode, onMode: switchMode, page, seq, reply, err, run, bridge, onRetry: load,
+       state, mode, workTab, onMode: switchMode, onWorkTab: switchWorkTab, page, seq, reply, err, run, bridge, onRetry: load,
        focus, onGo: go, onCaptureDone, onCaptureFail, onLink, onPromptCopied,
+       expanded: desktopExpanded, onToggleExpand,
        onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
@@ -250,15 +281,42 @@
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, mode, onMode, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
+   function SidebarView({ state, mode, workTab, onMode, onWorkTab, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste, expanded, onToggleExpand }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
-     const activeMode = mode === 'prompts' ? 'prompts' : 'daily'
+     const activeMode = (mode === 'work' || mode === 'prompts') ? 'work' : 'daily'
+     const activeWorkTab = workTab === 'apikeys' ? 'apikeys' : 'prompts'
+     const rootRef = useRef(null)
      const navRef = useRef(null)
      const [tabPill, setTabPill] = useState(null)
+     const [wideByWidth, setWideByWidth] = useState(false)
+     const isExpanded = expanded === true || (expanded === undefined && wideByWidth)
 
      useEffect(() => {
-       if (activeMode !== 'daily') return undefined
+       const el = rootRef.current
+       if (!el) return undefined
+       const check = () => {
+         try {
+           const w = el.clientWidth || (typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0)
+           if (w > 0) setWideByWidth(w >= 720)
+         } catch {}
+       }
+       check()
+       if (typeof ResizeObserver === 'function') {
+         try {
+           const ro = new ResizeObserver(check)
+           ro.observe(el)
+           return () => ro.disconnect()
+         } catch {}
+       }
+       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+         window.addEventListener('resize', check)
+         return () => window.removeEventListener('resize', check)
+       }
+       return undefined
+     }, [!!state])
+
+     useEffect(() => {
        const measure = () => {
          const nav = navRef.current
          if (!nav || typeof nav.querySelector !== 'function') return
@@ -269,7 +327,12 @@
          if (w > 0) setTabPill((cur) => (cur && cur.x === x && cur.w === w ? cur : { x, w }))
        }
        measure()
+       let rafId = 0
+       if (typeof requestAnimationFrame === 'function') {
+         rafId = requestAnimationFrame(measure)
+       }
        const cleanups = []
+       if (rafId && typeof cancelAnimationFrame === 'function') cleanups.push(() => cancelAnimationFrame(rafId))
        if (typeof ResizeObserver === 'function' && navRef.current) {
          try {
            const ro = new ResizeObserver(measure)
@@ -282,10 +345,10 @@
          cleanups.push(() => window.removeEventListener('resize', measure))
        }
        return () => { for (const fn of cleanups) fn() }
-     }, [page, activeMode, !!state])
+     }, [page, activeMode, activeWorkTab, isExpanded, !!state])
 
      if (!state) {
-       return h('div', { className: '__dk_sp' }, [
+       return h('div', { ref: rootRef, className: '__dk_sp' + (isExpanded ? ' __dk_sp--wide' : '') }, [
          h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h(LoadingSkeleton)),
        ])
      }
@@ -293,9 +356,13 @@
      const due = dueCount(state)
      const promptTotal = (state.prompts || []).length
      const promptCatCount = (state.promptCategories && state.promptCategories.categories ? state.promptCategories.categories.length : 0)
+     const apiStats = state.apiKeyStats || { providers: (state.apiProviders || []).length, keys: 0 }
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
-       if (activeMode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
+       if (activeMode === 'work') {
+         if (activeWorkTab === 'apikeys') return [h(ApiKeysPage, { key: 'ak', state, run, notify, focus, expanded: isExpanded, onToggleExpand })]
+         return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
+       }
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
@@ -304,23 +371,41 @@
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()
-     // 顶部横排:首页放第一格(浮标里的底部导航是另一套顺序,各用各的)
-     const tabs = SIDEBAR_ORDER.map((id) => h('button', {
-       key: id,
-       className: '__dk_stab' + (page === id ? ' on' : ''),
-       title: PANEL_LABELS[id],
-       onClick: () => onGo(id),
-     }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
+     // 顶部横排:日常 6 栏 / 工作 2 栏(跑图 | API 密钥)复用同一套弹性滑动指示器
+     const tabs = activeMode === 'work'
+       ? [
+         h('button', {
+           key: 'prompts', type: 'button',
+           className: '__dk_stab' + (activeWorkTab === 'prompts' ? ' on' : ''),
+           title: '跑图提示词预设工作台',
+           onClick: () => (onWorkTab ? onWorkTab('prompts') : onGo && onGo('prompts')),
+         }, [h(Ico, { key: 'i', name: 'sparkles', size: 15 }), h('span', { key: 'l' }, '跑图')]),
+         h('button', {
+           key: 'apikeys', type: 'button',
+           className: '__dk_stab' + (activeWorkTab === 'apikeys' ? ' on' : ''),
+           title: '多平台 Base URL 与 API Key 统一管理',
+           onClick: () => (onWorkTab ? onWorkTab('apikeys') : onGo && onGo('apikeys')),
+         }, [h(Ico, { key: 'i', name: 'key', size: 15 }), h('span', { key: 'l' }, 'API 密钥')]),
+       ]
+       : SIDEBAR_ORDER.map((id) => h('button', {
+         key: id,
+         className: '__dk_stab' + (page === id ? ' on' : ''),
+         title: PANEL_LABELS[id],
+         onClick: () => onGo(id),
+       }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
 
-     return h('div', { className: '__dk_sp' }, [
+     const subtitle = activeMode === 'work'
+       ? (activeWorkTab === 'apikeys'
+         ? (apiStats.providers ? apiStats.providers + ' 个平台 · ' + apiStats.keys + ' 条密钥' + (apiStats.active ? ' · ' + apiStats.active + ' 活跃' : '') : '统一管理大模型与生图 Base URL 及 API Key')
+         : (promptTotal ? promptTotal + ' 条跑图预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建'))
+       : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))
+
+     return h('div', { ref: rootRef, className: '__dk_sp' + (isExpanded ? ' __dk_sp--wide' : '') }, [
        h('div', { key: 'chrome', className: '__dk_spchrome' }, [
          h('div', { key: 'head', className: '__dk_sphead' }, [
            h('div', { key: 'tl', className: '__dk_sphead_l' }, [
-             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'prompts' ? '跑图工作台' : '随手台'),
-             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'prompts' ? '桌面热键 Ctrl+Alt+P 直达此处;空白处 Ctrl+V 直接粘贴新建' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
-               activeMode === 'prompts'
-                 ? (promptTotal ? promptTotal + ' 条预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建')
-                 : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))),
+             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'work' ? '工作台' : '随手台'),
+             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'work' ? '桌面热键 Ctrl+Alt+P 直达工作台' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' }, subtitle),
            ]),
            h('div', { key: 'md', className: '__dk_modebar', 'data-mode': activeMode, role: 'tablist', 'aria-label': '工作模式切换' }, [
              h('span', { key: 'pill', className: '__dk_modepill', 'aria-hidden': 'true' }),
@@ -330,24 +415,22 @@
                onClick: () => (onMode ? onMode('daily', null) : onGo && onGo('home')),
              }, '日常'),
              h('button', {
-               key: 'p', type: 'button', role: 'tab', 'aria-selected': activeMode === 'prompts',
-               className: '__dk_modebtn' + (activeMode === 'prompts' ? ' on' : ''),
-               title: '切换到跑图提示词工作模式 (Ctrl+Alt+P)',
-               onClick: () => (onMode ? onMode('prompts', { focusSearch: true, at: Date.now() }) : onGo && onGo('prompts')),
-             }, '跑图'),
+               key: 'w', type: 'button', role: 'tab', 'aria-selected': activeMode === 'work',
+               className: '__dk_modebtn' + (activeMode === 'work' ? ' on' : ''),
+               title: '切换到工作台：跑图提示词与 API 密钥管理 (Ctrl+Alt+P)',
+               onClick: () => (onMode ? onMode('work', { at: Date.now() }) : onGo && onGo('prompts')),
+             }, '工作'),
            ]),
          ]),
-         activeMode === 'daily'
-           ? h('div', { key: 'nav', ref: navRef, className: '__dk_spnav', 'data-pill': tabPill ? '1' : '0' }, [
-             h('span', {
-               key: 'tp',
-               className: '__dk_tabpill' + (tabPill ? ' __dk_tabpill--ready' : ''),
-               'aria-hidden': 'true',
-               style: tabPill ? { width: tabPill.w + 'px', transform: 'translate3d(' + tabPill.x + 'px,0,0)' } : undefined,
-             }),
-             ...tabs,
-           ])
-           : null,
+         h('div', { key: 'nav', ref: navRef, className: '__dk_spnav', 'data-pill': tabPill ? '1' : '0' }, [
+           h('span', {
+             key: 'tp',
+             className: '__dk_tabpill' + (tabPill ? ' __dk_tabpill--ready' : ''),
+             'aria-hidden': 'true',
+             style: tabPill ? { width: tabPill.w + 'px', transform: 'translate3d(' + tabPill.x + 'px,0,0)' } : undefined,
+           }),
+           ...tabs,
+         ]),
        ]),
        h('div', {
          key: 'body', className: '__dk_spbody',
@@ -369,7 +452,7 @@
          h(AlertInline, { key: 'alerts', alerts, run, notify }),
          h(ReplyBar, { key: 'reply', reply, run, onClear: onClearReply, onSay: notify || null, onGo: goTo }),
          err ? h(ErrorBar, { key: 'err', text: err, onRetry }) : null,
-         h('div', { key: 'page-' + page + '-' + seq, className: '__dk_page' }, h(SafePage, null, body)),
+         h('div', { key: 'view-' + activeMode + '-' + (activeMode === 'work' ? activeWorkTab : page), className: '__dk_page' }, h(SafePage, null, body)),
        ]),
      ])
    }
@@ -753,7 +836,7 @@
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, ApiKeysPage, parseBulkApiInputClient, parseMultiProviderBulkClient, buildConfigSnippetClient, classifyModelKindClient, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,

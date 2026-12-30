@@ -219,17 +219,22 @@ export const backup = {
 
     const incoming = backup.data && typeof backup.data === 'object' ? backup.data : {}
     const now = Date.now()
-    const report = { mode, added: { notes: 0, reminders: 0, links: 0, prompts: 0, files: 0, alerts: 0, secrets: 0 }, skipped: 0, locked: 0, missingBlobs: 0, backupFile: '' }
+    const report = { mode, added: { notes: 0, reminders: 0, links: 0, prompts: 0, files: 0, alerts: 0, secrets: 0, apiProviders: 0, apiKeys: 0 }, skipped: 0, locked: 0, missingBlobs: 0, backupFile: '' }
 
+    const akin = backup.apikeys && Array.isArray(backup.apikeys.providers) ? backup.apikeys : null
     if (mode === 'replace') {
-      // 先把现在这份存起来:替换是「整份盖掉」,没有回滚文件就是不可逆操作
+      // 先把现在这份(以及涉及替换时的 apikeys.json)存起来:回滚文件写失败就中止,不动任何数据
       const stamp = new Date(now).toISOString().replace(/[:.]/g, '-')
       const keep = join(this.root, 'data.json.before-import-' + stamp)
       try {
         mkdirSync(this.root, { recursive: true })
         writeFileSync(keep, JSON.stringify(this.data, null, 2))
         report.backupFile = keep
-      } catch { /* 写不了回滚文件就别替换 —— 下面这行会抛 */ }
+        if (akin) {
+          const akKeep = join(this.root, 'apikeys.json.before-import-' + stamp)
+          writeFileSync(akKeep, JSON.stringify(this.apikeysRaw({ fresh: true }), null, 2))
+        }
+      } catch { report.backupFile = '' }
       if (!report.backupFile) throw new Error('没法先备份现有数据,停止替换')
       this.data.notes = []
       this.data.reminders = []
@@ -321,6 +326,93 @@ export const backup = {
       this.writeVault(vault)
     }
 
+    // API 密钥平台:旧版备份无 apikeys 字段时完整保留本机既有 apikeys.json;
+    // 回滚文件已在上方变更数据前提前写好。
+    if (akin) {
+      const curAk = this.apikeysRaw({ fresh: true })
+      if (mode === 'replace') curAk.providers = []
+      const byId = new Map(curAk.providers.map((p) => [p.id, p]))
+      for (const rawProv of akin.providers) {
+        if (!rawProv || typeof rawProv !== 'object' || !asId(rawProv.id)) { report.skipped++; continue }
+        const pid = asId(rawProv.id)
+        const cleanEps = (Array.isArray(rawProv.endpoints) ? rawProv.endpoints : [])
+          .filter((e) => e && typeof e === 'object' && asId(e.id) && typeof e.baseUrl === 'string' && /^https?:\/\//i.test(e.baseUrl.trim()))
+          .map((e) => ({
+            id: asId(e.id),
+            label: asText(e.label, 40) || 'OpenAI 兼容',
+            protocol: asText(e.protocol, 24) || 'openai',
+            baseUrl: e.baseUrl.trim().replace(/\/+$/, '').slice(0, 600),
+            probePath: asText(e.probePath, 200),
+            headers: (Array.isArray(e.headers) ? e.headers : [])
+              .filter((h) => h && typeof h === 'object' && typeof h.key === 'string' && /^[A-Za-z0-9-]+$/.test(h.key.trim()))
+              .slice(0, 10)
+              .map((h) => ({ key: h.key.trim().slice(0, 80), value: asText(h.value, 400).replace(/[\r\n]+/g, ' ').trim() }))
+              .filter((h) => h.key && h.value),
+          }))
+        const cleanEpIds = new Set(cleanEps.map((e) => e.id))
+        const existing = byId.get(pid)
+        const validEpIds = new Set([...cleanEpIds, ...((existing && existing.endpoints) || []).map((e) => e.id)])
+        const cleanKeys = []
+        for (const rk of Array.isArray(rawProv.keys) ? rawProv.keys : []) {
+          if (!rk || typeof rk !== 'object' || !asId(rk.id) || !rk.enc || typeof rk.enc !== 'object' || !rk.enc.iv || !rk.enc.tag || !rk.enc.data) {
+            report.skipped++
+            continue
+          }
+          try {
+            this.decryptPayload(rk.enc)
+          } catch {
+            report.locked++
+            continue
+          }
+          const rawEpId = asId(rk.endpointId)
+          cleanKeys.push({
+            id: asId(rk.id),
+            name: asText(rk.name, 60) || '未命名 Key',
+            category: asText(rk.category, 24) || '大模型',
+            endpointId: rawEpId && validEpIds.has(rawEpId) ? rawEpId : '',
+            note: asText(rk.note, 300),
+            allowAI: rk.allowAI !== false,
+            mask: asText(rk.mask, 32) || '••••',
+            favoriteModels: asList(rk.favoriteModels).slice(0, 50),
+            customModels: asList(rk.customModels).slice(0, 100),
+            enc: { iv: String(rk.enc.iv), tag: String(rk.enc.tag), data: String(rk.enc.data) },
+            probe: rk.probe && typeof rk.probe === 'object' ? rk.probe : null,
+            createdAt: asInt(rk.createdAt, now),
+            updatedAt: asInt(rk.updatedAt, now),
+          })
+        }
+        if (!existing) {
+          if (!cleanEps.length && !cleanKeys.length) { report.skipped++; continue }
+          const nextProv = {
+            id: pid,
+            name: asText(rawProv.name, 80) || '未命名平台',
+            note: asText(rawProv.note, 500),
+            consoleUrl: typeof rawProv.consoleUrl === 'string' && /^https?:\/\//i.test(rawProv.consoleUrl.trim()) ? rawProv.consoleUrl.trim().replace(/\/+$/, '').slice(0, 600) : '',
+            pinned: !!rawProv.pinned,
+            endpoints: cleanEps,
+            keys: cleanKeys,
+            createdAt: asInt(rawProv.createdAt, now),
+            updatedAt: asInt(rawProv.updatedAt, now),
+          }
+          curAk.providers.push(nextProv)
+          byId.set(pid, nextProv)
+          report.added.apiProviders++
+          report.added.apiKeys += cleanKeys.length
+        } else {
+          const seenEp = new Set((existing.endpoints || []).map((e) => e.id))
+          for (const ep of cleanEps) {
+            if (!seenEp.has(ep.id)) { existing.endpoints.push(ep); seenEp.add(ep.id) }
+          }
+          const seenKey = new Set((existing.keys || []).map((k) => k.id))
+          for (const k of cleanKeys) {
+            if (!seenKey.has(k.id)) { existing.keys.push(k); seenKey.add(k.id); report.added.apiKeys++ }
+            else report.skipped++
+          }
+        }
+      }
+      this.writeApikeys(curAk)
+    }
+
     this.save()
     report.total = Object.values(report.added).reduce((n, v) => n + v, 0)
     return report
@@ -329,15 +421,18 @@ export const backup = {
   /** 整库导出(给「备份」按钮用)。vault 是密文,key 不在这里,要单独拷。 */
   exportAll(now = new Date()) {
     let vault = null
+    let apikeys = null
     try { vault = readJson(this.vaultFile, null) } catch { vault = null }
+    try { apikeys = readJson(this.apikeysFile, null) } catch { apikeys = null }
     return {
       kind: 'dsh-desk-kit-backup',
       version: 1,
       exportedAt: now.toISOString(),
       data: this.data,
       vault,
+      apikeys,
       // 附件原件不在这个 JSON 里:要完整备份得连 blobs/ 目录一起拷
-      note: 'vault.json 是密文,要还原保险库还需要 ~/.dsh/desk-kit/vault.key;附件原件在 blobs/ 目录,备份时要一起拷',
+      note: 'vault.json 与 apikeys.json 中的密钥均为密文,要还原还需要 ~/.dsh/desk-kit/vault.key;附件原件在 blobs/ 目录,备份时要一起拷',
     }
   }
 }

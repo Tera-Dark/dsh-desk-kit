@@ -49,6 +49,8 @@ export const snapshot = {
       })),
       promptCategories: this.promptCategories(),
       promptCounts: this.promptCounts(),
+      apiProviders: this.listApiProviders(),
+      apiKeyStats: this.apiKeyStats(),
       // 附件元信息(名字/大小/宽高):保险库名下的不在这里露面,要看请先 reveal
       files,
       fileCounts,

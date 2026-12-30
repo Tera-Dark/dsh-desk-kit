@@ -233,6 +233,19 @@ export function panelBoundsForBall(ballRect, edge, area) {
   return { x, y, width: Math.round(w), height: Math.round(h) }
 }
 
+/** 计算全屏放大态面板矩形:占满当前显示器工作区(保留四周 18px 呼吸边距,不盖任务栏,超宽屏限宽 1440px)。 */
+export function panelExpandedBoundsForArea(area) {
+  const a = area || { x: 0, y: 0, width: 1280, height: 800 }
+  const insetX = Math.min(20, Math.max(10, Math.round(a.width * 0.014)))
+  const insetY = Math.min(20, Math.max(10, Math.round(a.height * 0.018)))
+  const maxW = Math.max(320, a.width - insetX * 2)
+  const w = Math.min(1440, maxW)
+  const h = Math.max(420, a.height - insetY * 2)
+  const x = Math.round(a.x + (a.width - w) / 2)
+  const y = Math.round(a.y + (a.height - h) / 2)
+  return { x, y, width: Math.round(w), height: Math.round(h) }
+}
+
 /** 计算桌面到期提醒浮窗位置:单张汇总磨砂卡,固定贴右下工作区,不盖任务栏。 */
 export function alertBoundsForArea(area, count = 1) {
   const a = area || { x: 0, y: 0, width: 1280, height: 800 }

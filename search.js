@@ -120,6 +120,24 @@ export const search = {
       if ((p.tags || []).some((t) => inText(t))) where.push('标签')
       if (where.length) add('prompt', p.id, p.title, where.join('/'), { summary: p.summary || '', category: p.category || '', trashed: (p.deletedAt || 0) > 0 })
     }
+    // API 密钥平台:只搜明文元信息(平台名/备注/Base URL/Key 名/用途分类/可用模型),绝不碰密文
+    for (const ap of this.listApiProviders()) {
+      const where = []
+      if (inText(ap.name)) where.push('平台')
+      if (inText(ap.note)) where.push('备注')
+      if ((ap.endpoints || []).some((e) => inText(e.baseUrl) || inText(e.label) || inText(e.protocol))) where.push('Base URL')
+      if ((ap.keys || []).some((k) => inText(k.name) || inText(k.category) || inText(k.note))) where.push('密钥')
+      const matchedModels = []
+      for (const k of ap.keys || []) {
+        const allM = [...(k.favoriteModels || []), ...(k.customModels || []), ...((k.probe && Array.isArray(k.probe.models)) ? k.probe.models : [])]
+        for (const m of allM) {
+          if (inText(m) && !matchedModels.includes(m)) matchedModels.push(m)
+          if (matchedModels.length >= 6) break
+        }
+      }
+      if (matchedModels.length) where.push('模型')
+      if (where.length) add('apikey', ap.id, ap.name, where.join('/'), { keysCount: (ap.keys || []).length, matchedModels })
+    }
     // 附件:按文件名找。名字记不清也能靠「截图 2026」这种前缀捞到
     for (const f of this.data.files || []) {
       if (f.secret) continue          // 保险库名下的附件不在全局出现,免得标题泄漏

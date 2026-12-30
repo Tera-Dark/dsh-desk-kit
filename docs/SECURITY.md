@@ -4,7 +4,8 @@
 
 ```
 data.json   便签、提醒、网页收藏、待确认告警(明文)
-vault.json  保险库密文(AES-256-GCM)
+vault.json   保险库密文(AES-256-GCM)
+apikeys.json 工作台 API 平台配置(平台名/Base URL 明文元信息,每条 API Key 独立 AES-256-GCM 密文)
 vault.key   保险库的密钥材料(明文,与密文同目录)
 blobs/      附件原件:普通附件是明文 .bin,保险库名下的是 .enc(同一把钥匙)
 ```
@@ -20,7 +21,9 @@ blobs/      附件原件:普通附件是明文 .bin,保险库名下的是 .enc(�
 | 局域网里的其他设备 | **拿不到**。HTTP 接口只接受回环地址(127.0.0.1 / ::1),来源不是本机直接 403 |
 | 你浏览的网页(含被投毒的站) | **读不到,也改不了**。读:没有 CORS 放行头,浏览器不给页面看响应;写:必须带自定义头 `x-desk-kit`,跨源想带就得先过预检,而预检我们不应答。`sec-fetch-site: cross-site` 和外部 `Origin` 也一律拒 |
 | DNS 重绑定式攻击 | 现代浏览器的 Private Network Access 会挡「公网源 → 回环地址」;即便落到我们这里,来源校验仍然要求同源/本机 |
-| 随手翻看 vault.json | 只有密文。字段名、标题以外都看不到内容 |
+| 随手翻看 vault.json / apikeys.json | 保险库字段与 API Key 均为 AES-256-GCM 密文，看不到明文密钥；前端快照与 `localStorage` 也绝不含明文 Key |
+| AI 工具读取未授权 API Key | 每条 Key 带独立 `allowAI` 开关；关闭后 `desk_apikey_get` 与 `desk_apikey_test` 均拒绝访问，`desk_apikey_list` 默认隐藏明细 |
+| 主动测活与模型实测网络请求 | 仅在用户点击「测活」或 AI 显式调用 `desk_apikey_test` 时发只读 `GET /models` 与可选只读额度探测（拒绝跨源 3xx 重定向防密钥头泄露，Gemini 走 `x-goog-api-key` 请求头，绝不后台轮询）；单模型真发包实测仅在用户手动点击「实测」时发送 `max_tokens=1`，生图/视频按次计费模型默认保护性跳过；自定义请求头过滤非法字符与 CRLF |
 | 保险库里的截图/文件 | `blobs/*.enc` 是密文;文件名、大小、宽高在 `data.json` 里(为了列表能显示),内容看不到 |
 | 有人往附件里塞 SVG/HTML 想当脚本跑 | 取件时只有图片格式允许内联,其余强制 `application/octet-stream` 下载,并带 `nosniff` + `CSP: sandbox` |
 | 别的网站想直接 `<img src>` 你的附件 | 拒绝(`Cross-Origin-Resource-Policy: same-origin` + 来源校验) |

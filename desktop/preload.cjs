@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('__DK_DESKTOP__', {
   togglePanel: () => ipcRenderer.send('dk:panel-toggle'),
   hidePanel: () => ipcRenderer.send('dk:panel-hide'),
   togglePin: () => ipcRenderer.invoke('dk:panel-pin-toggle'),
+  toggleExpand: (force) => ipcRenderer.invoke('dk:panel-expand-toggle', force),
   openExternal: (url) => ipcRenderer.send('dk:open-external', String(url || '')),
   fileDialogState: (busy) => ipcRenderer.send('dk:file-dialog', !!busy),
   onBallState: (fn) => {

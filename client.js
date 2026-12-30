@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
    Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
    const React = require('react')
+   let ReactDOM = null
+   try { ReactDOM = require('react-dom') } catch {}
    const h = React.createElement
    const { useState, useEffect, useCallback, useRef } = React
 
@@ -52,7 +54,7 @@ window.__ModuleLoader__.load({
    const LS_FAB = 'desk-kit.fab'
    const WEEK = ['日', '一', '二', '三', '四', '五', '六']
    // 构建时由 scripts/build-client.mjs 用 package.json 的版本号替换,不在源码里手写
-   const VERSION = '1.37.1'
+   const VERSION = '1.38.0'
    // 和底部导航同序:提醒 便签 [首页] 网页 保险库,设置在最右(滑动可到)
    const ORDER = ['reminders', 'notes', 'home', 'links', 'vault', 'settings']
    // 侧栏页面顶部分类条用(和浮标里的底部导航是同一批页面,只是横排)
@@ -94,6 +96,17 @@ window.__ModuleLoader__.load({
      chevronRight: ['M9 5l7 7-7 7'],
      alertCircle: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18', 'M12 8v5', 'M12 16.2h.01'],
      sparkles: ['M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9L12 3z', 'M18.5 3.5v3', 'M17 5h3', 'M5.5 16.5v2.5', 'M4.25 17.75h2.5'],
+     eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6'],
+     eyeOff: ['M3 3l18 18', 'M10.6 10.6a2 2 0 0 0 2.8 2.8', 'M9.9 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.1 4.2', 'M6.6 6.6C4 8.5 2 12 2 12s3.5 7 10 7c1.6 0 3.1-.4 4.4-1.1'],
+     zap: ['M13 2L4 14h7l-1 8 9-12h-7l1-8z'],
+     key: ['M21 2l-2 2', 'M15.5 7.5L19 4l3 3-3.5 3.5', 'M11.4 11.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8z', 'M11.4 11.6L15.5 7.5'],
+     maximize: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
+     minimize: ['M4 14h6v6', 'M20 10h-6V4', 'M14 10l7-7', 'M3 21l7-7'],
+     list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
+     star: ['M12 3l2.85 5.78 6.38.93-4.61 4.5 1.09 6.35L12 17.56 6.29 20.56l1.09-6.35-4.61-4.5 6.38-.93L12 3z'],
+     externalLink: ['M15 3h6v6', 'M10 14L21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+     terminal: ['M4 17l6-6-6-6', 'M12 19h8'],
+     upload: ['M12 15V4', 'M8 8l4-4 4 4', 'M4 20h16'],
    }
    function Ico({ name, size, className }) {
      const paths = PATHS[name] || []
@@ -177,9 +190,9 @@ window.__ModuleLoader__.load({
    //   · 人眼适配 3 层物理动效(160ms 微触感 / 240ms 浮层涌现 / 280-380ms 阅读揭示),仅动 GPU 合成层;
    //   · 现代中英混排(15.5px / 1.72 + text-wrap: pretty/balance + tabular-nums)与完整无障碍降级。
    const CSS = [
-     '@keyframes __dkSlideL{from{transform:translate3d(10px,0,0);opacity:0}to{transform:translate3d(0,0,0);opacity:1}}',
-     '@keyframes __dkSlideR{from{transform:translate3d(-10px,0,0);opacity:0}to{transform:translate3d(0,0,0);opacity:1}}',
-     '@keyframes __dkTabIn{from{transform:translate3d(0,8px,0);opacity:0}to{transform:translate3d(0,0,0);opacity:1}}',
+     '@keyframes __dkSlideL{from{transform:translate3d(6px,0,0);opacity:.4}to{transform:translate3d(0,0,0);opacity:1}}',
+     '@keyframes __dkSlideR{from{transform:translate3d(-6px,0,0);opacity:.4}to{transform:translate3d(0,0,0);opacity:1}}',
+     '@keyframes __dkTabIn{from{opacity:.72}to{opacity:1}}',
      '@keyframes __dkRise{from{opacity:0;transform:translate3d(0,8px,0) scale(.975)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}',
      '@keyframes __dkPopIn{from{opacity:0;transform:translate3d(0,5px,0) scale(.97)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}',
      '@keyframes __dkCheckPop{0%{transform:scale(.82)}55%{transform:scale(1.12)}100%{transform:scale(1)}}',
@@ -190,7 +203,7 @@ window.__ModuleLoader__.load({
      '@keyframes __dkSkelPulse{0%,100%{opacity:.45}50%{opacity:.85}}',
 
      // 语义 Token(Cupertino Craft v5.1 × DSH 0.4.0 --dsw-* 自适应令牌)
-     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_root,.__dk_dock,.__dk_page,.__dk_card,.__dk_toast,.__dk_alert,.__dk_qf{'
+     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_root,.__dk_dock,.__dk_page,.__dk_card,.__dk_toast,.__dk_alert,.__dk_qf,.__dk_akm_mask{'
        + '--dk-paper:var(--dsw-alias-bg-layer-1,#ffffff);'
        + '--dk-ink:var(--dsw-alias-label-primary,#1d1d1f);'
        + '--dk-ink-2:var(--dsw-alias-label-secondary,color-mix(in srgb,var(--dk-ink) 64%,var(--dk-paper)));'
@@ -245,7 +258,7 @@ window.__ModuleLoader__.load({
        + '--dk-text:var(--dk-ink);--dk-muted:var(--dk-ink-2);--dk-faint:var(--dk-ink-2);'
        + '--dk-brand:var(--dk-accent)}',
 
-     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_dock,.__dk_fab,.__dk_toast,.__dk_alert{font-family:var(--dk-font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;caret-color:var(--dk-accent);-webkit-tap-highlight-color:transparent}',
+     '.__dk_sp,.__dk_mainpage,.__dk_panel,.__dk_dock,.__dk_fab,.__dk_toast,.__dk_alert,.__dk_akm_mask{font-family:var(--dk-font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;caret-color:var(--dk-accent);-webkit-tap-highlight-color:transparent}',
      '.__dk_spacer{flex:1}',
      '.__dk_area{resize:vertical;font-family:inherit;line-height:1.72}',
      '.__dk_lockrow{display:flex;gap:8px;align-items:center}',
@@ -259,7 +272,7 @@ window.__ModuleLoader__.load({
      '.__dk_srtabtitle{display:inline-flex;align-items:center;gap:6px}',
      '.__dk_sp{display:flex;flex-direction:column;height:100%;min-height:0;font:400 15.5px/1.72 var(--dk-font);color:var(--dk-ink);letter-spacing:.004em;background:var(--dk-canvas)}',
      '.__dk_panel .__dk_sp{background:transparent}',
-     '.__dk_spchrome{position:relative;z-index:3;flex:none;background:var(--dk-mat-regular);backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));-webkit-backdrop-filter:saturate(180%) blur(var(--dk-blur-regular));border-bottom:1px solid var(--dk-rule);box-shadow:inset 0 1px 0 var(--dk-sheen);padding-bottom:10px}',
+     '.__dk_spchrome{position:relative;z-index:3;flex:none;background:var(--dk-surface);border-bottom:1px solid var(--dk-rule);padding-bottom:10px}',
      '.__dk_spchrome::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:12px;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--dk-canvas) 60%,transparent),transparent)}',
      '.__dk_mainpage .__dk_spchrome::after{background:linear-gradient(to bottom,color-mix(in srgb,var(--dk-surface) 70%,transparent),transparent)}',
      '.__dk_sphead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 4px;flex:none}',
@@ -268,8 +281,8 @@ window.__ModuleLoader__.load({
 
      // 弹性滑动分段控件:日常/跑图模式 + 6 栏导航
      '.__dk_modebar{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;padding:3px;border-radius:var(--dk-r-pill);background:var(--dk-tray);border:1px solid var(--dk-rule);flex:none}',
-     '.__dk_modepill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--dk-r-pill);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;transition:transform 240ms var(--dk-ease-spring);will-change:transform}',
-     '.__dk_modebar[data-mode="prompts"] .__dk_modepill{transform:translate3d(100%,0,0)}',
+     '.__dk_modepill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--dk-r-pill);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;transition:transform 180ms var(--dk-ease-spring);will-change:transform}',
+     '.__dk_modebar[data-mode="prompts"] .__dk_modepill,.__dk_modebar[data-mode="work"] .__dk_modepill{transform:translate3d(100%,0,0)}',
      '.__dk_modebtn{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:26px;padding:0 12px;border:none;border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
      '.__dk_modebtn:hover{color:var(--dk-ink)}',
      '.__dk_modebtn:active{transform:scale(.97)}',
@@ -277,7 +290,7 @@ window.__ModuleLoader__.load({
 
      '.__dk_spnav{position:relative;display:flex;align-items:center;gap:2px;flex:none;margin:8px 16px 0;padding:3px;border-radius:var(--dk-r-control);background:var(--dk-tray);border:1px solid var(--dk-rule);overflow-x:auto;scrollbar-width:none}',
      '.__dk_spnav::-webkit-scrollbar{display:none}',
-     '.__dk_tabpill{position:absolute;top:3px;bottom:3px;left:0;border-radius:var(--dk-r-segment);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;opacity:0;transition:transform 240ms var(--dk-ease-spring),width 240ms var(--dk-ease-spring),opacity var(--dk-dur-micro) var(--dk-ease-spring);will-change:transform,width}',
+     '.__dk_tabpill{position:absolute;top:3px;bottom:3px;left:0;border-radius:var(--dk-r-segment);background:var(--dk-surface);box-shadow:var(--dk-shadow-control);pointer-events:none;opacity:0;transition:transform 180ms var(--dk-ease-spring),width 180ms var(--dk-ease-spring),opacity 120ms var(--dk-ease-spring);will-change:transform,width}',
      '.__dk_tabpill--ready{opacity:1}',
      '.__dk_spnav .__dk_stab svg{display:none}',
      '.__dk_stab{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;flex:1 0 auto;cursor:pointer;transition:color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
@@ -286,12 +299,13 @@ window.__ModuleLoader__.load({
      '.__dk_stab.on{color:var(--dk-ink);font-weight:600}',
      '.__dk_spnav:not([data-pill="1"]) .__dk_stab.on{background:var(--dk-surface);box-shadow:var(--dk-shadow-control)}',
 
-     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 28px;position:relative}',
+     '.__dk_spbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 28px;position:relative;background:var(--dk-canvas)}',
+     '.__dk_mainpage .__dk_spbody{background:var(--dk-surface)}',
      '.__dk_spbody .__dk_page{max-width:740px;margin:0 auto}',
-     '.__dk_page{background:var(--dk-canvas);color:var(--dk-ink);font-family:var(--dk-font);animation:__dkTabIn 280ms var(--dk-ease-out-expo) both}',
+     '.__dk_page{background:var(--dk-canvas);color:var(--dk-ink);font-family:var(--dk-font);animation:__dkTabIn 120ms cubic-bezier(.2,0,0,1) both}',
      '.__dk_sp .__dk_page,.__dk_panel .__dk_page{background:transparent}',
-     '.__dk_page--left{animation-name:__dkSlideL;animation-duration:260ms;animation-timing-function:var(--dk-ease-out-expo)}',
-     '.__dk_page--right{animation-name:__dkSlideR;animation-duration:260ms;animation-timing-function:var(--dk-ease-out-expo)}',
+     '.__dk_page--left{animation-name:__dkSlideL;animation-duration:150ms;animation-timing-function:var(--dk-ease-out-expo)}',
+     '.__dk_page--right{animation-name:__dkSlideR;animation-duration:150ms;animation-timing-function:var(--dk-ease-out-expo)}',
      '.__dk_page .__dk_search,.__dk_page .__dk_sec,.__dk_page .__dk_form,.__dk_page .__dk_reply,.__dk_page .__dk_err,.__dk_page .__dk_toolbar,.__dk_page .__dk_foot,.__dk_page .__dk_inline{max-width:100%}',
 
      // 零 CLS 骨架屏占位(首次读取)
@@ -471,7 +485,7 @@ window.__ModuleLoader__.load({
      '@media (hover:none){.__dk_iact,.__dk_iact--bar,.__dk_tile--card .__dk_appact,.__dk_tile .__dk_appact{opacity:1}.__dk_mini{min-width:36px;min-height:36px}.__dk_btn,.__dk_tbtn{min-height:40px}.__dk_showbtn{min-height:34px}}',
 
      // 条目卡片(内容层 100% 不透明实色卡片 + 1px 发丝描边 + 极轻空气微影)
-     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:13px 15px;margin:0 0 8px;max-width:100%;min-width:0;box-sizing:border-box;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_item{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:13px 15px;margin:0 0 8px;max-width:100%;min-width:0;box-sizing:border-box;contain:layout style;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_item:last-child{margin-bottom:0}',
      '.__dk_item:hover{border-color:var(--dk-rule-2)}',
      '.__dk_item--ref .__dk_itext{opacity:.85}',
@@ -625,7 +639,7 @@ window.__ModuleLoader__.load({
      '.__dk_pill_dot{width:7px;height:7px;border-radius:50%;background:var(--dk-ink-3);flex:none;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_pill.on .__dk_pill_dot{background:var(--dk-green)}',
      '.__dk_plist{display:flex;flex-direction:column;gap:10px;padding:4px 0 8px}',
-     '.__dk_pcard{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:14px 15px;display:flex;flex-direction:column;gap:8px;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_pcard{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:14px 15px;display:flex;flex-direction:column;gap:8px;contain:layout style;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_pcard:hover{border-color:var(--dk-rule-2)}',
      '.__dk_pcard--act{border-color:color-mix(in srgb,var(--dk-accent) 48%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--dk-accent) 12%,transparent)}',
      '.__dk_phead{display:flex;align-items:flex-start;gap:10px;min-width:0}',
@@ -658,6 +672,139 @@ window.__ModuleLoader__.load({
      '.__dk_pmini{height:26px;padding:0 10px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:transparent;color:var(--dk-ink-2);font-family:var(--dk-font);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),color var(--dk-dur-micro) var(--dk-ease-spring),border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
      '.__dk_pmini:hover{background:var(--dk-fill);color:var(--dk-ink)}',
      '.__dk_pmini.on{background:var(--dk-action-bg);border-color:transparent;color:var(--dk-action-fg);font-weight:500}',
+
+     // 工作模式:API 密钥多平台管理(实色卡片 + 分组内嵌列表 + 小眼睛 + 测活信号)
+     '.__dk_workbar{display:flex;gap:4px;padding:6px 14px 8px;border-bottom:1px solid var(--dk-rule);background:var(--dk-tray);flex:none}',
+     '.__dk_workbar .__dk_chip{height:28px;flex:1;justify-content:center}',
+     '.__dk_aklist{display:flex;flex-direction:column;gap:10px;padding:4px 0 8px}',
+     '.__dk_akcard{background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-card);box-shadow:var(--dk-shadow-card);padding:14px 15px;display:flex;flex-direction:column;gap:10px;contain:layout style;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_akcard:hover{border-color:var(--dk-rule-2)}',
+     '.__dk_akcard--focus{border-color:color-mix(in srgb,var(--dk-accent) 55%,transparent);box-shadow:var(--dk-focus-ring),var(--dk-shadow-card)}',
+     '.__dk_akhead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}',
+     '.__dk_akhead_l{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
+     '.__dk_akname{font-size:15.5px;font-weight:600;line-height:1.35;color:var(--dk-ink);display:flex;align-items:center;gap:5px;min-width:0}',
+     '.__dk_akname_t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_aknote{font-size:12.5px;color:var(--dk-ink-2);line-height:1.45;word-break:break-word}',
+     '.__dk_akhead_r{display:flex;align-items:center;gap:2px;flex:none}',
+     '.__dk_aksec{display:flex;flex-direction:column;gap:5px}',
+     '.__dk_aksech{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:500;color:var(--dk-ink-2);padding:0 2px;font-variant-numeric:tabular-nums}',
+     '.__dk_akinset{display:flex;flex-direction:column;background:var(--dk-grouped);border-radius:var(--dk-r-control);overflow:hidden}',
+     '.__dk_akep{position:relative;display:flex;align-items:center;gap:8px;padding:7px 8px 7px 10px;min-width:0}',
+     '.__dk_akep + .__dk_akep::before,.__dk_akkey + .__dk_akkey::before{content:"";position:absolute;top:0;left:10px;right:0;height:1px;background:var(--dk-rule)}',
+     '.__dk_akproto{flex:none;height:21px;padding:0 7px;border-radius:var(--dk-r-micro);background:var(--dk-surface);border:1px solid var(--dk-rule);color:var(--dk-ink-2);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;white-space:nowrap}',
+     '.__dk_akurl{flex:1;min-width:0;font-family:var(--dk-mono);font-size:12.5px;color:var(--dk-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_akkey{position:relative;display:flex;flex-direction:column;gap:5px;padding:9px 10px}',
+     '.__dk_akkey_top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}',
+     '.__dk_akkey_meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1}',
+     '.__dk_akkey_name{font-size:13.5px;font-weight:600;color:var(--dk-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}',
+     '.__dk_akcat{height:20px;padding:0 7px;border-radius:var(--dk-r-pill);background:var(--dk-surface);border:1px solid var(--dk-rule);color:var(--dk-ink);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;white-space:nowrap}',
+     '.__dk_akcat--img{border-color:color-mix(in srgb,var(--dk-accent) 28%,transparent);color:var(--dk-accent-ink);background:var(--dk-accent-soft)}',
+     '.__dk_akai{font-size:11.5px;color:var(--dk-ink-2);white-space:nowrap}',
+     '.__dk_akai--off{color:var(--dk-warn)}',
+     '.__dk_akstat{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dk-ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_akdot{width:7px;height:7px;border-radius:50%;background:var(--dk-ink-3);flex:none}',
+     '.__dk_akstat--ok{color:var(--dk-green)}',
+     '.__dk_akstat--ok .__dk_akdot{background:var(--dk-green)}',
+     '.__dk_akstat--limited{color:var(--dk-warn)}',
+     '.__dk_akstat--limited .__dk_akdot{background:var(--dk-warn)}',
+     '.__dk_akstat--fail{color:var(--dk-danger)}',
+     '.__dk_akstat--fail .__dk_akdot{background:var(--dk-danger)}',
+     '.__dk_akkey_bot{display:flex;align-items:center;gap:6px;min-width:0}',
+     '.__dk_akval{flex:1;min-width:0;font-family:var(--dk-mono);font-size:12.5px;line-height:1.45;color:var(--dk-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_akval--open{color:var(--dk-ink);white-space:normal;word-break:break-all;user-select:all;-webkit-user-select:all;background:var(--dk-surface);padding:4px 8px;border-radius:var(--dk-r-micro);border:1px solid var(--dk-rule)}',
+     '.__dk_akacts{display:flex;align-items:center;gap:2px;flex:none}',
+     '.__dk_akrowbox{display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:var(--dk-r-control);background:var(--dk-grouped);border:1px solid var(--dk-rule)}',
+     '.__dk_akrowh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:500;color:var(--dk-ink-2)}',
+     '.__dk_akpass{display:flex;align-items:center;gap:6px}',
+     '.__dk_akpass .__dk_input{flex:1;min-width:0;font-family:var(--dk-mono);font-size:13px}',
+     '.__dk_akgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
+     '.__dk_akgrid2 .__dk_sel{margin-top:0}',
+     '.__dk_akrowbox .__dk_sel{margin-top:0}',
+     '.__dk_akbulk{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:var(--dk-r-control);background:var(--dk-tray);border:1px dashed var(--dk-rule-2);animation:__dkPopIn 180ms var(--dk-ease-out-expo) both}',
+     '.__dk_akmore{border:none;background:transparent;color:var(--dk-accent-ink);font-family:var(--dk-font);font-size:12px;font-weight:500;cursor:pointer;padding:0;white-space:nowrap}',
+     '.__dk_akmore:hover{text-decoration:underline;text-underline-offset:3px}',
+     '.__dk_akmbtn{height:24px;padding:0 9px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:var(--dk-surface);color:var(--dk-ink);font-family:var(--dk-font);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),border-color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
+     '.__dk_akmbtn:hover{border-color:var(--dk-rule-2);background:var(--dk-fill)}',
+     '.__dk_akmbtn:active{transform:scale(.96)}',
+     '.__dk_aksub{font-size:12px;color:var(--dk-ink-2);line-height:1.45;word-break:break-word}',
+     '.__dk_akquota{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:var(--dk-r-pill);background:color-mix(in srgb,var(--dk-green) 10%,transparent);color:var(--dk-green);font-size:11.5px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_akstatwrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}',
+     '.__dk_akchips{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-top:3px}',
+     '.__dk_akmchip{height:22px;max-width:100%;padding:0 8px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:var(--dk-surface);color:var(--dk-ink);font-family:var(--dk-mono);font-size:11.5px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring),background-color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
+     '.__dk_akmchip:hover{border-color:var(--dk-rule-2);background:var(--dk-fill)}',
+     '.__dk_akmchip:active{transform:scale(.97)}',
+     '.__dk_akmchip--star{border-color:color-mix(in srgb,var(--dk-warn) 34%,transparent);background:var(--dk-warn-soft);color:var(--dk-warn)}',
+     '.__dk_akmchip--hit{border-color:color-mix(in srgb,var(--dk-accent) 32%,transparent);background:var(--dk-accent-soft);color:var(--dk-accent-ink)}',
+     '.__dk_aksnipbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;padding:7px 9px;border-radius:var(--dk-r-segment);background:var(--dk-surface);border:1px solid var(--dk-rule);animation:__dkPopIn 180ms var(--dk-ease-out-expo) both}',
+     '.__dk_aksnip_l{font-size:12px;color:var(--dk-ink-2);margin-right:2px;white-space:nowrap}',
+     '.__dk_aksnip_btn{height:24px;padding:0 9px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:var(--dk-grouped);color:var(--dk-ink);font-family:var(--dk-mono);font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),border-color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
+     '.__dk_aksnip_btn:hover{background:var(--dk-action-bg);color:var(--dk-action-fg);border-color:transparent}',
+     '.__dk_aksnip_btn:active{transform:scale(.96)}',
+     '.__dk_akhdrbadge{font-size:11px;color:var(--dk-ink-2);background:var(--dk-surface);border:1px solid var(--dk-rule);border-radius:var(--dk-r-micro);padding:0 5px;height:19px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}',
+     '.__dk_akprev{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--dk-r-segment);background:var(--dk-surface);border:1px solid var(--dk-rule);font-size:12.5px;color:var(--dk-ink-2)}',
+     '.__dk_akprev_row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}',
+     '.__dk_akprev_n{font-weight:600;color:var(--dk-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+     '.__dk_akprev_u{font-family:var(--dk-mono);font-size:11.5px;color:var(--dk-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+
+     // 全屏宽版双态自适应(桌面面板放大 / 左侧全屏工作页 >= 720px)
+     '.__dk_sp--wide .__dk_sphead{padding:14px 28px 6px}',
+     '.__dk_sp--wide .__dk_spnav{margin:8px 28px 0;max-width:480px}',
+     '.__dk_sp--wide .__dk_spbody{padding:20px 28px 36px}',
+     '.__dk_sp--wide .__dk_spbody .__dk_page{max-width:1240px}',
+     '.__dk_sp--wide .__dk_page .__dk_search,.__dk_sp--wide .__dk_page .__dk_toolbar,.__dk_sp--wide .__dk_page .__dk_form,.__dk_sp--wide .__dk_page .__dk_sec{max-width:1240px}',
+     '.__dk_sp--wide .__dk_aklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px;align-items:start}',
+     '.__dk_sp--wide .__dk_plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;align-items:start}',
+     '.__dk_sp--wide .__dk_grid--links{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}',
+     '.__dk_sp--wide .__dk_akurl{white-space:normal;word-break:break-all}',
+
+     // 全屏专属「查看可选模型」轻磨砂浮层面板(Portal 到 body,脱离滚动容器裁剪)
+     '.__dk_akm_mask{position:fixed;inset:0;z-index:2147483500;box-sizing:border-box;-webkit-app-region:no-drag;background:color-mix(in srgb,var(--dk-ink) 42%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;animation:__dkPopIn 180ms var(--dk-ease-out-expo) both}',
+     '.__dk_akm_sheet{width:min(980px,100%);max-height:min(84vh,760px);box-sizing:border-box;display:flex;flex-direction:column;background:var(--dk-surface);color:var(--dk-ink);border:1px solid var(--dk-rule-2);border-radius:var(--dk-r-panel);box-shadow:var(--dk-shadow-sheet);overflow:hidden}',
+     '.__dk_akm_head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px 13px;border-bottom:1px solid var(--dk-rule);flex:none}',
+     '.__dk_akm_head_l{flex:1;min-width:0}',
+     '.__dk_akm_head_r{display:flex;align-items:center;gap:6px;flex:none}',
+     '.__dk_akm_title{font-size:17px;font-weight:600;color:var(--dk-ink);line-height:1.3;text-wrap:balance}',
+     '.__dk_akm_sub{font-size:12.5px;color:var(--dk-ink-2);margin-top:3px;font-variant-numeric:tabular-nums}',
+     '.__dk_akm_tools{display:flex;flex-direction:column;gap:10px;padding:12px 20px;border-bottom:1px solid var(--dk-rule);background:var(--dk-tray);flex:none}',
+     '.__dk_akm_tools .__dk_input{background:var(--dk-surface)}',
+     '.__dk_akm_bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+     '.__dk_akm_bar .__dk_groupchips{padding:0;margin:0}',
+     '.__dk_akm_stat{font-size:12px;color:var(--dk-ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}',
+     '.__dk_akm_body{flex:1;min-height:0;overflow-y:auto;padding:16px 20px 22px;background:var(--dk-surface)}',
+     '@supports (-moz-appearance:none){.__dk_akm_body{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dk-ink) 20%,transparent) transparent}}',
+     '.__dk_akm_body::-webkit-scrollbar{width:7px;height:7px}',
+     '.__dk_akm_body::-webkit-scrollbar-track{background:transparent}',
+     '.__dk_akm_body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dk-ink) 20%,transparent);border:1.5px solid transparent;border-radius:var(--dk-r-pill);background-clip:content-box}',
+     '.__dk_akm_body::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--dk-ink) 38%,transparent);border:1.5px solid transparent;background-clip:content-box}',
+     '.__dk_akm_body::-webkit-scrollbar-button{display:none;width:0;height:0}',
+     '.__dk_akm_grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px;align-items:start}',
+     '.__dk_akm_row{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:9px 10px 9px 12px;border-radius:var(--dk-r-control);border:1px solid var(--dk-rule);background:var(--dk-grouped);color:var(--dk-ink);min-width:0;transition:border-color var(--dk-dur-micro) var(--dk-ease-spring),background-color var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_akm_row:hover{border-color:var(--dk-rule-2);background:var(--dk-surface)}',
+     '.__dk_akm_row--star{border-color:color-mix(in srgb,var(--dk-warn) 32%,transparent);background:color-mix(in srgb,var(--dk-warn) 4%,var(--dk-surface))}',
+     '.__dk_akm_row--copied{border-color:color-mix(in srgb,var(--dk-green) 42%,transparent);background:color-mix(in srgb,var(--dk-green) 7%,var(--dk-surface))}',
+     '.__dk_akm_top{display:flex;align-items:center;gap:8px;min-width:0}',
+     '.__dk_akm_main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:2px 0;border:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+     '.__dk_akm_id{flex:1;min-width:0;font-family:var(--dk-mono);font-size:13px;line-height:1.45;color:var(--dk-ink);white-space:normal;word-break:break-word;overflow-wrap:anywhere}',
+     '.__dk_akm_acts{display:flex;align-items:center;gap:2px;flex:none}',
+     '.__dk_akm_ico{width:26px;height:26px;border:none;border-radius:var(--dk-r-segment);background:transparent;color:var(--dk-ink-2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),color var(--dk-dur-micro) var(--dk-ease-spring),transform var(--dk-dur-press) var(--dk-ease-spring)}',
+     '.__dk_akm_ico:hover{background:var(--dk-fill);color:var(--dk-ink)}',
+     '.__dk_akm_ico:active{transform:scale(.93)}',
+     '.__dk_akm_ico--star{color:var(--dk-warn)}',
+     '.__dk_akm_ico--star svg{fill:currentColor}',
+     '.__dk_akm_ico--ok{color:var(--dk-green)}',
+     '.__dk_akm_pingbtn{height:23px;padding:0 7px;border:1px solid var(--dk-rule);border-radius:var(--dk-r-pill);background:var(--dk-surface);color:var(--dk-ink-2);font-family:var(--dk-font);font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color var(--dk-dur-micro) var(--dk-ease-spring),color var(--dk-dur-micro) var(--dk-ease-spring),border-color var(--dk-dur-micro) var(--dk-ease-spring)}',
+     '.__dk_akm_pingbtn:hover:not(:disabled){border-color:var(--dk-rule-2);color:var(--dk-ink);background:var(--dk-fill)}',
+     '.__dk_akm_pingbtn:disabled{opacity:.5;cursor:default}',
+     '.__dk_akm_meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--dk-ink-2);font-variant-numeric:tabular-nums}',
+     '.__dk_akm_ping--ok{color:var(--dk-green);font-weight:500}',
+     '.__dk_akm_ping--fail{color:var(--dk-danger)}',
+     '.__dk_akm_addbar{display:flex;align-items:center;gap:8px;animation:__dkPopIn 180ms var(--dk-ease-out-expo) both}',
+     '.__dk_akm_addbar .__dk_input{flex:1;min-width:0;height:34px;padding:6px 10px;font-family:var(--dk-mono);font-size:13px}',
+     '.__dk_akm_kind{flex:none;height:20px;padding:0 7px;border-radius:var(--dk-r-pill);background:var(--dk-surface);border:1px solid var(--dk-rule);color:var(--dk-ink-2);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;white-space:nowrap}',
+     '.__dk_akm_kind--img{background:var(--dk-accent-soft);border-color:color-mix(in srgb,var(--dk-accent) 26%,transparent);color:var(--dk-accent-ink)}',
+     '.__dk_akm_kind--custom{background:var(--dk-warn-soft);border-color:color-mix(in srgb,var(--dk-warn) 26%,transparent);color:var(--dk-warn)}',
+     '@media (max-width:640px){.__dk_akm_mask{padding:12px}.__dk_akm_grid{grid-template-columns:1fr}}',
+     '@media (max-width:420px){.__dk_akgrid2{grid-template-columns:1fr}}',
 
      // 附件网格 & 看大图(浮层遮罩轻玻璃)
      '.__dk_fgrid{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 2px}',
@@ -806,13 +953,13 @@ window.__ModuleLoader__.load({
      '.__dk_errbar .__dk_btn{flex:none;height:28px;padding:0 10px;font-size:12px}',
      '.__dk_aerr{font-size:12px;line-height:1.5;color:var(--dk-danger);padding:2px 2px 0}',
      '.__dk_mark{background:var(--dk-accent-soft);color:inherit;border-radius:var(--dk-r-micro);padding:0 2px}',
-     '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
-     '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
+     '.__dk_sp ::selection,.__dk_panel ::selection,.__dk_toast ::selection,.__dk_dock ::selection,.__dk_akm_mask ::selection{background:color-mix(in srgb,var(--dk-accent) 24%,transparent);color:var(--dk-ink)}',
+     '.__dk_sp :focus-visible,.__dk_panel :focus-visible,.__dk_dock :focus-visible,.__dk_toast :focus-visible,.__dk_akm_mask :focus-visible{outline:none;box-shadow:var(--dk-focus-ring)}',
      '.__dk_capture .__dk_input:focus-visible,.__dk_qfbar .__dk_qfinput:focus-visible{outline:none;box-shadow:none}',
      '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu{background:var(--dk-surface)}}',
-     '@media (prefers-reduced-transparency: reduce){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--dk-surface)!important}.__dk_spchrome::after{display:none}}',
+     '@media (prefers-reduced-transparency: reduce){.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu,.__dk_akm_mask{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.__dk_spchrome,.__dk_panel,.__dk_toast,.__dk_alert,.__dk_fab,.__dk_tabbar,.__dk_light,.__dk_selmenu{background:var(--dk-surface)!important}.__dk_spchrome::after{display:none}}',
      '@media (prefers-contrast: more){.__dk_sp,.__dk_panel{--dk-rule:color-mix(in srgb,var(--dk-ink) 22%,transparent);--dk-rule-2:color-mix(in srgb,var(--dk-ink) 34%,transparent)}}',
-     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast,.__dk_modepill,.__dk_tabpill,.__dk_skel,.__dk_selmenu,.__dk_urledit{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
+     '@media (prefers-reduced-motion: reduce){.__dk_sp *,.__dk_panel *,.__dk_dock *,.__dk_toast *,.__dk_page,.__dk_alert,.__dk_panel,.__dk_fab,.__dk_tabhome,.__dk_toast,.__dk_modepill,.__dk_tabpill,.__dk_skel,.__dk_selmenu,.__dk_urledit,.__dk_akm_mask{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
      '@media (max-width:420px){.__dk_tabbar{padding-left:6px;padding-right:6px;gap:0}.__dk_sphead{padding:14px 14px 4px}.__dk_spnav{margin:8px 14px 0}.__dk_stab{padding:0 8px;font-size:12px}.__dk_spbody{padding:14px 14px 24px}.__dk_body{padding:10px 14px 10px}.__dk_field{align-items:flex-start;flex-direction:column;gap:4px}.__dk_field .v{text-align:left}.__dk_vaulthead{align-items:flex-start}.__dk_vaultacts{margin-left:auto}.__dk_edittools .__dk_hint{display:none}.__dk_editacts{justify-content:stretch}.__dk_editacts .__dk_btn{flex:1 1 0}}',
    ].join('\n')
 
@@ -1485,7 +1632,30 @@ window.__ModuleLoader__.load({
        if ((p.tags || []).some((t) => searchMatch(t, variants))) where.push('标签')
        if (where.length) add('prompt', p.id, p.title, where.join('/'), { updatedAt: p.updatedAt || p.createdAt, snippet: p.summary || p.prompt.slice(0, 72) })
      }
-     const order = { prompt: 0, note: 1, secret: 2, reminder: 3, link: 4, file: 5 }
+     for (const ap of state.apiProviders || []) {
+       const where = []
+       if (searchMatch(ap.name, variants)) where.push('平台')
+       if (searchMatch(ap.note, variants)) where.push('备注')
+       if ((ap.endpoints || []).some((e) => searchMatch(e.baseUrl, variants) || searchMatch(e.label, variants) || searchMatch(e.protocol, variants))) where.push('Base URL')
+       if ((ap.keys || []).some((k) => searchMatch(k.name, variants) || searchMatch(k.category, variants) || searchMatch(k.note, variants))) where.push('密钥')
+       const hitModels = []
+       for (const k of ap.keys || []) {
+         const allM = [...(k.favoriteModels || []), ...(k.customModels || []), ...((k.probe && Array.isArray(k.probe.models)) ? k.probe.models : [])]
+         for (const m of allM) {
+           if (searchMatch(m, variants) && !hitModels.includes(m)) hitModels.push(m)
+           if (hitModels.length >= 4) break
+         }
+       }
+       if (hitModels.length) where.push('模型')
+       if (where.length) {
+         const baseSnip = ap.endpoints && ap.endpoints[0] ? ap.endpoints[0].baseUrl : ''
+         add('apikey', ap.id, ap.name, where.join('/'), {
+           updatedAt: ap.updatedAt || ap.createdAt,
+           snippet: hitModels.length ? ('模型: ' + hitModels.join(', ')) : baseSnip,
+         })
+       }
+     }
+     const order = { apikey: 0, prompt: 1, note: 2, secret: 3, reminder: 4, link: 5, file: 6 }
      hits.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (b.updatedAt || 0) - (a.updatedAt || 0))
      return { query: String(query || '').trim(), variants, hits, total: hits.length }
    }
@@ -2056,7 +2226,7 @@ window.__ModuleLoader__.load({
      const rows = hits.concat(extra)
      const clampedIdx = rows.length ? Math.min(Math.max(0, activeIdx), rows.length - 1) : 0
      const hasSecretHit = found ? found.hits.some((h) => h.kind === 'secret') : false
-     const KIND = { prompt: '跑图', note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
+     const KIND = { apikey: 'API 密钥', prompt: '跑图', note: '便签', secret: '保险库', reminder: '提醒', link: '网页', file: '附件' }
      const deepFind = async () => {
        const query = q.trim()
        if (!query || busy) return
@@ -2070,7 +2240,8 @@ window.__ModuleLoader__.load({
      }
      const openHit = (hit) => {
        if (!onGo) return
-       if (hit.kind === 'prompt') onGo('prompts', { promptId: hit.id, query: q.trim() })
+       if (hit.kind === 'apikey') onGo('apikeys', { providerId: hit.id, query: q.trim() })
+       else if (hit.kind === 'prompt') onGo('prompts', { promptId: hit.id, query: q.trim() })
        else if (hit.kind === 'secret') onGo('vault', { secretId: hit.id })
        else if (hit.kind === 'note' || hit.kind === 'file') onGo('notes', { query: q.trim() })
        else if (hit.kind === 'reminder') onGo('reminders', { query: q.trim() })
@@ -5617,6 +5788,1482 @@ window.__ModuleLoader__.load({
        ]),
      ])
    }
+   // ---------------------------------------------------------------- 工作模式:多平台 API 密钥管理
+   const AK_PROTOCOLS = [
+     { value: 'openai', label: 'OpenAI 兼容', sub: 'GET /models · Bearer' },
+     { value: 'anthropic', label: 'Anthropic', sub: 'GET /v1/models · x-api-key' },
+     { value: 'gemini', label: 'Gemini', sub: 'GET /v1beta/models · x-goog-api-key' },
+     { value: 'image', label: '生图专用', sub: 'Bearer · 支持自定义探测路径' },
+     { value: 'custom', label: '自定义', sub: 'Bearer · 可填自定义探测路径' },
+   ]
+   const AK_PROTO_LABELS = Object.fromEntries(AK_PROTOCOLS.map((p) => [p.value, p.label]))
+   const AK_CATEGORIES = ['大模型', '生图', '通用', '视频', '语音']
+
+   /** 根据模型 ID 启发式归类（供全屏模型浏览器按生图/对话/推理/嵌入/视频/语音快筛）。 */
+   function classifyModelKindClient(id) {
+     const s = String(id || '').toLowerCase()
+     if (/(image|imagen|flux|midjourney|mj-|dall-?e|sdxl|sd3|stable-diffusion|seedream|jimeng|ideogram|recraft|banana|kolors|cogview|wanx|qwen-image|hidream|kandinsky|playground)/.test(s)) return '生图'
+     if (/(sora|veo|kling|runway|luma|pika|minimax-video|wan-?2|cogvideo|hailuo|video)/.test(s)) return '视频'
+     if (/(whisper|tts|audio|speech|realtime|voice|transcribe|cosyvoice|sensevoice)/.test(s)) return '语音'
+     if (/(embed|embedding|rerank|bge-|gte-|m3e|jina-embed)/.test(s)) return '嵌入'
+     if (/(^o[134](?:-|$)|\/o[134](?:-|$)|reasoner|thinking|-r1(?:-|$)|qwq|deepseek-r)/.test(s)) return '推理'
+     return '对话'
+   }
+
+   function inferProtocolClient(url, line) {
+     const hay = (String(url || '') + ' ' + String(line || '')).toLowerCase()
+     if (/anthropic|claude/.test(hay)) return 'anthropic'
+     if (/gemini|generativelanguage|v1beta|google/.test(hay)) return 'gemini'
+     if (/imagen|midjourney|flux|seedream|jimeng|stability|ideogram|bfl|生图|画图/.test(hay)) return 'image'
+     return 'openai'
+   }
+
+   function inferCategoryClient(line, secret) {
+     const hay = String(line || '').toLowerCase()
+     if (/生图|出图|画图|跑图|image|flux|mj|midjourney|banana|seedream|dalle|imagen|sdxl/.test(hay)) return '生图'
+     if (/视频|video|sora|kling|veo|runway/.test(hay)) return '视频'
+     if (/语音|音频|audio|tts|whisper|asr/.test(hay)) return '语音'
+     if (/通用|all|general|全能/.test(hay)) return '通用'
+     if (/^aiza/i.test(String(secret || '')) && /图|banana|imagen/.test(hay)) return '生图'
+     return '大模型'
+   }
+
+   const AK_BULK_KEY_RE = /(?:^|[\s:=："'`（(【\[,，;；|])((?:[a-z]{1,8}-)?sk-[A-Za-z0-9._-]{10,}|ms-[A-Za-z0-9._-]{12,}|AIza[0-9A-Za-z_-]{12,}|rk-[A-Za-z0-9._-]{10,}|gsk_[A-Za-z0-9_-]{12,}|xai-[A-Za-z0-9_-]{12,}|hf_[A-Za-z0-9_-]{12,}|csk-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,})(?=$|[\s"'`）)】\],，;；|])/gi
+
+   function parseHeadersTextClient(text) {
+     const out = []
+     const seen = new Set()
+     for (const line of String(text || '').split(/\r?\n/)) {
+       const idx = line.indexOf(':')
+       if (idx <= 0) continue
+       const key = line.slice(0, idx).trim().slice(0, 80)
+       const value = line.slice(idx + 1).replace(/[\r\n]+/g, ' ').trim().slice(0, 400)
+       if (!key || !value || !/^[A-Za-z0-9-]+$/.test(key)) continue
+       const low = key.toLowerCase()
+       if (seen.has(low)) continue
+       seen.add(low)
+       out.push({ key, value })
+       if (out.length >= 10) break
+     }
+     return out
+   }
+
+   function formatHeadersTextClient(headers) {
+     if (!Array.isArray(headers) || !headers.length) return ''
+     return headers.filter((x) => x && x.key && x.value).map((x) => x.key + ': ' + x.value).join('\n')
+   }
+
+   function allModelsOfKeyClient(k) {
+     if (!k || typeof k !== 'object') return []
+     const out = []
+     const seen = new Set()
+     const add = (arr) => {
+       for (const m of Array.isArray(arr) ? arr : []) {
+         const s = String(m || '').trim()
+         if (!s || seen.has(s)) continue
+         seen.add(s)
+         out.push(s)
+       }
+     }
+     add(k.favoriteModels)
+     add(k.customModels)
+     add(k.probe && k.probe.models)
+     return out
+   }
+
+   function consoleUrlOf(p) {
+     if (p && p.consoleUrl) return p.consoleUrl
+     const first = p && p.endpoints && p.endpoints[0] && p.endpoints[0].baseUrl
+     if (!first) return ''
+     try { return new URL(first).origin } catch { return '' }
+   }
+
+   /** 生成可直接粘贴进终端 / 脚本 / 客户端的 .env、curl 或 Python 配置片段。 */
+   function buildConfigSnippetClient(format, { endpoint, apiKey, model } = {}) {
+     const ep = endpoint || {}
+     const proto = String(ep.protocol || 'openai').toLowerCase()
+     const baseUrl = String(ep.baseUrl || '').replace(/\/+$/, '')
+     const key = String(apiKey || 'YOUR_API_KEY')
+     const mdl = String(model || (proto === 'anthropic' ? 'claude-sonnet-4-20250514' : proto === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o'))
+     const hdrs = Array.isArray(ep.headers) ? ep.headers.filter((x) => x && x.key && x.value) : []
+
+     if (format === 'env') {
+       if (proto === 'anthropic') {
+         return ['ANTHROPIC_BASE_URL=' + baseUrl, 'ANTHROPIC_API_KEY=' + key, 'ANTHROPIC_MODEL=' + mdl].join('\n')
+       }
+       if (proto === 'gemini') {
+         return ['GEMINI_BASE_URL=' + baseUrl, 'GEMINI_API_KEY=' + key, 'GEMINI_MODEL=' + mdl].join('\n')
+       }
+       return ['OPENAI_BASE_URL=' + baseUrl, 'OPENAI_API_KEY=' + key, 'OPENAI_MODEL=' + mdl].join('\n')
+     }
+
+     if (format === 'curl') {
+       const extra = hdrs.map((x) => '  -H "' + x.key + ': ' + x.value.replace(/"/g, '\\"') + '" \\').join('\n')
+       if (proto === 'anthropic') {
+         const url = /\/v\d+$/i.test(baseUrl) ? (baseUrl + '/messages') : (baseUrl + '/v1/messages')
+         return [
+           'curl -X POST "' + url + '" \\',
+           '  -H "x-api-key: ' + key + '" \\',
+           '  -H "anthropic-version: 2023-06-01" \\',
+           extra,
+           '  -H "Content-Type: application/json" \\',
+           '  -d \'{"model":"' + mdl + '","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}\'',
+         ].filter(Boolean).join('\n')
+       }
+       if (proto === 'gemini') {
+         const prefix = /\/v\d+(?:alpha|beta)?$/i.test(baseUrl) ? baseUrl : (baseUrl + '/v1beta')
+         return [
+           'curl -X POST "' + prefix + '/models/' + mdl + ':generateContent" \\',
+           '  -H "x-goog-api-key: ' + key + '" \\',
+           extra,
+           '  -H "Content-Type: application/json" \\',
+           '  -d \'{"contents":[{"parts":[{"text":"Hello"}]}]}\'',
+         ].filter(Boolean).join('\n')
+       }
+       const url = /\/v\d+(?:alpha|beta)?$/i.test(baseUrl) ? (baseUrl + '/chat/completions') : (baseUrl + '/v1/chat/completions')
+       return [
+         'curl -X POST "' + url + '" \\',
+         '  -H "Authorization: Bearer ' + key + '" \\',
+         extra,
+         '  -H "Content-Type: application/json" \\',
+         '  -d \'{"model":"' + mdl + '","messages":[{"role":"user","content":"Hello"}]}\'',
+       ].filter(Boolean).join('\n')
+     }
+
+     // python
+     const hdrDict = hdrs.length
+       ? ', default_headers={' + hdrs.map((x) => JSON.stringify(x.key) + ': ' + JSON.stringify(x.value)).join(', ') + '}'
+       : ''
+     if (proto === 'anthropic') {
+       return [
+         'from anthropic import Anthropic',
+         'client = Anthropic(base_url=' + JSON.stringify(baseUrl) + ', api_key=' + JSON.stringify(key) + hdrDict + ')',
+         'resp = client.messages.create(model=' + JSON.stringify(mdl) + ', max_tokens=256, messages=[{"role": "user", "content": "Hello"}])',
+         'print(resp.content[0].text)',
+       ].join('\n')
+     }
+     if (proto === 'gemini') {
+       return [
+         'from google import genai',
+         'client = genai.Client(api_key=' + JSON.stringify(key) + ', http_options={"base_url": ' + JSON.stringify(baseUrl) + '})',
+         'resp = client.models.generate_content(model=' + JSON.stringify(mdl) + ', contents="Hello")',
+         'print(resp.text)',
+       ].join('\n')
+     }
+     return [
+       'from openai import OpenAI',
+       'client = OpenAI(base_url=' + JSON.stringify(baseUrl) + ', api_key=' + JSON.stringify(key) + hdrDict + ')',
+       'resp = client.chat.completions.create(model=' + JSON.stringify(mdl) + ', messages=[{"role": "user", "content": "Hello"}])',
+       'print(resp.choices[0].message.content)',
+     ].join('\n')
+   }
+
+   /** 前端纯函数：从杂乱粘贴文本里自动拆解 Base URL 与 API Key 行（支持 sk-/ms-/gy-sk-/AIza/.env）。 */
+   function parseBulkApiInputClient(text) {
+     const lines = String(text || '').split(/\r?\n/)
+     const endpoints = []
+     const keys = []
+     const seenUrls = new Set()
+     const seenSecrets = new Set()
+     for (const rawLine of lines) {
+       const line = rawLine.trim()
+       if (!line || line.startsWith('#')) continue
+       const urlMatches = line.match(/https?:\/\/[^\s,，;；"'`<>)\]}）】]+/gi) || []
+       for (const rawUrl of urlMatches) {
+         const clean = rawUrl.replace(/\/+$/, '')
+         if (!clean || seenUrls.has(clean)) continue
+         seenUrls.add(clean)
+         const protocol = inferProtocolClient(clean, line)
+         endpoints.push({ protocol, label: AK_PROTO_LABELS[protocol] || 'OpenAI 兼容', baseUrl: clean, probePath: '', headers: [] })
+       }
+       const rest = line.replace(/https?:\/\/[^\s,，;；"'`<>)\]}）】]+/gi, ' ')
+       AK_BULK_KEY_RE.lastIndex = 0
+       let m
+       let hit = false
+       while ((m = AK_BULK_KEY_RE.exec(rest)) !== null) {
+         const secret = m[1].trim()
+         if (!secret || seenSecrets.has(secret)) continue
+         seenSecrets.add(secret)
+         hit = true
+         const labelPart = rest.replace(secret, '')
+           .replace(/^(?:export\s+)?(?:[A-Z0-9_]*API[_-]?KEY|api[_ -]?key|key|token|密钥|bearer)\s*[:：=]?\s*/i, '')
+           .replace(/^["'`]+|["'`]+$/g, '')
+           .replace(/[:：=\-—|]+$/, '')
+           .trim()
+         const category = inferCategoryClient(line, secret)
+         keys.push({ name: labelPart.slice(0, 40) || (category + ' Key ' + (keys.length + 1)), category, secret, endpointId: '', allowAI: true, note: '' })
+       }
+       if (!hit && !urlMatches.length) {
+         const kv = /^(?:export\s+)?(?:([^:=：]{1,36})[:=：]\s*)?["'`]?([A-Za-z0-9._-]{20,})["'`]?$/.exec(rest.trim())
+         if (kv && !seenSecrets.has(kv[2])) {
+           seenSecrets.add(kv[2])
+           const category = inferCategoryClient(line, kv[2])
+           const rawLabel = (kv[1] || '').replace(/^(?:[A-Z0-9_]*API[_-]?KEY|api[_ -]?key|key|token|密钥)$/i, '').trim()
+           keys.push({ name: rawLabel.slice(0, 40) || (category + ' Key ' + (keys.length + 1)), category, secret: kv[2], endpointId: '', allowAI: true, note: '' })
+         }
+       }
+     }
+     return { endpoints, keys }
+   }
+
+   /** 前端纯函数：把一整段多平台粘贴（如站名+URL+Key 连续多组）预览拆解成多个平台对象。 */
+   function parseMultiProviderBulkClient(text, defaultCategory) {
+     const src = String(text || '').trim()
+     if (!src) return []
+     const fallbackCat = String(defaultCategory || '').trim()
+     const lines = src.split(/\r?\n/)
+     const blocks = []
+     let cur = []
+     const flush = () => { if (cur.length) { blocks.push(cur); cur = [] } }
+     const hasUrl = (ln) => /https?:\/\//i.test(ln)
+     const hasKey = (ln) => {
+       AK_BULK_KEY_RE.lastIndex = 0
+       if (AK_BULK_KEY_RE.test(ln)) return true
+       const clean = ln.replace(/https?:\/\/[^\s,，;；"'`<>)\]}）】]+/gi, '').trim()
+       return /^(?:export\s+)?(?:[^:=：]{1,36}[:=：]\s*)?["'`]?[A-Za-z0-9._-]{24,}["'`]?$/.test(clean)
+     }
+     for (const rawLine of lines) {
+       const line = rawLine.trim()
+       if (!line || /^[-=—_]{3,}$/.test(line)) { flush(); continue }
+       if (cur.some(hasUrl) && cur.some(hasKey) && !hasKey(line)) flush()
+       cur.push(line)
+     }
+     flush()
+     const out = []
+     for (const blk of blocks) {
+       const parsed = parseBulkApiInputClient(blk.join('\n'))
+       if (!parsed.endpoints.length) continue
+       let title = ''
+       let catHint = ''
+       for (const ln of blk) {
+         if (hasUrl(ln) || hasKey(ln)) continue
+         const clean = ln.replace(/^[#*\-\d.\s、：:]+/, '').trim()
+         if (!clean) continue
+         if (!title && clean.length <= 48) title = clean
+         if (!catHint) {
+           const inf = inferCategoryClient(clean, '')
+           if (inf !== '大模型' || /大模型|对话|代码|llm|chat/i.test(clean)) catHint = inf
+         }
+       }
+       if (!title) {
+         try { title = new URL(parsed.endpoints[0].baseUrl).hostname } catch { title = '平台 ' + (out.length + 1) }
+       }
+       out.push({
+         name: title.slice(0, 80),
+         endpoints: parsed.endpoints,
+         keys: parsed.keys.map((k, i) => {
+           const c = fallbackCat || (k.category !== '大模型' ? k.category : (catHint || '大模型'))
+           return { ...k, category: c, name: k.name && !/^大模型 Key \d+$/.test(k.name) ? k.name : (c + ' Key ' + (i + 1)) }
+         }),
+       })
+     }
+     return out
+   }
+
+   function emptyEndpointRow() {
+     const id = 'ep-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7)
+     return { _k: id, id, protocol: 'openai', label: '', baseUrl: '', probePath: '', headersText: '', showHeaders: false }
+   }
+
+   function emptyKeyRow() {
+     return { _k: 'ak-' + Math.random().toString(36).slice(2, 8), id: '', name: '', category: '大模型', customCat: '', endpointId: '', secret: '', mask: '', allowAI: true, note: '', showSecret: false }
+   }
+
+   function ApiKeysPage({ state, run, notify, focus, expanded, onToggleExpand }) {
+     const isExpanded = !!expanded
+     const providers = Array.isArray(state && state.apiProviders) ? state.apiProviders : []
+     const stats = (state && state.apiKeyStats) || { providers: providers.length, keys: 0, categories: [] }
+     const [q, setQ] = useState('')
+     const [cat, setCat] = useState('')
+     const [revealed, setRevealed] = useState({})
+     const [probing, setProbing] = useState({})
+     const [busyAllProbe, setBusyAllProbe] = useState(false)
+     const [copiedId, setCopiedId] = useState('')
+     const [form, setForm] = useState(null)
+     const [saving, setSaving] = useState(false)
+     const [bulkOpen, setBulkOpen] = useState(false)
+     const [bulkText, setBulkText] = useState('')
+     const [focusId, setFocusId] = useState('')
+     const [modelViewer, setModelViewer] = useState(null) // { providerId, keyId } 仅全屏态可用
+     const [modelQ, setModelQ] = useState('')
+     const [modelKind, setModelKind] = useState('')
+     const [multiOpen, setMultiOpen] = useState(false)
+     const [multiText, setMultiText] = useState('')
+     const [multiCat, setMultiCat] = useState('')
+     const [multiBusy, setMultiBusy] = useState(false)
+     const [snipTarget, setSnipTarget] = useState('') // keyId 或 'm:' + modelId
+     const [addModelOpen, setAddModelOpen] = useState(false)
+     const [addModelVal, setAddModelVal] = useState('')
+     const [pingingModel, setPingingModel] = useState({})
+     const hideTimer = useRef(null)
+
+     // 退出全屏时自动关闭模型浏览器（确保仅在全屏模式下展示）
+     useEffect(() => {
+       if (!isExpanded && modelViewer) setModelViewer(null)
+     }, [isExpanded, modelViewer])
+
+     // 模型查看器打开时优先拦截 Esc（先清搜索词，再关弹窗），避免误还原全屏窗口
+     useEffect(() => {
+       if (!isExpanded || !modelViewer || typeof window === 'undefined') return
+       const onKey = (e) => {
+         if (e.key !== 'Escape') return
+         e.preventDefault()
+         e.stopPropagation()
+         if (modelQ) { setModelQ(''); return }
+         setModelViewer(null)
+       }
+       window.addEventListener('keydown', onKey, true)
+       return () => window.removeEventListener('keydown', onKey, true)
+     }, [isExpanded, modelViewer, modelQ])
+
+     const say = useCallback((t, meta) => { if (notify) notify(t, null, null, meta) }, [notify])
+
+     // 展开明文 60 秒后自动重新掩码，避免忘关泄密
+     const bumpAutoHide = useCallback((hasAny) => {
+       if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null }
+       if (!hasAny) return
+       hideTimer.current = setTimeout(() => setRevealed({}), 60000)
+     }, [])
+
+     useEffect(() => () => {
+       if (hideTimer.current) clearTimeout(hideTimer.current)
+     }, [])
+
+     useEffect(() => {
+       if (!focus) return
+       if (focus.query) setQ(String(focus.query))
+       if (focus.providerId) setFocusId(String(focus.providerId))
+     }, [focus])
+
+     const allKeyIds = []
+     for (const p of providers) for (const k of p.keys || []) allKeyIds.push(k.id)
+     const allRevealed = allKeyIds.length > 0 && allKeyIds.every((id) => typeof revealed[id] === 'string')
+
+     const toggleRevealAll = async () => {
+       if (allRevealed) {
+         setRevealed({})
+         bumpAutoHide(false)
+         return
+       }
+       const body = await run('apikey.reveal', { scope: 'all' })
+       if (!writeOk(body)) { say('解密读取失败，请核对本机密钥', { tone: 'err' }); return }
+       const map = (body.result && body.result.secrets) || {}
+       setRevealed(map)
+       bumpAutoHide(Object.keys(map).length > 0)
+       say('已显示全部明文（60 秒后自动重新隐藏）')
+     }
+
+     const toggleRevealProvider = async (p) => {
+       const ids = (p.keys || []).map((k) => k.id)
+       if (!ids.length) return
+       const open = ids.every((id) => typeof revealed[id] === 'string')
+       if (open) {
+         setRevealed((cur) => {
+           const next = { ...cur }
+           for (const id of ids) delete next[id]
+           bumpAutoHide(Object.keys(next).length > 0)
+           return next
+         })
+         return
+       }
+       const body = await run('apikey.reveal', { scope: 'provider', providerId: p.id })
+       if (!writeOk(body)) { say('解密读取失败', { tone: 'err' }); return }
+       const map = (body.result && body.result.secrets) || {}
+       setRevealed((cur) => {
+         const next = { ...cur, ...map }
+         bumpAutoHide(Object.keys(next).length > 0)
+         return next
+       })
+     }
+
+     const toggleRevealKey = async (p, k) => {
+       if (typeof revealed[k.id] === 'string') {
+         setRevealed((cur) => {
+           const next = { ...cur }
+           delete next[k.id]
+           bumpAutoHide(Object.keys(next).length > 0)
+           return next
+         })
+         return
+       }
+       const body = await run('apikey.reveal', { scope: 'key', providerId: p.id, keyId: k.id })
+       if (!writeOk(body)) { say('解密读取失败', { tone: 'err' }); return }
+       const map = (body.result && body.result.secrets) || {}
+       setRevealed((cur) => {
+         const next = { ...cur, ...map }
+         bumpAutoHide(Object.keys(next).length > 0)
+         return next
+       })
+     }
+
+     const doCopyKey = async (p, k) => {
+       let text = revealed[k.id]
+       if (!text) {
+         const body = await run('apikey.reveal', { scope: 'key', providerId: p.id, keyId: k.id })
+         if (!writeOk(body)) { say('没拿到密钥，请重试', { tone: 'err' }); return }
+         text = body.result && body.result.secrets && body.result.secrets[k.id]
+       }
+       if (!text) { say('密钥为空', { tone: 'err' }); return }
+       if (!copySecret(text)) { say('剪贴板写入被拒绝，请点小眼睛手动复制', { tone: 'err' }); return }
+       setCopiedId(k.id)
+       setTimeout(() => setCopiedId((cur) => (cur === k.id ? '' : cur)), 1400)
+       say('已复制「' + k.name + '」（30 秒后自动清空剪贴板）')
+     }
+
+     const copyUrl = (ep) => {
+       copy(ep.baseUrl)
+       setCopiedId(ep.id)
+       setTimeout(() => setCopiedId((cur) => (cur === ep.id ? '' : cur)), 1400)
+       say('已复制 Base URL')
+     }
+
+     const copyConfigSnippet = async (p, k, format, explicitModel) => {
+       let secret = revealed[k.id]
+       if (!secret) {
+         const body = await run('apikey.reveal', { scope: 'key', providerId: p.id, keyId: k.id })
+         if (!writeOk(body)) { say('解密读取密钥失败，请重试', { tone: 'err' }); return }
+         secret = body.result && body.result.secrets && body.result.secrets[k.id]
+       }
+       if (!secret) { say('密钥为空', { tone: 'err' }); return }
+       const ep = (k.endpointId && (p.endpoints || []).find((e) => e.id === k.endpointId)) || (p.endpoints && p.endpoints[0]) || {}
+       const pickedModel = explicitModel || (k.favoriteModels && k.favoriteModels[0]) || (k.customModels && k.customModels[0]) || (k.probe && k.probe.models && k.probe.models[0]) || ''
+       const snippet = buildConfigSnippetClient(format, { endpoint: ep, apiKey: secret, model: pickedModel })
+       if (!copySecret(snippet)) { say('剪贴板写入被拒绝', { tone: 'err' }); return }
+       const tag = (format === 'env' ? '.env' : format === 'curl' ? 'curl' : 'Python')
+       setSnipTarget('')
+       say('已复制 ' + tag + ' 配置片段（含密钥，30 秒后自动清空剪贴板）')
+     }
+
+     const doMultiImport = async () => {
+       if (multiBusy) return
+       const txt = multiText.trim()
+       if (!txt) { say('请先粘贴包含网址和 API Key 的文本', { tone: 'err' }); return }
+       setMultiBusy(true)
+       try {
+         const body = await run('apikey.bulkImport', { text: txt, defaultCategory: multiCat })
+         if (!writeOk(body)) { say((body && body.error) || '批量导入失败', { tone: 'err' }); return }
+         const r = body.result || {}
+         setMultiText('')
+         setMultiOpen(false)
+         const dupMsg = r.duplicateKeys ? ('，跳过重复 Key ' + r.duplicateKeys + ' 条') : ''
+         say('已导入 ' + (r.addedProviders || 0) + ' 个平台、' + (r.addedKeys || 0) + ' 条密钥' + dupMsg)
+       } finally {
+         setMultiBusy(false)
+       }
+     }
+
+     const toggleFavModel = async (p, k, modelId) => {
+       const body = await run('apikey.key.models', { providerId: p.id, keyId: k.id, toggleFavorite: modelId })
+       if (!writeOk(body)) { say('更新常用模型失败', { tone: 'err' }); return }
+       const isNowFav = body.result && body.result.key && (body.result.key.favoriteModels || []).includes(modelId)
+       say(isNowFav ? ('已标星常用：' + modelId) : ('已取消标星：' + modelId))
+     }
+
+     const submitCustomModel = async (p, k) => {
+       const m = addModelVal.trim()
+       if (!m) return
+       const body = await run('apikey.key.models', { providerId: p.id, keyId: k.id, addCustomModel: m })
+       if (!writeOk(body)) { say('添加模型失败', { tone: 'err' }); return }
+       setAddModelVal('')
+       setAddModelOpen(false)
+       say('已补录模型：' + m)
+     }
+
+     const removeCustomModel = async (p, k, modelId) => {
+       const body = await run('apikey.key.models', { providerId: p.id, keyId: k.id, removeCustomModel: modelId })
+       if (!writeOk(body)) { say('移除自定义模型失败', { tone: 'err' }); return }
+       say('已移除自定义模型：' + modelId)
+     }
+
+     const doPingModel = async (p, k, modelId) => {
+       const pk = k.id + ':' + modelId
+       if (pingingModel[pk]) return
+       setPingingModel((cur) => ({ ...cur, [pk]: true }))
+       try {
+         const body = await run('apikey.pingModel', { providerId: p.id, keyId: k.id, model: modelId })
+         if (!writeOk(body)) { say((body && body.error) || '模型实测失败', { tone: 'err' }); return }
+         const pg = body.result && body.result.ping
+         if (pg) {
+           say(modelId + '：' + pg.message, pg.ok ? undefined : { tone: 'err' })
+         }
+       } finally {
+         setPingingModel((cur) => { const n = { ...cur }; delete n[pk]; return n })
+       }
+     }
+
+     const probeOne = async (p, k) => {
+       if (probing[k.id]) return
+       setProbing((cur) => ({ ...cur, [k.id]: true }))
+       try {
+         const body = await run('apikey.probe', { scope: 'key', providerId: p.id, keyId: k.id })
+         if (!writeOk(body)) { say('测活请求失败', { tone: 'err' }); return }
+         const r = body.result && body.result.results && body.result.results[0]
+         if (r) say(k.name + '：' + r.message + (r.latencyMs ? ' (' + r.latencyMs + 'ms)' : ''), r.status === 'fail' ? { tone: 'err' } : undefined)
+       } finally {
+         setProbing((cur) => { const n = { ...cur }; delete n[k.id]; return n })
+       }
+     }
+
+     const probeProvider = async (p) => {
+       if (probing[p.id]) return
+       setProbing((cur) => ({ ...cur, [p.id]: true }))
+       try {
+         const body = await run('apikey.probe', { scope: 'provider', providerId: p.id, category: cat || '' })
+         if (!writeOk(body)) { say('测活失败', { tone: 'err' }); return }
+         const sm = (body.result && body.result.summary) || { total: 0, ok: 0, limited: 0, fail: 0 }
+         say(p.name + ' 测活完成：活跃 ' + sm.ok + (sm.limited ? ' · 限流 ' + sm.limited : '') + (sm.fail ? ' · 失效 ' + sm.fail : ''))
+       } finally {
+         setProbing((cur) => { const n = { ...cur }; delete n[p.id]; return n })
+       }
+     }
+
+     const probeAll = async () => {
+       if (busyAllProbe) return
+       setBusyAllProbe(true)
+       try {
+         const body = await run('apikey.probe', { scope: 'all', category: cat || '' })
+         if (!writeOk(body)) { say('批量测活失败', { tone: 'err' }); return }
+         const sm = (body.result && body.result.summary) || { total: 0, ok: 0, limited: 0, fail: 0 }
+         say('全部测活完成（' + sm.total + ' 条）：活跃 ' + sm.ok + (sm.limited ? ' · 限流 ' + sm.limited : '') + (sm.fail ? ' · 失效 ' + sm.fail : ''))
+       } finally {
+         setBusyAllProbe(false)
+       }
+     }
+
+     const openCreate = () => {
+       setBulkOpen(false)
+       setBulkText('')
+       setMultiOpen(false)
+       setForm({
+         id: '',
+         name: '',
+         note: '',
+         consoleUrl: '',
+         pinned: false,
+         endpoints: [emptyEndpointRow()],
+         keys: [emptyKeyRow()],
+       })
+     }
+
+     const openEdit = (p) => {
+       setBulkOpen(false)
+       setBulkText('')
+       setMultiOpen(false)
+       setForm({
+         id: p.id,
+         name: p.name || '',
+         note: p.note || '',
+         consoleUrl: p.consoleUrl || '',
+         pinned: !!p.pinned,
+         endpoints: (p.endpoints && p.endpoints.length ? p.endpoints : [emptyEndpointRow()]).map((e) => {
+           const hTxt = formatHeadersTextClient(e.headers)
+           return {
+             _k: e.id || ('ep-' + Math.random().toString(36).slice(2, 8)),
+             id: e.id || '',
+             protocol: e.protocol || 'openai',
+             label: e.label || '',
+             baseUrl: e.baseUrl || '',
+             probePath: e.probePath || '',
+             headersText: hTxt,
+             showHeaders: !!hTxt,
+           }
+         }),
+         keys: (p.keys || []).map((k) => {
+           const isPreset = AK_CATEGORIES.includes(k.category)
+           return {
+             _k: k.id || ('ak-' + Math.random().toString(36).slice(2, 8)),
+             id: k.id || '',
+             name: k.name || '',
+             category: isPreset ? k.category : '__custom__',
+             customCat: isPreset ? '' : (k.category || ''),
+             endpointId: k.endpointId || '',
+             secret: '',
+             mask: k.mask || '',
+             allowAI: k.allowAI !== false,
+             note: k.note || '',
+             showSecret: false,
+           }
+         }),
+       })
+     }
+
+     const applyBulkParse = () => {
+       const parsed = parseBulkApiInputClient(bulkText)
+       if (!parsed.endpoints.length && !parsed.keys.length) {
+         say('没识别到网址或 API Key，请检查粘贴内容', { tone: 'err' })
+         return
+       }
+       setForm((cur) => {
+         if (!cur) return cur
+         const keepEps = cur.endpoints.filter((e) => String(e.baseUrl || '').trim())
+         const nextEps = keepEps.concat(parsed.endpoints.map((e) => {
+           const epId = 'ep-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7)
+           return {
+             _k: epId,
+             id: epId,
+             protocol: e.protocol,
+             label: e.label,
+             baseUrl: e.baseUrl,
+             probePath: '',
+             headersText: '',
+             showHeaders: false,
+           }
+         }))
+         const keepKeys = cur.keys.filter((k) => k.id || String(k.secret || '').trim() || String(k.name || '').trim())
+         const nextKeys = keepKeys.concat(parsed.keys.map((k) => {
+           const isPreset = AK_CATEGORIES.includes(k.category)
+           return {
+             _k: 'ak-' + Math.random().toString(36).slice(2, 8),
+             id: '',
+             name: k.name,
+             category: isPreset ? k.category : '__custom__',
+             customCat: isPreset ? '' : k.category,
+             endpointId: '',
+             secret: k.secret,
+             mask: '',
+             allowAI: true,
+             note: '',
+             showSecret: false,
+           }
+         }))
+         return {
+           ...cur,
+           endpoints: nextEps.length ? nextEps : [emptyEndpointRow()],
+           keys: nextKeys.length ? nextKeys : [emptyKeyRow()],
+         }
+       })
+       setBulkText('')
+       setBulkOpen(false)
+       say('已识别 ' + parsed.endpoints.length + ' 条 Base URL、' + parsed.keys.length + ' 条 API Key')
+     }
+
+     const saveForm = async () => {
+       if (!form || saving) return
+       const name = String(form.name || '').trim()
+       if (!name) { say('请填写平台名称', { tone: 'err' }); return }
+       const endpoints = (form.endpoints || [])
+         .filter((e) => String(e.baseUrl || '').trim())
+         .map((e) => ({
+           id: e.id || undefined,
+           protocol: e.protocol || 'openai',
+           label: String(e.label || '').trim(),
+           baseUrl: String(e.baseUrl || '').trim(),
+           probePath: String(e.probePath || '').trim(),
+           headers: parseHeadersTextClient(e.headersText),
+         }))
+       if (!endpoints.length) { say('至少需要填写一条 Base URL', { tone: 'err' }); return }
+
+       const keys = []
+       for (const k of form.keys || []) {
+         const hasVal = !!(k.id || String(k.secret || '').trim() || String(k.name || '').trim())
+         if (!hasVal) continue
+         if (!k.id && !String(k.secret || '').trim()) {
+           say('新增的 API Key 请填入密钥值', { tone: 'err' })
+           return
+         }
+         const catVal = k.category === '__custom__' ? (String(k.customCat || '').trim() || '通用') : (k.category || '大模型')
+         keys.push({
+           id: k.id || undefined,
+           name: String(k.name || '').trim(),
+           category: catVal,
+           endpointId: k.endpointId || '',
+           secret: String(k.secret || '').trim(),
+           allowAI: k.allowAI !== false,
+           note: String(k.note || '').trim(),
+         })
+       }
+
+       setSaving(true)
+       try {
+         const action = form.id ? 'apikey.provider.update' : 'apikey.provider.add'
+         const payload = form.id
+           ? { id: form.id, name, note: form.note, consoleUrl: String(form.consoleUrl || '').trim(), pinned: !!form.pinned, endpoints, keys }
+           : { name, note: form.note, consoleUrl: String(form.consoleUrl || '').trim(), pinned: !!form.pinned, endpoints, keys }
+         const body = await run(action, payload)
+         if (!writeOk(body)) { say((body && body.error) || '保存失败，请检查输入', { tone: 'err' }); return }
+         setForm(null)
+         setRevealed({})
+         say(form.id ? '已更新平台「' + name + '」' : '已添加平台「' + name + '」')
+       } finally {
+         setSaving(false)
+       }
+     }
+
+     const ql = q.trim().toLowerCase()
+     const shownWithHits = []
+     for (const p of providers) {
+       if (cat) {
+         const hasCat = (p.keys || []).some((k) => k.category === cat)
+         if (!hasCat) continue
+       }
+       const matchedModels = []
+       if (ql) {
+         for (const k of p.keys || []) {
+           if (cat && k.category !== cat) continue
+           for (const m of allModelsOfKeyClient(k)) {
+             if (m.toLowerCase().includes(ql) && !matchedModels.includes(m)) matchedModels.push(m)
+           }
+         }
+         const hay = [
+           p.name, p.note, p.consoleUrl,
+           ...(p.endpoints || []).map((e) => e.baseUrl + ' ' + e.label + ' ' + e.protocol),
+           ...(p.keys || []).map((k) => k.name + ' ' + k.category + ' ' + k.note),
+         ].join(' ').toLowerCase()
+         if (!hay.includes(ql) && !matchedModels.length) continue
+       }
+       shownWithHits.push({ provider: p, matchedModels })
+     }
+     const multiPreview = multiOpen && multiText.trim() ? parseMultiProviderBulkClient(multiText, multiCat) : []
+
+     const catOptions = [
+       ...AK_CATEGORIES.map((c) => ({ value: c, label: c })),
+       { value: '__custom__', label: '自定义标签…' },
+     ]
+
+     const statusView = (k) => {
+       if (probing[k.id]) return { cls: '__dk_akstat', text: '测活中…', title: '正在请求探测接口' }
+       if (!k.probe) return { cls: '__dk_akstat', text: '未测', title: '点击右侧闪电按钮测试是否活跃' }
+       const st = k.probe.status
+       if (st === 'ok') {
+         const t = '活跃 ' + (k.probe.latencyMs || 0) + 'ms' + (k.probe.modelCount ? ' · ' + k.probe.modelCount + '模型' : '')
+         return { cls: '__dk_akstat __dk_akstat--ok', text: t, title: k.probe.message || '活跃' }
+       }
+       if (st === 'limited') {
+         return { cls: '__dk_akstat __dk_akstat--limited', text: '限流 429', title: k.probe.message || '触发限流' }
+       }
+       return {
+         cls: '__dk_akstat __dk_akstat--fail',
+         text: '失效' + (k.probe.httpStatus ? ' ' + k.probe.httpStatus : ''),
+         title: k.probe.message || '不可用',
+       }
+     }
+
+     return h(React.Fragment, null, [
+       // 顶部搜索框
+       h('div', { key: 'sq', className: '__dk_search' }, h('div', { className: '__dk_qwrap' }, [
+         h('input', {
+           key: 'i', className: '__dk_input', type: 'search',
+           placeholder: '搜平台名、模型名（如 claude、flux、deepseek）、Base URL 或用途…',
+           value: q,
+           onChange: (e) => { setQ(e.target.value); setFocusId('') },
+           onKeyDown: (e) => {
+             if (e.key === 'Escape' && q) { e.stopPropagation(); setQ('') }
+           },
+         }),
+         q ? h('button', { key: 'x', type: 'button', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => setQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
+       ])),
+
+       // 工具条:新建平台 + 批量导入多平台 + 全局小眼睛 + 一键全部测活
+       h('div', { key: 'tb', className: '__dk_toolbar' }, [
+         h('button', {
+           key: 'add', type: 'button', className: '__dk_btn p',
+           onClick: () => (form ? setForm(null) : openCreate()),
+         }, form ? '收起表单' : [h(Ico, { key: 'i', name: 'plus', size: 14 }), ' 新平台']),
+         h('button', {
+           key: 'multi', type: 'button', className: '__dk_btn',
+           title: '一次粘贴多个中转站 / 公益站（站名 + URL + Key），自动拆解并跳过重复 Key',
+           onClick: () => { setForm(null); setMultiOpen((v) => !v) },
+         }, [h(Ico, { key: 'i', name: 'upload', size: 14 }), multiOpen ? ' 收起导入' : ' 批量导入']),
+         allKeyIds.length
+           ? h('button', {
+             key: 'eye', type: 'button', className: '__dk_btn',
+             title: allRevealed ? '重新隐藏全部 API Key' : '解密并显示全部 API Key（60 秒自动隐藏）',
+             onClick: toggleRevealAll,
+           }, [h(Ico, { key: 'i', name: allRevealed ? 'eyeOff' : 'eye', size: 14 }), allRevealed ? ' 隐藏全部' : ' 全部显示'])
+           : null,
+         allKeyIds.length
+           ? h('button', {
+             key: 'probe', type: 'button', className: '__dk_btn', disabled: busyAllProbe,
+             title: cat ? '测试当前「' + cat + '」分类下全部 Key 的活跃状态' : '一键零消耗测试全部 API Key 的活跃状态',
+             onClick: probeAll,
+           }, [h(Ico, { key: 'i', name: 'zap', size: 14 }), busyAllProbe ? ' 测活中…' : (cat ? ' 测活「' + cat + '」' : ' 全部测活')])
+           : null,
+       ]),
+
+       // 批量导入多平台折叠卡片（支持 sk-/ms-/gy-sk-/AIza/.env 与多站空行分段，自动去重）
+       multiOpen ? h('div', {
+         key: 'multiForm', className: '__dk_form',
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setMultiOpen(false) } },
+       }, h('div', { className: '__dk_group' }, [
+         h('div', { key: 'h', className: '__dk_grouph' }, [
+           h('span', { key: 'a' }, '批量导入多个平台（自动识别站名、URL 与多前缀 Key，重复 Key 自动跳过）'),
+           h('button', { key: 'x', type: 'button', className: '__dk_linkbtn', onClick: () => setMultiOpen(false) }, '收起'),
+         ]),
+         h('textarea', {
+           key: 't', className: '__dk_input __dk_textarea', rows: 6, autoFocus: true,
+           placeholder: '可直接整段粘贴多个平台（空行分段，支持 sk-/ms-/gy-sk-/AIza/.env），例如：\n示例公益站\nhttps://api.example.com/v1\nsk-xxxx...\n\n开源推理平台\nhttps://api.example.org/v1\nms-xxxx...',
+           value: multiText,
+           onChange: (e) => setMultiText(e.target.value),
+         }),
+         h('div', { key: 'catrow', className: '__dk_akrowh' }, [
+           h('span', { key: 'l' }, '统一默认用途分类'),
+           h('div', { key: 'cs', className: '__dk_groupchips', style: { padding: 0 } }, [
+             h('button', { key: 'auto', type: 'button', className: '__dk_chip' + (!multiCat ? ' on' : ''), onClick: () => setMultiCat('') }, '自动识别'),
+             ...AK_CATEGORIES.map((c) => h('button', {
+               key: c, type: 'button', className: '__dk_chip' + (multiCat === c ? ' on' : ''),
+               onClick: () => setMultiCat(multiCat === c ? '' : c),
+             }, c)),
+           ]),
+         ]),
+         multiPreview.length
+           ? h('div', { key: 'pv', className: '__dk_akprev' }, [
+             h('div', { key: 's' }, '预解析结果：识别到 ' + multiPreview.length + ' 个平台 · ' + multiPreview.reduce((n, x) => n + x.keys.length, 0) + ' 条密钥'),
+             ...multiPreview.slice(0, 6).map((mp, idx) => h('div', { key: idx, className: '__dk_akprev_row' }, [
+               h('span', { key: 'n', className: '__dk_akprev_n' }, mp.name + '（' + mp.keys.length + ' 条 Key）'),
+               h('span', { key: 'u', className: '__dk_akprev_u' }, mp.endpoints[0] ? mp.endpoints[0].baseUrl : ''),
+             ])),
+             multiPreview.length > 6 ? h('div', { key: 'm' }, '… 另有 ' + (multiPreview.length - 6) + ' 个平台') : null,
+           ])
+           : null,
+         h('div', { key: 'acts', className: '__dk_frow __dk_editacts' }, [
+           h('span', { key: 'sp', className: '__dk_spacer' }),
+           h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => setMultiOpen(false) }, '取消'),
+           h('button', {
+             key: 'ok', type: 'button', className: '__dk_btn p', disabled: multiBusy || !multiText.trim(),
+             onClick: doMultiImport,
+           }, multiBusy ? '导入中…' : ('确认导入' + (multiPreview.length ? ' (' + multiPreview.length + ' 站)' : ''))),
+         ]),
+       ])) : null,
+
+       // 用途分类筛选胶囊
+       (stats.categories && stats.categories.length)
+         ? h('div', { key: 'cats', className: '__dk_groupchips' }, [
+           h('button', {
+             key: 'all', type: 'button', className: '__dk_chip' + (!cat ? ' on' : ''),
+             onClick: () => setCat(''),
+           }, '全部 ' + stats.keys),
+           ...stats.categories.map((c) => h('button', {
+             key: c.name, type: 'button', className: '__dk_chip' + (cat === c.name ? ' on' : ''),
+             onClick: () => setCat(cat === c.name ? '' : c.name),
+           }, c.name + ' ' + c.count)),
+         ])
+         : null,
+
+       // 新建 / 编辑平台表单
+       form ? h('div', {
+         key: 'form', className: '__dk_form',
+         onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); setForm(null) } },
+       }, [
+         h('div', { key: 'g', className: '__dk_group' }, [
+           h('div', { key: 'h', className: '__dk_grouph' }, [
+             h('span', { key: 'a' }, form.id ? '编辑平台与密钥' : '新建 AI 平台'),
+             h('button', {
+               key: 'bk', type: 'button', className: '__dk_linkbtn',
+               onClick: () => setBulkOpen((v) => !v),
+             }, bulkOpen ? '收起批量识别' : '粘贴快速识别'),
+           ]),
+           bulkOpen ? h('div', { key: 'bulk', className: '__dk_akbulk' }, [
+             h('textarea', {
+               key: 't', className: '__dk_input __dk_textarea', rows: 4,
+               placeholder: '把杂乱的 Base URL 和多条 API Key（支持 sk-/ms-/gy-sk-/AIza/.env）直接贴在这里，点识别自动拆入下方…',
+               value: bulkText,
+               onChange: (e) => setBulkText(e.target.value),
+             }),
+             h('div', { key: 'a', className: '__dk_frow', style: { marginTop: 0 } }, [
+               h('button', { key: 'ok', type: 'button', className: '__dk_btn p', onClick: applyBulkParse }, '识别填入'),
+               h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => setBulkOpen(false) }, '取消'),
+             ]),
+           ]) : null,
+           h('input', {
+             key: 'name', className: '__dk_input', autoFocus: true,
+             placeholder: '平台名称（如 OpenAI、DeepSeek、主力中转站、Nano Banana）',
+             value: form.name,
+             onChange: (e) => setForm((f) => ({ ...f, name: e.target.value })),
+             onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
+           }),
+           h('input', {
+             key: 'note', className: '__dk_input',
+             placeholder: '备注（可选：适用模型说明、账单周期等）',
+             value: form.note,
+             onChange: (e) => setForm((f) => ({ ...f, note: e.target.value })),
+           }),
+           h('input', {
+             key: 'console', className: '__dk_input', type: 'url',
+             placeholder: '控制台 / 充值 / 签到网址（可选，留空自动使用 Base URL 根域名）',
+             value: form.consoleUrl || '',
+             onChange: (e) => setForm((f) => ({ ...f, consoleUrl: e.target.value })),
+           }),
+
+           // 多条 Base URL 编辑区
+           h('div', { key: 'eph', className: '__dk_grouph', style: { marginTop: '4px' } }, [
+             h('span', { key: 'a' }, 'Base URLs（支持多协议规范与自定义请求头）'),
+             h('button', {
+               key: 'add', type: 'button', className: '__dk_linkbtn',
+               onClick: () => setForm((f) => ({ ...f, endpoints: f.endpoints.concat([emptyEndpointRow()]) })),
+             }, '+ 添加 Base URL'),
+           ]),
+           ...(form.endpoints || []).map((ep, idx) => h('div', { key: ep._k, className: '__dk_akrowbox' }, [
+             h('div', { key: 'h', className: '__dk_akrowh' }, [
+               h('span', { key: 'l' }, '接口 ' + (idx + 1)),
+               h('div', { key: 'r', style: { display: 'flex', gap: '10px', alignItems: 'center' } }, [
+                 h('button', {
+                   key: 'hd', type: 'button', className: '__dk_linkbtn',
+                   onClick: () => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, showHeaders: !x.showHeaders } : x)) })),
+                 }, ep.showHeaders ? '收起请求头' : '+ 自定义请求头'),
+                 (form.endpoints || []).length > 1
+                   ? h('button', {
+                     key: 'rm', type: 'button', className: '__dk_linkbtn',
+                     onClick: () => setForm((f) => ({ ...f, endpoints: f.endpoints.filter((_, i) => i !== idx) })),
+                   }, '移除')
+                   : null,
+               ]),
+             ]),
+             h('div', { key: 'g2', className: '__dk_akgrid2' }, [
+               h(CraftSelect, {
+                 key: 'proto',
+                 value: ep.protocol,
+                 options: AK_PROTOCOLS,
+                 ariaLabel: '接口协议规范',
+                 onChange: (val) => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, protocol: val } : x)) })),
+               }),
+               h('input', {
+                 key: 'lbl', className: '__dk_input',
+                 placeholder: '规范别名（可选，默认用协议名）',
+                 value: ep.label,
+                 onChange: (e) => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)) })),
+               }),
+             ]),
+             h('input', {
+               key: 'url', className: '__dk_input', type: 'url',
+               placeholder: 'Base URL（如 https://api.example.com/v1）',
+               value: ep.baseUrl,
+               onChange: (e) => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, baseUrl: e.target.value } : x)) })),
+               onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
+             }),
+             (ep.protocol === 'image' || ep.protocol === 'custom' || ep.probePath)
+               ? h('input', {
+                 key: 'pp', className: '__dk_input',
+                 placeholder: '自定义测活路径（可选，如 /v1/models 或 /health）',
+                 value: ep.probePath,
+                 onChange: (e) => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, probePath: e.target.value } : x)) })),
+               })
+               : null,
+             ep.showHeaders
+               ? h('textarea', {
+                 key: 'hdrs', className: '__dk_input __dk_textarea', rows: 2,
+                 placeholder: '自定义请求头（每行一条 Key: Value，如 HTTP-Referer: https://myapp.com）',
+                 value: ep.headersText || '',
+                 onChange: (e) => setForm((f) => ({ ...f, endpoints: f.endpoints.map((x, i) => (i === idx ? { ...x, headersText: e.target.value } : x)) })),
+               })
+               : null,
+           ])),
+
+           // 多条 API Key 编辑区
+           h('div', { key: 'kh', className: '__dk_grouph', style: { marginTop: '4px' } }, [
+             h('span', { key: 'a' }, 'API Keys（支持多条与用途分类）'),
+             h('button', {
+               key: 'add', type: 'button', className: '__dk_linkbtn',
+               onClick: () => setForm((f) => ({ ...f, keys: f.keys.concat([emptyKeyRow()]) })),
+             }, '+ 添加 API Key'),
+           ]),
+           ...(form.keys || []).map((k, idx) => {
+             const epOptions = [{ value: '', label: '平台内全协议通用（默认）', sub: '按请求协议自动匹配 Base URL' }].concat(
+               (form.endpoints || []).filter((e) => e.id).map((e, ei) => ({
+                 value: e.id,
+                 label: (e.label || AK_PROTO_LABELS[e.protocol] || ('接口 ' + (ei + 1))),
+                 sub: e.baseUrl,
+               }))
+             )
+             return h('div', { key: k._k, className: '__dk_akrowbox' }, [
+               h('div', { key: 'h', className: '__dk_akrowh' }, [
+                 h('span', { key: 'l' }, '密钥 ' + (idx + 1) + (k.mask ? ' · ' + k.mask : '')),
+                 h('button', {
+                   key: 'rm', type: 'button', className: '__dk_linkbtn',
+                   onClick: () => setForm((f) => ({ ...f, keys: f.keys.filter((_, i) => i !== idx) })),
+                 }, '移除'),
+               ]),
+               h('div', { key: 'g2', className: '__dk_akgrid2' }, [
+                 h('input', {
+                   key: 'nm', className: '__dk_input',
+                   placeholder: '名称（如 Nano Banana 生图 / 主力对话）',
+                   value: k.name,
+                   onChange: (e) => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)) })),
+                 }),
+                 h(CraftSelect, {
+                   key: 'cat',
+                   value: k.category,
+                   options: catOptions,
+                   ariaLabel: '密钥用途分类',
+                   onChange: (val) => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, category: val } : x)) })),
+                 }),
+               ]),
+               k.category === '__custom__'
+                 ? h('input', {
+                   key: 'cc', className: '__dk_input',
+                   placeholder: '输入自定义用途分类（如 向量化 / 翻译）',
+                   value: k.customCat,
+                   onChange: (e) => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, customCat: e.target.value } : x)) })),
+                 })
+                 : null,
+               h('div', { key: 'ps', className: '__dk_akpass' }, [
+                 h('input', {
+                   key: 'sec', className: '__dk_input',
+                   type: k.showSecret ? 'text' : 'password',
+                   autoComplete: 'off',
+                   placeholder: k.id ? ('留空保持原密钥不变（' + (k.mask || '已加密') + '）') : '粘贴 API Key（本机 AES-256 加密保存）',
+                   value: k.secret,
+                   onChange: (e) => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, secret: e.target.value } : x)) })),
+                   onKeyDown: (e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); saveForm() } },
+                 }),
+                 h('button', {
+                   key: 'eye', type: 'button', className: '__dk_mini',
+                   title: k.showSecret ? '隐藏输入' : '查看输入',
+                   'aria-label': k.showSecret ? '隐藏输入' : '查看输入',
+                   onClick: () => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, showSecret: !x.showSecret } : x)) })),
+                 }, h(Ico, { name: k.showSecret ? 'eyeOff' : 'eye', size: 15 })),
+               ]),
+               epOptions.length > 1
+                 ? h(CraftSelect, {
+                   key: 'ep',
+                   value: k.endpointId,
+                   options: epOptions,
+                   ariaLabel: '绑定 Base URL',
+                   onChange: (val) => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, endpointId: val } : x)) })),
+                 })
+                 : null,
+               h('div', { key: 'ai', className: '__dk_akrowh' }, [
+                 h('span', { key: 'l' }, '允许 AI 工具按需读取（用于调用生图/模型）'),
+                 h('button', {
+                   key: 'sw', type: 'button', role: 'switch', 'aria-checked': k.allowAI !== false,
+                   className: '__dk_switch' + (k.allowAI !== false ? ' on' : ''),
+                   onClick: () => setForm((f) => ({ ...f, keys: f.keys.map((x, i) => (i === idx ? { ...x, allowAI: x.allowAI === false } : x)) })),
+                 }),
+               ]),
+             ])
+           }),
+
+           h('div', { key: 'acts', className: '__dk_frow __dk_editacts' }, [
+             h('button', {
+               key: 'pin', type: 'button', className: '__dk_chip' + (form.pinned ? ' on' : ''),
+               onClick: () => setForm((f) => ({ ...f, pinned: !f.pinned })),
+             }, [h(Ico, { key: 'i', name: 'pin', size: 12 }), form.pinned ? ' 已置顶' : ' 置顶']),
+             h('span', { key: 'sp', className: '__dk_spacer' }),
+             h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => setForm(null) }, '取消'),
+             h('button', { key: 'ok', type: 'button', className: '__dk_btn p', disabled: saving, onClick: saveForm }, saving ? '保存中…' : '保存平台'),
+           ]),
+         ]),
+       ]) : null,
+
+       // 平台卡片列表
+       shownWithHits.length
+         ? h('div', { key: 'list', className: '__dk_aklist' }, shownWithHits.map(({ provider: p, matchedModels }) => {
+           const pKeys = (p.keys || []).filter((k) => !cat || k.category === cat)
+           const allEps = p.endpoints || []
+           const shownEps = isExpanded ? allEps : allEps.slice(0, 1)
+           const hiddenEpCount = Math.max(0, allEps.length - shownEps.length)
+           const epById = Object.fromEntries(allEps.map((e) => [e.id, e]))
+           const cardRevealed = (p.keys || []).length > 0 && (p.keys || []).every((k) => typeof revealed[k.id] === 'string')
+           const cUrl = consoleUrlOf(p)
+           return h('div', {
+             key: p.id,
+             className: '__dk_akcard' + (focusId === p.id ? ' __dk_akcard--focus' : ''),
+           }, [
+             h('div', { key: 'hd', className: '__dk_akhead' }, [
+               h('div', { key: 'l', className: '__dk_akhead_l' }, [
+                 h('div', { key: 'n', className: '__dk_akname' }, [
+                   p.pinned ? h('span', { key: 'p', className: '__dk_pinico', title: '已置顶' }, h(Ico, { name: 'pin', size: 13 })) : null,
+                   h('span', { key: 't', className: '__dk_akname_t' }, ql ? highlight(p.name, ql) : p.name),
+                 ]),
+                 isExpanded && p.note ? h('div', { key: 'nt', className: '__dk_aknote' }, ql ? highlight(p.note, ql) : p.note) : null,
+               ]),
+               h('div', { key: 'r', className: '__dk_akhead_r' }, [
+                 cUrl
+                   ? h('a', {
+                     key: 'con', className: '__dk_mini', href: cUrl, target: '_blank', rel: 'noopener noreferrer',
+                     title: '打开平台控制台 / 充值签到（' + cUrl + '）', 'aria-label': '打开平台控制台',
+                   }, h(Ico, { name: 'externalLink', size: 14 }))
+                   : null,
+                 (p.keys || []).length
+                   ? h('button', {
+                     key: 'eye', type: 'button', className: '__dk_mini' + (cardRevealed ? ' on' : ''),
+                     title: cardRevealed ? '隐藏本平台全部密钥' : '查看本平台全部密钥',
+                     'aria-label': cardRevealed ? '隐藏本平台全部密钥' : '查看本平台全部密钥',
+                     onClick: () => toggleRevealProvider(p),
+                   }, h(Ico, { name: cardRevealed ? 'eyeOff' : 'eye', size: 15 }))
+                   : null,
+                 (p.keys || []).length
+                   ? h('button', {
+                     key: 'pr', type: 'button', className: '__dk_mini', disabled: !!probing[p.id],
+                     title: '一键测试本平台密钥活跃度', 'aria-label': '测试本平台密钥',
+                     onClick: () => probeProvider(p),
+                   }, h(Ico, { name: 'zap', size: 15 }))
+                   : null,
+                 h('button', {
+                   key: 'ed', type: 'button', className: '__dk_mini', title: '编辑平台', 'aria-label': '编辑平台',
+                   onClick: () => openEdit(p),
+                 }, h(Ico, { name: 'edit', size: 14 })),
+                 h(InlineConfirmBtn, {
+                   key: 'del', icon: 'trash', size: 14, title: '删除平台', confirmText: '确认删除',
+                   onConfirm: async () => {
+                     const body = await run('apikey.provider.delete', { id: p.id })
+                     if (!writeOk(body)) { say('没删掉，再试一次', { tone: 'err' }); return }
+                     say('已删除平台「' + p.name + '」')
+                   },
+                 }),
+               ]),
+             ]),
+
+             // 全局搜模型反查命中条（在顶部搜模型名时直接透出该站命中的模型胶囊，点一下直接复制 ID）
+             matchedModels.length
+               ? h('div', { key: 'mhit', className: '__dk_akchips' }, [
+                 ...matchedModels.slice(0, isExpanded ? 6 : 3).map((mid) => h('button', {
+                   key: mid, type: 'button', className: '__dk_akmchip __dk_akmchip--hit',
+                   title: '点击复制模型 ID：' + mid,
+                   onClick: () => { copy(mid); say('已复制模型 ID：' + mid) },
+                 }, highlight(mid, ql))),
+                 matchedModels.length > (isExpanded ? 6 : 3) && isExpanded && pKeys[0]
+                   ? h('button', {
+                     key: 'more', type: 'button', className: '__dk_akmchip',
+                     onClick: () => { setModelQ(q.trim()); setModelKind(''); setAddModelOpen(false); setModelViewer({ providerId: p.id, keyId: pKeys[0].id }) },
+                   }, '+' + (matchedModels.length - 6) + ' 查看全部')
+                   : null,
+               ])
+               : null,
+
+             // Base URLs 区域（缩略小窗只露首条 + 「+N 条规范」；全屏展示全部完整地址、探测路径与自定义请求头）
+             h('div', { key: 'eps', className: '__dk_aksec' }, [
+               h('div', { key: 'h', className: '__dk_aksech' }, [
+                 h('span', { key: 'a' }, 'Base URLs'),
+                 hiddenEpCount > 0
+                   ? h('button', {
+                     key: 'b', type: 'button', className: '__dk_akmore',
+                     title: '放大到全屏查看全部 Base URL 与可选模型',
+                     onClick: () => { if (onToggleExpand) onToggleExpand() },
+                   }, '+' + hiddenEpCount + ' 条规范 · 全屏查看')
+                   : h('span', { key: 'b' }, allEps.length + ' 条规范'),
+               ]),
+               h('div', { key: 'ls', className: '__dk_akinset' }, shownEps.map((ep) => h('div', { key: ep.id, className: '__dk_akep' }, [
+                 h('span', { key: 'pr', className: '__dk_akproto' }, ep.label || AK_PROTO_LABELS[ep.protocol] || ep.protocol),
+                 h('span', { key: 'u', className: '__dk_akurl', title: ep.baseUrl + (ep.probePath ? ' (探测: ' + ep.probePath + ')' : '') },
+                   [ql ? highlight(ep.baseUrl, ql) : ep.baseUrl, isExpanded && ep.probePath ? ('  · 探测 ' + ep.probePath) : null]),
+                 isExpanded && ep.headers && ep.headers.length
+                   ? h('span', {
+                     key: 'hd', className: '__dk_akhdrbadge',
+                     title: ep.headers.map((x) => x.key + ': ' + x.value).join('\n'),
+                   }, '+' + ep.headers.length + ' Header')
+                   : null,
+                 h('button', {
+                   key: 'cp', type: 'button', className: '__dk_mini' + (copiedId === ep.id ? ' on' : ''),
+                   title: '复制 Base URL', 'aria-label': '复制 Base URL',
+                   onClick: () => copyUrl(ep),
+                 }, h(Ico, { name: copiedId === ep.id ? 'check' : 'copy', size: 14 })),
+               ]))),
+             ]),
+
+             // API Keys 区域
+             h('div', { key: 'ks', className: '__dk_aksec' }, [
+               h('div', { key: 'h', className: '__dk_aksech' }, [
+                 h('span', { key: 'a' }, 'API Keys'),
+                 h('span', { key: 'b' }, pKeys.length + ' 条' + (cat ? ' · ' + cat : '')),
+               ]),
+               pKeys.length
+                 ? h('div', { key: 'ls', className: '__dk_akinset' }, pKeys.map((k) => {
+                   const isOpen = typeof revealed[k.id] === 'string'
+                   const st = statusView(k)
+                   const boundEp = k.endpointId ? epById[k.endpointId] : null
+                   const allM = allModelsOfKeyClient(k)
+                   const modelNum = allM.length || (k.probe && Number(k.probe.modelCount)) || 0
+                   const favs = Array.isArray(k.favoriteModels) ? k.favoriteModels : []
+                   const quotaLabel = k.probe && k.probe.quota && k.probe.quota.label
+                   const snipOpen = snipTarget === k.id
+                   return h('div', { key: k.id, className: '__dk_akkey' }, [
+                     h('div', { key: 'top', className: '__dk_akkey_top' }, [
+                       h('div', { key: 'm', className: '__dk_akkey_meta' }, [
+                         h('span', { key: 'nm', className: '__dk_akkey_name' }, ql ? highlight(k.name, ql) : k.name),
+                         h('span', { key: 'ct', className: '__dk_akcat' + (k.category === '生图' ? ' __dk_akcat--img' : '') }, k.category),
+                         isExpanded && boundEp ? h('span', { key: 'ep', className: '__dk_akai' }, boundEp.label) : null,
+                         isExpanded
+                           ? h('span', {
+                             key: 'ai',
+                             className: '__dk_akai' + (k.allowAI === false ? ' __dk_akai--off' : ''),
+                             title: k.allowAI === false ? '已禁止 AI 工具读取或测活' : '允许 AI 工具按需读取',
+                           }, k.allowAI === false ? '仅手动' : 'AI 可读')
+                           : null,
+                       ]),
+                       h('div', { key: 'stw', className: '__dk_akstatwrap' }, [
+                         quotaLabel
+                           ? h('span', { key: 'q', className: '__dk_akquota', title: '测活时探测到的剩余额度' }, quotaLabel)
+                           : null,
+                         h('span', { key: 'st', className: st.cls, title: st.title }, [
+                           h('i', { key: 'd', className: '__dk_akdot' }),
+                           st.text,
+                         ]),
+                       ]),
+                     ]),
+                     isExpanded && k.note ? h('div', { key: 'kn', className: '__dk_aksub' }, k.note) : null,
+                     isExpanded && favs.length
+                       ? h('div', { key: 'favs', className: '__dk_akchips' }, favs.slice(0, 4).map((fm) => h('button', {
+                         key: fm, type: 'button', className: '__dk_akmchip __dk_akmchip--star',
+                         title: '常用标星模型（点击复制 ID）：' + fm,
+                         onClick: () => { copy(fm); say('已复制常用模型：' + fm) },
+                       }, [h(Ico, { key: 'i', name: 'star', size: 11 }), fm])))
+                       : null,
+                     h('div', { key: 'bot', className: '__dk_akkey_bot' }, [
+                       h('span', {
+                         key: 'v',
+                         className: '__dk_akval' + (isOpen ? ' __dk_akval--open' : ''),
+                         title: isOpen ? '已显示明文（点击右侧眼睛可隐藏）' : '默认脱敏显示，点击小眼睛查看明文',
+                       }, isOpen ? revealed[k.id] : (k.mask || '••••')),
+                       h('div', { key: 'acts', className: '__dk_akacts' }, [
+                         isExpanded
+                           ? h('button', {
+                             key: 'mdls', type: 'button', className: '__dk_akmbtn',
+                             title: modelNum > 0 ? '全屏查看可选模型、标星常用、单模型实测或复制配置' : '全屏管理或手动补录该站模型',
+                             onClick: () => { setModelQ(''); setModelKind(''); setAddModelOpen(false); setSnipTarget(''); setModelViewer({ providerId: p.id, keyId: k.id }) },
+                           }, [h(Ico, { key: 'i', name: 'list', size: 12 }), modelNum > 0 ? ('查看模型 (' + modelNum + ')') : '模型管理'])
+                           : null,
+                         h('button', {
+                           key: 'sn', type: 'button', className: '__dk_mini' + (snipOpen ? ' on' : ''),
+                           title: '一键复制开箱即用配置（.env / curl / Python）', 'aria-label': '复制配置片段',
+                           onClick: () => setSnipTarget(snipOpen ? '' : k.id),
+                         }, h(Ico, { name: 'terminal', size: 14 })),
+                         h('button', {
+                           key: 'eye', type: 'button', className: '__dk_mini' + (isOpen ? ' on' : ''),
+                           title: isOpen ? '隐藏明文' : '查看明文', 'aria-label': isOpen ? '隐藏明文' : '查看明文',
+                           onClick: () => toggleRevealKey(p, k),
+                         }, h(Ico, { name: isOpen ? 'eyeOff' : 'eye', size: 15 })),
+                         h('button', {
+                           key: 'cp', type: 'button', className: '__dk_mini' + (copiedId === k.id ? ' on' : ''),
+                           title: '复制密钥明文', 'aria-label': '复制密钥明文',
+                           onClick: () => doCopyKey(p, k),
+                         }, h(Ico, { name: copiedId === k.id ? 'check' : 'copy', size: 14 })),
+                         h('button', {
+                           key: 'zb', type: 'button', className: '__dk_mini', disabled: !!probing[k.id],
+                           title: '测试该密钥是否活跃（零消耗）', 'aria-label': '测试活跃',
+                           onClick: () => probeOne(p, k),
+                         }, h(Ico, { name: 'zap', size: 14 })),
+                       ]),
+                     ]),
+                     snipOpen
+                       ? h('div', { key: 'snbar', className: '__dk_aksnipbar' }, [
+                         h('span', { key: 'l', className: '__dk_aksnip_l' }, '一键复制配置：'),
+                         h('button', { key: 'env', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(p, k, 'env') }, '.env'),
+                         h('button', { key: 'curl', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(p, k, 'curl') }, 'curl'),
+                         h('button', { key: 'py', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(p, k, 'python') }, 'Python'),
+                       ])
+                       : null,
+                   ])
+                 }))
+                 : h('div', { key: 'ek', className: '__dk_hint', style: { padding: '4px 2px' } }, '该平台暂无 API Key，点右上角编辑添加。'),
+             ]),
+           ])
+         }))
+         : h('div', { key: 'empty', className: '__dk_empty' }, [
+           h('div', { key: 't', className: '__dk_emptytitle' }, q || cat ? '没有匹配的 API 平台' : '还没有添加 API 平台'),
+           h('div', { key: 'h', className: '__dk_note' },
+             q || cat
+               ? '换个关键词或点「全部」查看所有平台。'
+               : '把大模型和生图平台的 Base URL、多条 API Key 统一收在这里，AES-256 加密存放，一键测活，还能授权 AI 直接调用。'),
+           !q && !cat
+             ? h('div', { key: 'a', className: '__dk_emptyact' }, [
+               h('button', { key: 'b', type: 'button', className: '__dk_btn p', onClick: openCreate }, '+ 新建第一个平台'),
+             ])
+             : null,
+         ]),
+
+       // 全屏专属「查看可选模型」浮层面板（Portal 到 document.body，支持标星置顶、手动补录、单模型实测与配置复制）
+       isExpanded && modelViewer ? (() => {
+         const vp = providers.find((x) => x.id === modelViewer.providerId)
+         const vk = vp && (vp.keys || []).find((x) => x.id === modelViewer.keyId)
+         if (!vp || !vk) return null
+         const favSet = new Set(Array.isArray(vk.favoriteModels) ? vk.favoriteModels : [])
+         const customSet = new Set(Array.isArray(vk.customModels) ? vk.customModels : [])
+         const pingMap = (vk.probe && vk.probe.modelPings && typeof vk.probe.modelPings === 'object') ? vk.probe.modelPings : {}
+         const models = allModelsOfKeyClient(vk)
+         const kindCounts = new Map()
+         const enriched = models.map((id) => {
+           const kind = classifyModelKindClient(id)
+           kindCounts.set(kind, (kindCounts.get(kind) || 0) + 1)
+           return { id, kind, fav: favSet.has(id), custom: customSet.has(id), ping: pingMap[id] || null }
+         })
+         const favCount = enriched.filter((m) => m.fav).length
+         const kindOrder = ['对话', '生图', '推理', '嵌入', '视频', '语音'].filter((k2) => kindCounts.has(k2))
+         const mq = modelQ.trim().toLowerCase()
+         const visibleModels = enriched.filter((m) => {
+           if (modelKind === '__fav__' && !m.fav) return false
+           if (modelKind && modelKind !== '__fav__' && m.kind !== modelKind) return false
+           if (mq && !m.id.toLowerCase().includes(mq)) return false
+           return true
+         })
+         const copyModelId = (id) => {
+           copy(id)
+           setCopiedId('m:' + id)
+           setTimeout(() => setCopiedId((cur) => (cur === ('m:' + id) ? '' : cur)), 1400)
+           say('已复制模型 ID：' + id)
+         }
+         const dialog = h('div', {
+           key: 'mviewer', className: '__dk_akm_mask',
+           role: 'dialog', 'aria-modal': 'true', 'aria-label': vp.name + ' 可选模型列表',
+           onClick: (e) => { if (e.target === e.currentTarget) setModelViewer(null) },
+         }, h('div', { className: '__dk_akm_sheet' }, [
+           h('div', { key: 'h', className: '__dk_akm_head' }, [
+             h('div', { key: 'l', className: '__dk_akm_head_l' }, [
+               h('div', { key: 't', className: '__dk_akm_title' }, vp.name + ' · 可选模型'),
+               h('div', { key: 's', className: '__dk_akm_sub' },
+                 vk.name + ' · 共 ' + (models.length || (vk.probe && vk.probe.modelCount) || 0) + ' 个模型'
+                 + (favCount ? ' · ' + favCount + ' 个常用' : '')
+                 + (vk.probe && vk.probe.quota && vk.probe.quota.label ? ' · ' + vk.probe.quota.label : '')
+                 + (vk.probe && vk.probe.checkedAt ? ' · 测活于 ' + fmtWhen(vk.probe.checkedAt) : '')),
+             ]),
+             h('div', { key: 'r', className: '__dk_akm_head_r' }, [
+               h('button', {
+                 key: 'addm', type: 'button', className: '__dk_btn',
+                 title: '手动补录接口未返回或自定义别名模型',
+                 onClick: () => setAddModelOpen((v) => !v),
+               }, [h(Ico, { key: 'i', name: 'plus', size: 13 }), ' 补录模型']),
+               h('button', {
+                 key: 'rf', type: 'button', className: '__dk_btn', disabled: !!probing[vk.id],
+                 title: '重新拉取该接口的最新模型列表与额度',
+                 onClick: () => probeOne(vp, vk),
+               }, [h(Ico, { key: 'i', name: 'zap', size: 13 }), probing[vk.id] ? ' 刷新中…' : ' 刷新列表']),
+               h('button', {
+                 key: 'x', type: 'button', className: '__dk_icobtn', title: '关闭 (Esc)', 'aria-label': '关闭模型列表',
+                 onClick: () => setModelViewer(null),
+               }, h(Ico, { name: 'x', size: 17 })),
+             ]),
+           ]),
+           h('div', { key: 't', className: '__dk_akm_tools' }, [
+             h('div', { key: 'sq', className: '__dk_qwrap' }, [
+               h('input', {
+                 key: 'i', className: '__dk_input', type: 'search', autoFocus: !addModelOpen,
+                 placeholder: '搜索模型名（如 deepseek、claude、gemini、qwen、flux、image）…',
+                 value: modelQ,
+                 onChange: (e) => setModelQ(e.target.value),
+               }),
+               modelQ ? h('button', { key: 'c', type: 'button', className: '__dk_qclear', title: '清空', 'aria-label': '清空搜索', onClick: () => setModelQ('') }, h(Ico, { name: 'x', size: 14 })) : null,
+             ]),
+             addModelOpen
+               ? h('div', { key: 'addb', className: '__dk_akm_addbar' }, [
+                 h('input', {
+                   key: 'ai', className: '__dk_input', autoFocus: true,
+                   placeholder: '输入模型 ID（如 gemini-2.5-flash-image 或自定义模型别名）后回车…',
+                   value: addModelVal,
+                   onChange: (e) => setAddModelVal(e.target.value),
+                   onKeyDown: (e) => {
+                     if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); submitCustomModel(vp, vk) }
+                   },
+                 }),
+                 h('button', { key: 'ok', type: 'button', className: '__dk_btn p', disabled: !addModelVal.trim(), onClick: () => submitCustomModel(vp, vk) }, '添加'),
+                 h('button', { key: 'no', type: 'button', className: '__dk_btn', onClick: () => { setAddModelOpen(false); setAddModelVal('') } }, '取消'),
+               ])
+               : null,
+             h('div', { key: 'bar', className: '__dk_akm_bar' }, [
+               (kindOrder.length > 1 || favCount > 0)
+                 ? h('div', { key: 'ks', className: '__dk_groupchips' }, [
+                   h('button', {
+                     key: 'all', type: 'button', className: '__dk_chip' + (!modelKind ? ' on' : ''),
+                     onClick: () => setModelKind(''),
+                   }, '全部 ' + models.length),
+                   favCount > 0
+                     ? h('button', {
+                       key: 'fav', type: 'button', className: '__dk_chip' + (modelKind === '__fav__' ? ' on' : ''),
+                       onClick: () => setModelKind(modelKind === '__fav__' ? '' : '__fav__'),
+                     }, [h(Ico, { key: 'i', name: 'star', size: 11 }), ' 常用 ' + favCount])
+                     : null,
+                   ...kindOrder.map((kd) => h('button', {
+                     key: kd, type: 'button', className: '__dk_chip' + (modelKind === kd ? ' on' : ''),
+                     onClick: () => setModelKind(modelKind === kd ? '' : kd),
+                   }, kd + ' ' + kindCounts.get(kd))),
+                 ])
+                 : h('span', { key: 'ks' }),
+               models.length
+                 ? h('span', { key: 'st', className: '__dk_akm_stat' },
+                   (visibleModels.length === models.length ? ('共 ' + models.length + ' 个') : ('命中 ' + visibleModels.length + ' / ' + models.length + ' 个'))
+                   + ' · 点模型名复制 ID · 实测发 1 token 验渠')
+                 : null,
+             ]),
+           ]),
+           h('div', { key: 'b', className: '__dk_akm_body' }, models.length
+             ? (visibleModels.length
+               ? h('div', { className: '__dk_akm_grid' }, visibleModels.map((m) => {
+                 const isCopied = copiedId === ('m:' + m.id)
+                 const pingKey = vk.id + ':' + m.id
+                 const isPinging = !!pingingModel[pingKey]
+                 const canPing = m.kind !== '生图' && m.kind !== '视频'
+                 const mSnipOpen = snipTarget === ('m:' + m.id)
+                 return h('div', {
+                   key: m.id,
+                   className: '__dk_akm_row' + (m.fav ? ' __dk_akm_row--star' : '') + (isCopied ? ' __dk_akm_row--copied' : ''),
+                 }, [
+                   h('div', { key: 'tp', className: '__dk_akm_top' }, [
+                     h('button', {
+                       key: 'main', type: 'button', className: '__dk_akm_main',
+                       title: '点击复制模型 ID：' + m.id,
+                       onClick: () => copyModelId(m.id),
+                     }, [
+                       h('span', { key: 'k', className: '__dk_akm_kind' + (m.kind === '生图' ? ' __dk_akm_kind--img' : '') }, m.kind),
+                       m.custom ? h('span', { key: 'cu', className: '__dk_akm_kind __dk_akm_kind--custom' }, '补录') : null,
+                       h('span', { key: 'id', className: '__dk_akm_id' }, mq ? highlight(m.id, mq) : m.id),
+                     ]),
+                     h('div', { key: 'acts', className: '__dk_akm_acts' }, [
+                       h('button', {
+                         key: 'st', type: 'button',
+                         className: '__dk_akm_ico' + (m.fav ? ' __dk_akm_ico--star' : ''),
+                         title: m.fav ? '取消常用标星' : '标星为常用模型（置顶并优先推荐给 AI）',
+                         'aria-label': m.fav ? '取消标星' : '标星常用模型',
+                         onClick: () => toggleFavModel(vp, vk, m.id),
+                       }, h(Ico, { name: 'star', size: 14 })),
+                       canPing
+                         ? h('button', {
+                           key: 'pg', type: 'button', className: '__dk_akm_pingbtn', disabled: isPinging,
+                           title: '手动发送 1 token 最小请求验证该模型渠道是否真正可用',
+                           onClick: () => doPingModel(vp, vk, m.id),
+                         }, isPinging ? '测中…' : '实测')
+                         : null,
+                       h('button', {
+                         key: 'sn', type: 'button', className: '__dk_akm_ico' + (mSnipOpen ? ' __dk_akm_ico--ok' : ''),
+                         title: '复制带此模型的配置片段（.env / curl / Python）', 'aria-label': '复制此模型配置',
+                         onClick: () => setSnipTarget(mSnipOpen ? '' : ('m:' + m.id)),
+                       }, h(Ico, { name: 'terminal', size: 13 })),
+                       h('button', {
+                         key: 'cp', type: 'button', className: '__dk_akm_ico' + (isCopied ? ' __dk_akm_ico--ok' : ''),
+                         title: '复制模型 ID', 'aria-label': '复制模型 ID',
+                         onClick: () => copyModelId(m.id),
+                       }, h(Ico, { name: isCopied ? 'check' : 'copy', size: 13 })),
+                       m.custom
+                         ? h('button', {
+                           key: 'rm', type: 'button', className: '__dk_akm_ico',
+                           title: '移除手动补录的模型', 'aria-label': '移除自定义模型',
+                           onClick: () => removeCustomModel(vp, vk, m.id),
+                         }, h(Ico, { name: 'x', size: 13 }))
+                         : null,
+                     ]),
+                   ]),
+                   m.ping
+                     ? h('div', { key: 'pm', className: '__dk_akm_meta' }, [
+                       h('span', { key: 's', className: m.ping.ok ? '__dk_akm_ping--ok' : '__dk_akm_ping--fail' }, m.ping.message),
+                       m.ping.checkedAt ? h('span', { key: 't' }, fmtWhen(m.ping.checkedAt)) : null,
+                     ])
+                     : null,
+                   mSnipOpen
+                     ? h('div', { key: 'msb', className: '__dk_aksnipbar' }, [
+                       h('span', { key: 'l', className: '__dk_aksnip_l' }, '复制配置：'),
+                       h('button', { key: 'env', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(vp, vk, 'env', m.id) }, '.env'),
+                       h('button', { key: 'curl', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(vp, vk, 'curl', m.id) }, 'curl'),
+                       h('button', { key: 'py', type: 'button', className: '__dk_aksnip_btn', onClick: () => copyConfigSnippet(vp, vk, 'python', m.id) }, 'Python'),
+                     ])
+                     : null,
+                 ])
+               }))
+               : h('div', { className: '__dk_empty' }, '没有匹配「' + modelQ.trim() + '」的模型。'))
+             : h('div', { className: '__dk_empty' }, [
+               h('div', { key: 't', className: '__dk_emptytitle' }, '暂未缓存模型名称列表'),
+               h('div', { key: 'h', className: '__dk_note' }, '点一下重新测活拉取接口模型，或点右上角「补录模型」手动添加。'),
+               h('div', { key: 'a', className: '__dk_emptyact' }, [
+                 h('button', {
+                   key: 'r', type: 'button', className: '__dk_btn p', disabled: !!probing[vk.id],
+                   onClick: () => probeOne(vp, vk),
+                 }, probing[vk.id] ? '正在测活拉取…' : '立即测活拉取模型'),
+               ]),
+             ])),
+         ]))
+         if (ReactDOM && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body) {
+           return ReactDOM.createPortal(dialog, document.body)
+         }
+         return dialog
+       })() : null,
+     ])
+   }
    // ---------------------------------------------------------------- 主体
    const TITLES = { home: '随手台', links: '网页', reminders: '提醒', notes: '便签 / 合集', vault: '保险库', settings: '设置' }
 
@@ -6030,7 +7677,7 @@ window.__ModuleLoader__.load({
        type: 'button',
        className: '__dk_hbtn' + (due ? ' __dk_hbtn--due' : ''),
        'aria-label': '随手台',
-       title: '随手台' + (due ? '（' + due + ' 项待办）' : '') + ' · 点击打开，右键直达跑图工作台',
+       title: '随手台' + (due ? '（' + due + ' 项待办）' : '') + ' · 点击打开，右键直达工作台',
        onClick: () => requestOpen(),
        onContextMenu: (e) => { e.preventDefault(); requestOpenPrompts() },
      }, [
@@ -6084,6 +7731,7 @@ window.__ModuleLoader__.load({
      const panelEl = useRef(null)
      const [page, setPage] = useState('home')
      const [mode, setMode] = useState('daily')
+     const [workTab, setWorkTab] = useState('prompts')
      const [dir, setDir] = useState('left')
      const [seq, setSeq] = useState(0)
      const [state, setState] = useState(null)
@@ -6128,8 +7776,11 @@ window.__ModuleLoader__.load({
      useEffect(() => {
        const onOpen = (e) => {
          if (e && e.defaultPrevented) return
-         const wantPrompts = !!(e && e.detail && e.detail.mode === 'prompts')
-         setOpen(true); load(); setMode(wantPrompts ? 'prompts' : 'daily'); setPage('home'); setFocus(null); setSeq((s) => s + 1)
+         const detail = (e && e.detail) || {}
+         const wantWork = detail.mode === 'prompts' || detail.mode === 'work'
+         setOpen(true); load(); setMode(wantWork ? 'work' : 'daily')
+         if (detail.tab === 'apikeys' || detail.tab === 'prompts') setWorkTab(detail.tab)
+         setPage('home'); setFocus(null); setSeq((s) => s + 1)
        }
        window.addEventListener(OPEN_EVENT, onOpen)
        return () => window.removeEventListener(OPEN_EVENT, onOpen)
@@ -6221,8 +7872,16 @@ window.__ModuleLoader__.load({
     }, [intake, saveMetas, showReply])
      const go = useCallback((next, opts) => {
        if (next === 'prompts') {
-         setMode('prompts')
+         setMode('work')
+         setWorkTab('prompts')
          setFocus(opts || { focusSearch: true, at: Date.now() })
+         setSeq((s) => s + 1)
+         return
+       }
+       if (next === 'apikeys') {
+         setMode('work')
+         setWorkTab('apikeys')
+         setFocus(opts || { at: Date.now() })
          setSeq((s) => s + 1)
          return
        }
@@ -6434,9 +8093,14 @@ window.__ModuleLoader__.load({
      const showFab = floatEnabled(state, sidebar.ready)
      const goTo = go
      const lv = LEVELS[page] || LEVELS.home
+     const isWork = mode === 'work' || mode === 'prompts'
      const body = (() => {
        const notify = showReply
-       if (mode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
+       if (isWork) {
+         return workTab === 'apikeys'
+           ? [h(ApiKeysPage, { key: 'ak', state, run, notify, focus })]
+           : [h(PromptsPage, { key: 'pr', state, run, notify, focus })]
+       }
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => setSeed('') }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
        if (page === 'notes') return [h(NotesPage, { key: 'n', state, run, notify, onGo: goTo, focus })]
@@ -6478,32 +8142,47 @@ window.__ModuleLoader__.load({
            h('div', { key: 'h', className: '__dk_head' }, [
              h('div', { key: 't', className: '__dk_titlewrap' }, [
                h('div', { key: 'tt', className: '__dk_title' }, [
-                 mode === 'prompts' ? '跑图工作台' : (TITLES[page] || '随手台'),
-                 mode === 'prompts'
-                   ? h('span', { key: 'l', className: '__dk_lvl' }, '工作模式')
+                 isWork ? '工作台' : (TITLES[page] || '随手台'),
+                 isWork
+                   ? h('span', { key: 'l', className: '__dk_lvl' }, workTab === 'apikeys' ? 'API 密钥' : '跑图')
                    : h('span', { key: 'l', className: '__dk_lvl', style: { color: lv.color }, title: lv.code + ' · ' + lv.name + ':' + (lv.hint || '') }, [
                      h('i', { key: 'i' }), lv.name,
                    ]),
                ]),
                // 标题下面一条轻量状态:日期 + 待办,不用切到首页也知道今天有没有事
                h('div', { key: 'st', className: '__dk_subtitle' },
-                 mode === 'prompts'
-                   ? ((state.prompts || []).length + ' 条跑图提示词预设')
+                 isWork
+                   ? (workTab === 'apikeys'
+                     ? (((state.apiKeyStats && state.apiKeyStats.providers) || 0) + ' 个平台 · ' + ((state.apiKeyStats && state.apiKeyStats.keys) || 0) + ' 条密钥')
+                     : ((state.prompts || []).length + ' 条跑图提示词预设'))
                    : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 今日无待办'))),
              ]),
              h('div', { key: 'act', className: '__dk_headact' }, [
                h('button', {
-                 key: 'pr', className: '__dk_icobtn' + (mode === 'prompts' ? ' on' : ''),
-                 title: mode === 'prompts' ? '切回日常模式' : '切到跑图提示词工作模式',
-                 onClick: () => setMode((m) => (m === 'prompts' ? 'daily' : 'prompts')),
+                 key: 'pr', className: '__dk_icobtn' + (isWork ? ' on' : ''),
+                 title: isWork ? '切回日常模式' : '切到工作台（跑图与 API 密钥）',
+                 onClick: () => setMode((m) => ((m === 'work' || m === 'prompts') ? 'daily' : 'work')),
                }, h(Ico, { name: 'sparkles', size: 16 })),
                h('button', {
-                 key: 's', className: '__dk_icobtn' + (mode === 'daily' && page === 'settings' ? ' on' : ''), title: '设置',
+                 key: 's', className: '__dk_icobtn' + (!isWork && page === 'settings' ? ' on' : ''), title: '设置',
                  onClick: () => go('settings'),
                }, h(Ico, { name: 'gear', size: 16 })),
                h('button', { key: 'x', className: '__dk_icobtn', title: '关闭 (Esc)', onClick: () => setOpen(false) }, h(Ico, { name: 'x', size: 17 })),
              ]),
-           ]),            h('div', {
+           ]),
+           isWork ? h('div', { key: 'wb', className: '__dk_workbar', role: 'tablist', 'aria-label': '工作台子分类' }, [
+             h('button', {
+               key: 'p', type: 'button', role: 'tab', 'aria-selected': workTab === 'prompts',
+               className: '__dk_chip' + (workTab === 'prompts' ? ' on' : ''),
+               onClick: () => setWorkTab('prompts'),
+             }, '跑图'),
+             h('button', {
+               key: 'a', type: 'button', role: 'tab', 'aria-selected': workTab === 'apikeys',
+               className: '__dk_chip' + (workTab === 'apikeys' ? ' on' : ''),
+               onClick: () => setWorkTab('apikeys'),
+             }, 'API 密钥'),
+           ]) : null,
+           h('div', {
              key: 'body', className: '__dk_body', onPointerDown, onPointerUp,
              // 截完图直接 Ctrl+V:不用先切到便签页,也不用手动点上传
              onPaste: (e) => {
@@ -6577,19 +8256,30 @@ window.__ModuleLoader__.load({
    }
 
    const LS_MODE = 'desk-kit.mode'
+   const LS_WORK_TAB = 'desk-kit.workTab'
    const PROMPT_EVENT = 'desk-kit:prompts'
    function readSavedMode() {
-     try { return window.localStorage.getItem(LS_MODE) === 'prompts' ? 'prompts' : 'daily' } catch { return 'daily' }
+     try {
+       const v = window.localStorage.getItem(LS_MODE)
+       return (v === 'work' || v === 'prompts') ? 'work' : 'daily'
+     } catch { return 'daily' }
    }
    function writeSavedMode(mode) {
-     try { window.localStorage.setItem(LS_MODE, mode === 'prompts' ? 'prompts' : 'daily') } catch { /* 隐私模式忽略 */ }
+     try { window.localStorage.setItem(LS_MODE, (mode === 'work' || mode === 'prompts') ? 'work' : 'daily') } catch { /* 隐私模式忽略 */ }
+   }
+   function readSavedWorkTab() {
+     try { return window.localStorage.getItem(LS_WORK_TAB) === 'apikeys' ? 'apikeys' : 'prompts' } catch { return 'prompts' }
+   }
+   function writeSavedWorkTab(tab) {
+     try { window.localStorage.setItem(LS_WORK_TAB, tab === 'apikeys' ? 'apikeys' : 'prompts') } catch { /* 隐私模式忽略 */ }
    }
 
-   function SidebarPage({ visible, bridge }) {
+   function SidebarPage({ visible, bridge, desktopExpanded, onToggleExpand }) {
      // 先用上次的快照画一帧,再在后台对一次;失败也不会退回空白
      const [state, setState] = useState(() => readSnapCache())
      const [err, setErr] = useState('')
-     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'prompts'
+     const [mode, setMode] = useState(() => readSavedMode()) // 'daily' | 'work'
+     const [workTab, setWorkTab] = useState(() => readSavedWorkTab()) // 'prompts' | 'apikeys'
      const [page, setPage] = useState('home')
      const [seq, setSeq] = useState(0)
      const [focus, setFocus] = useState(null)
@@ -6600,10 +8290,14 @@ window.__ModuleLoader__.load({
      const timerOut = useRef(null)
      const capToken = useRef('')
 
-     const switchMode = useCallback((nextMode, nextFocus) => {
-       const m = nextMode === 'prompts' ? 'prompts' : 'daily'
+     const switchMode = useCallback((nextMode, nextFocus, nextWorkTab) => {
+       const m = (nextMode === 'work' || nextMode === 'prompts') ? 'work' : 'daily'
        setMode(m)
        writeSavedMode(m)
+       if (nextWorkTab === 'apikeys' || nextWorkTab === 'prompts') {
+         setWorkTab(nextWorkTab)
+         writeSavedWorkTab(nextWorkTab)
+       }
        if (nextFocus !== undefined) setFocus(nextFocus)
        setSeq((s) => s + 1)
        try {
@@ -6611,6 +8305,16 @@ window.__ModuleLoader__.load({
            window.__DK_DESKTOP__.setMode(m)
          }
        } catch { /* 非桌面壳忽略 */ }
+     }, [])
+
+     const switchWorkTab = useCallback((nextTab, nextFocus) => {
+       const t = nextTab === 'apikeys' ? 'apikeys' : 'prompts'
+       setMode('work')
+       writeSavedMode('work')
+       setWorkTab(t)
+       writeSavedWorkTab(t)
+       if (nextFocus !== undefined) setFocus(nextFocus)
+       setSeq((s) => s + 1)
      }, [])
 
      const load = useCallback(async () => {
@@ -6656,7 +8360,11 @@ window.__ModuleLoader__.load({
 
      const go = useCallback((next, opts) => {
        if (next === 'prompts') {
-         switchMode('prompts', opts || { focusSearch: true, at: Date.now() })
+         switchMode('work', opts || { focusSearch: true, at: Date.now() }, 'prompts')
+         return
+       }
+       if (next === 'apikeys') {
+         switchMode('work', opts || { at: Date.now() }, 'apikeys')
          return
        }
        setMode('daily')
@@ -6671,7 +8379,7 @@ window.__ModuleLoader__.load({
        } catch { /* 非桌面壳忽略 */ }
      }, [switchMode])
 
-     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进跑图工作台并聚焦搜索框
+     // 桌面热调出(Ctrl+Alt+P / 悬浮球中键 / 菜单):直接切进工作台并落到指定子栏
      useEffect(() => {
        const onPrompts = (e) => {
          const d = (e && e.detail) || {}
@@ -6679,7 +8387,8 @@ window.__ModuleLoader__.load({
            switchMode('daily', null)
            return
          }
-         switchMode('prompts', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', at: Date.now() })
+         const targetTab = d.tab === 'apikeys' ? 'apikeys' : (d.tab === 'prompts' ? 'prompts' : (d.mode === 'prompts' ? 'prompts' : undefined))
+         switchMode('work', { focusSearch: true, query: d.query || '', promptId: d.promptId || '', providerId: d.providerId || '', at: Date.now() }, targetTab)
        }
        window.addEventListener(PROMPT_EVENT, onPrompts)
        return () => window.removeEventListener(PROMPT_EVENT, onPrompts)
@@ -6774,8 +8483,9 @@ window.__ModuleLoader__.load({
      }, [intake, run, showReply])
 
      return h(SidebarView, {
-       state, mode, onMode: switchMode, page, seq, reply, err, run, bridge, onRetry: load,
+       state, mode, workTab, onMode: switchMode, onWorkTab: switchWorkTab, page, seq, reply, err, run, bridge, onRetry: load,
        focus, onGo: go, onCaptureDone, onCaptureFail, onLink, onPromptCopied,
+       expanded: desktopExpanded, onToggleExpand,
        onIntake: intake, onIntakePaste: intakePaste,
        notify: showReply,
        onClearReply: () => showReply(''),
@@ -6785,15 +8495,42 @@ window.__ModuleLoader__.load({
    }
 
    /** 侧栏页面的纯展示部分:状态由 SidebarPage 喂进来(这样能脱离浏览器直接测)。 */
-   function SidebarView({ state, mode, onMode, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste }) {
+   function SidebarView({ state, mode, workTab, onMode, onWorkTab, page, seq, reply, err, run, onGo, onCaptureDone, onCaptureFail, onLink, onPromptCopied, onClearReply, notify, seed, onSeedUsed, bridge, onRetry, focus, onIntake, onIntakePaste, expanded, onToggleExpand }) {
      const sidebar = useSidebarBridge(bridge)
      const goTo = onGo
-     const activeMode = mode === 'prompts' ? 'prompts' : 'daily'
+     const activeMode = (mode === 'work' || mode === 'prompts') ? 'work' : 'daily'
+     const activeWorkTab = workTab === 'apikeys' ? 'apikeys' : 'prompts'
+     const rootRef = useRef(null)
      const navRef = useRef(null)
      const [tabPill, setTabPill] = useState(null)
+     const [wideByWidth, setWideByWidth] = useState(false)
+     const isExpanded = expanded === true || (expanded === undefined && wideByWidth)
 
      useEffect(() => {
-       if (activeMode !== 'daily') return undefined
+       const el = rootRef.current
+       if (!el) return undefined
+       const check = () => {
+         try {
+           const w = el.clientWidth || (typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0)
+           if (w > 0) setWideByWidth(w >= 720)
+         } catch {}
+       }
+       check()
+       if (typeof ResizeObserver === 'function') {
+         try {
+           const ro = new ResizeObserver(check)
+           ro.observe(el)
+           return () => ro.disconnect()
+         } catch {}
+       }
+       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+         window.addEventListener('resize', check)
+         return () => window.removeEventListener('resize', check)
+       }
+       return undefined
+     }, [!!state])
+
+     useEffect(() => {
        const measure = () => {
          const nav = navRef.current
          if (!nav || typeof nav.querySelector !== 'function') return
@@ -6804,7 +8541,12 @@ window.__ModuleLoader__.load({
          if (w > 0) setTabPill((cur) => (cur && cur.x === x && cur.w === w ? cur : { x, w }))
        }
        measure()
+       let rafId = 0
+       if (typeof requestAnimationFrame === 'function') {
+         rafId = requestAnimationFrame(measure)
+       }
        const cleanups = []
+       if (rafId && typeof cancelAnimationFrame === 'function') cleanups.push(() => cancelAnimationFrame(rafId))
        if (typeof ResizeObserver === 'function' && navRef.current) {
          try {
            const ro = new ResizeObserver(measure)
@@ -6817,10 +8559,10 @@ window.__ModuleLoader__.load({
          cleanups.push(() => window.removeEventListener('resize', measure))
        }
        return () => { for (const fn of cleanups) fn() }
-     }, [page, activeMode, !!state])
+     }, [page, activeMode, activeWorkTab, isExpanded, !!state])
 
      if (!state) {
-       return h('div', { className: '__dk_sp' }, [
+       return h('div', { ref: rootRef, className: '__dk_sp' + (isExpanded ? ' __dk_sp--wide' : '') }, [
          h('div', { key: 'b', className: '__dk_spbody' }, err ? h(ErrorBar, { text: err, onRetry }) : h(LoadingSkeleton)),
        ])
      }
@@ -6828,9 +8570,13 @@ window.__ModuleLoader__.load({
      const due = dueCount(state)
      const promptTotal = (state.prompts || []).length
      const promptCatCount = (state.promptCategories && state.promptCategories.categories ? state.promptCategories.categories.length : 0)
+     const apiStats = state.apiKeyStats || { providers: (state.apiProviders || []).length, keys: 0 }
      const alerts = (state.alerts || []).filter(() => !(state.settings && state.settings.muted))
      const body = (() => {
-       if (activeMode === 'prompts') return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
+       if (activeMode === 'work') {
+         if (activeWorkTab === 'apikeys') return [h(ApiKeysPage, { key: 'ak', state, run, notify, focus, expanded: isExpanded, onToggleExpand })]
+         return [h(PromptsPage, { key: 'pr', state, run, notify, focus, onCopied: onPromptCopied })]
+       }
        // notify 由 SidebarPage 注入(这里没有自己的 showReply)
        if (page === 'home') return [h(CaptureBar, { key: 'cap', run, onDone: onCaptureDone, onFail: onCaptureFail, notify, seed, onSeedUsed: () => onSeedUsed() }), h(Home, { key: 'home', state, run, onLink, onGo: goTo, notify })]
        if (page === 'reminders') return [h(RemindersPage, { key: 'r', state, run, notify, focus })]
@@ -6839,23 +8585,41 @@ window.__ModuleLoader__.load({
        if (page === 'vault') return [h(VaultPage, { key: 'v', state, run, notify, focus })]
        return [h(Settings, { key: 's', state, run, sidebarReady: sidebar.ready })]
      })()
-     // 顶部横排:首页放第一格(浮标里的底部导航是另一套顺序,各用各的)
-     const tabs = SIDEBAR_ORDER.map((id) => h('button', {
-       key: id,
-       className: '__dk_stab' + (page === id ? ' on' : ''),
-       title: PANEL_LABELS[id],
-       onClick: () => onGo(id),
-     }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
+     // 顶部横排:日常 6 栏 / 工作 2 栏(跑图 | API 密钥)复用同一套弹性滑动指示器
+     const tabs = activeMode === 'work'
+       ? [
+         h('button', {
+           key: 'prompts', type: 'button',
+           className: '__dk_stab' + (activeWorkTab === 'prompts' ? ' on' : ''),
+           title: '跑图提示词预设工作台',
+           onClick: () => (onWorkTab ? onWorkTab('prompts') : onGo && onGo('prompts')),
+         }, [h(Ico, { key: 'i', name: 'sparkles', size: 15 }), h('span', { key: 'l' }, '跑图')]),
+         h('button', {
+           key: 'apikeys', type: 'button',
+           className: '__dk_stab' + (activeWorkTab === 'apikeys' ? ' on' : ''),
+           title: '多平台 Base URL 与 API Key 统一管理',
+           onClick: () => (onWorkTab ? onWorkTab('apikeys') : onGo && onGo('apikeys')),
+         }, [h(Ico, { key: 'i', name: 'key', size: 15 }), h('span', { key: 'l' }, 'API 密钥')]),
+       ]
+       : SIDEBAR_ORDER.map((id) => h('button', {
+         key: id,
+         className: '__dk_stab' + (page === id ? ' on' : ''),
+         title: PANEL_LABELS[id],
+         onClick: () => onGo(id),
+       }, [h(Ico, { key: 'i', name: PANEL_ICONS[id], size: 16 }), h('span', { key: 'l' }, PANEL_LABELS[id])]))
 
-     return h('div', { className: '__dk_sp' }, [
+     const subtitle = activeMode === 'work'
+       ? (activeWorkTab === 'apikeys'
+         ? (apiStats.providers ? apiStats.providers + ' 个平台 · ' + apiStats.keys + ' 条密钥' + (apiStats.active ? ' · ' + apiStats.active + ' 活跃' : '') : '统一管理大模型与生图 Base URL 及 API Key')
+         : (promptTotal ? promptTotal + ' 条跑图预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建'))
+       : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))
+
+     return h('div', { ref: rootRef, className: '__dk_sp' + (isExpanded ? ' __dk_sp--wide' : '') }, [
        h('div', { key: 'chrome', className: '__dk_spchrome' }, [
          h('div', { key: 'head', className: '__dk_sphead' }, [
            h('div', { key: 'tl', className: '__dk_sphead_l' }, [
-             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'prompts' ? '跑图工作台' : '随手台'),
-             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'prompts' ? '桌面热键 Ctrl+Alt+P 直达此处;空白处 Ctrl+V 直接粘贴新建' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' },
-               activeMode === 'prompts'
-                 ? (promptTotal ? promptTotal + ' 条预设 · ' + promptCatCount + ' 个分类' : '空白处 Ctrl+V 即可直接粘贴新建')
-                 : (fmtDay(state.today) + (due ? ' · ' + due + ' 项待办' : ' · 暂无待办'))),
+             h('div', { key: 't', className: '__dk_sptitle' }, activeMode === 'work' ? '工作台' : '随手台'),
+             h('div', { key: 'v', className: '__dk_note', title: activeMode === 'work' ? '桌面热键 Ctrl+Alt+P 直达工作台' : 'Ctrl/Cmd+Shift+K 也能直接跳到这里' }, subtitle),
            ]),
            h('div', { key: 'md', className: '__dk_modebar', 'data-mode': activeMode, role: 'tablist', 'aria-label': '工作模式切换' }, [
              h('span', { key: 'pill', className: '__dk_modepill', 'aria-hidden': 'true' }),
@@ -6865,24 +8629,22 @@ window.__ModuleLoader__.load({
                onClick: () => (onMode ? onMode('daily', null) : onGo && onGo('home')),
              }, '日常'),
              h('button', {
-               key: 'p', type: 'button', role: 'tab', 'aria-selected': activeMode === 'prompts',
-               className: '__dk_modebtn' + (activeMode === 'prompts' ? ' on' : ''),
-               title: '切换到跑图提示词工作模式 (Ctrl+Alt+P)',
-               onClick: () => (onMode ? onMode('prompts', { focusSearch: true, at: Date.now() }) : onGo && onGo('prompts')),
-             }, '跑图'),
+               key: 'w', type: 'button', role: 'tab', 'aria-selected': activeMode === 'work',
+               className: '__dk_modebtn' + (activeMode === 'work' ? ' on' : ''),
+               title: '切换到工作台：跑图提示词与 API 密钥管理 (Ctrl+Alt+P)',
+               onClick: () => (onMode ? onMode('work', { at: Date.now() }) : onGo && onGo('prompts')),
+             }, '工作'),
            ]),
          ]),
-         activeMode === 'daily'
-           ? h('div', { key: 'nav', ref: navRef, className: '__dk_spnav', 'data-pill': tabPill ? '1' : '0' }, [
-             h('span', {
-               key: 'tp',
-               className: '__dk_tabpill' + (tabPill ? ' __dk_tabpill--ready' : ''),
-               'aria-hidden': 'true',
-               style: tabPill ? { width: tabPill.w + 'px', transform: 'translate3d(' + tabPill.x + 'px,0,0)' } : undefined,
-             }),
-             ...tabs,
-           ])
-           : null,
+         h('div', { key: 'nav', ref: navRef, className: '__dk_spnav', 'data-pill': tabPill ? '1' : '0' }, [
+           h('span', {
+             key: 'tp',
+             className: '__dk_tabpill' + (tabPill ? ' __dk_tabpill--ready' : ''),
+             'aria-hidden': 'true',
+             style: tabPill ? { width: tabPill.w + 'px', transform: 'translate3d(' + tabPill.x + 'px,0,0)' } : undefined,
+           }),
+           ...tabs,
+         ]),
        ]),
        h('div', {
          key: 'body', className: '__dk_spbody',
@@ -6904,7 +8666,7 @@ window.__ModuleLoader__.load({
          h(AlertInline, { key: 'alerts', alerts, run, notify }),
          h(ReplyBar, { key: 'reply', reply, run, onClear: onClearReply, onSay: notify || null, onGo: goTo }),
          err ? h(ErrorBar, { key: 'err', text: err, onRetry }) : null,
-         h('div', { key: 'page-' + page + '-' + seq, className: '__dk_page' }, h(SafePage, null, body)),
+         h('div', { key: 'view-' + activeMode + '-' + (activeMode === 'work' ? activeWorkTab : page), className: '__dk_page' }, h(SafePage, null, body)),
        ]),
      ])
    }
@@ -7288,7 +9050,7 @@ window.__ModuleLoader__.load({
    exports.apply = apply
    exports.inject = inject
    exports.__test = {
-     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
+     Root, TabBar, Home, RemindersPage, NotesPage, VaultPage, PromptsPage, ApiKeysPage, parseBulkApiInputClient, parseMultiProviderBulkClient, buildConfigSnippetClient, classifyModelKindClient, Settings, ModelPicker, CraftSelect, InlineConfirmBtn, LoadingSkeleton, isImeComposing, SafePage, CaptureBar, captureToast, previewCaptureKind, HeaderButton, BlankHeaderButton,
      extractPromptVarsClient, renderPromptClient, inferPromptTitleClient, PROMPT_EVENT,
      Ico, PATHS, weekText, fmtClock, reminderMeta, CSS, ReplyBar, LEAD_PRESETS, ReminderForm, CYCLE, todayISO, alertHead,
      checkinLinks,

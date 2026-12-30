@@ -67,13 +67,17 @@ export const maintenance = {
       if (f.kind === 'secret') return false
       return !set || !set.some((x) => x.id === f.ownerId)
     })
+    const apiRaw = this.apikeysRaw()
+    const apiKeysCount = (apiRaw.providers || []).reduce((n, p) => n + ((p && Array.isArray(p.keys)) ? p.keys.length : 0), 0)
+    const apikeysBytes = sizeOf(this.apikeysFile)
     return {
       bytes: {
         data: sizeOf(this.dataFile),
         vault: sizeOf(this.vaultFile),
+        apikeys: apikeysBytes,
         key: sizeOf(this.keyFile),
         blobs: blobBytes,
-        total: sizeOf(this.dataFile) + sizeOf(this.vaultFile) + sizeOf(this.keyFile) + blobBytes,
+        total: sizeOf(this.dataFile) + sizeOf(this.vaultFile) + apikeysBytes + sizeOf(this.keyFile) + blobBytes,
       },
       counts: {
         notes: this.data.notes.length,
@@ -84,6 +88,8 @@ export const maintenance = {
         linksTrashed: this.data.links.filter((l) => (l.deletedAt || 0) > 0).length,
         prompts: (this.data.prompts || []).length,
         promptsTrashed: (this.data.prompts || []).filter((p) => (p.deletedAt || 0) > 0).length,
+        apiProviders: (apiRaw.providers || []).length,
+        apiKeys: apiKeysCount,
         secrets: this.vaultRaw().entries.length,
         files: (this.data.files || []).length,
         blobFiles: blobCount,

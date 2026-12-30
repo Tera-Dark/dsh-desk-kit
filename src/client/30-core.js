@@ -668,7 +668,30 @@
        if ((p.tags || []).some((t) => searchMatch(t, variants))) where.push('标签')
        if (where.length) add('prompt', p.id, p.title, where.join('/'), { updatedAt: p.updatedAt || p.createdAt, snippet: p.summary || p.prompt.slice(0, 72) })
      }
-     const order = { prompt: 0, note: 1, secret: 2, reminder: 3, link: 4, file: 5 }
+     for (const ap of state.apiProviders || []) {
+       const where = []
+       if (searchMatch(ap.name, variants)) where.push('平台')
+       if (searchMatch(ap.note, variants)) where.push('备注')
+       if ((ap.endpoints || []).some((e) => searchMatch(e.baseUrl, variants) || searchMatch(e.label, variants) || searchMatch(e.protocol, variants))) where.push('Base URL')
+       if ((ap.keys || []).some((k) => searchMatch(k.name, variants) || searchMatch(k.category, variants) || searchMatch(k.note, variants))) where.push('密钥')
+       const hitModels = []
+       for (const k of ap.keys || []) {
+         const allM = [...(k.favoriteModels || []), ...(k.customModels || []), ...((k.probe && Array.isArray(k.probe.models)) ? k.probe.models : [])]
+         for (const m of allM) {
+           if (searchMatch(m, variants) && !hitModels.includes(m)) hitModels.push(m)
+           if (hitModels.length >= 4) break
+         }
+       }
+       if (hitModels.length) where.push('模型')
+       if (where.length) {
+         const baseSnip = ap.endpoints && ap.endpoints[0] ? ap.endpoints[0].baseUrl : ''
+         add('apikey', ap.id, ap.name, where.join('/'), {
+           updatedAt: ap.updatedAt || ap.createdAt,
+           snippet: hitModels.length ? ('模型: ' + hitModels.join(', ')) : baseSnip,
+         })
+       }
+     }
+     const order = { apikey: 0, prompt: 1, note: 2, secret: 3, reminder: 4, link: 5, file: 6 }
      hits.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (b.updatedAt || 0) - (a.updatedAt || 0))
      return { query: String(query || '').trim(), variants, hits, total: hits.length }
    }

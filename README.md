@@ -1,7 +1,7 @@
 # dsh-desk-kit · 随手台
 
-给 DSH 的一个插件:把**定时提醒、随手便签、网页收藏、加密保险库**放在一个手机式的面板里,
-另带 **27 个 Agent 工具**,让模型能自己把话记进你的随手台。
+给 DSH 的一个插件:把**定时提醒、随手便签、网页收藏、加密保险库**与**工作台（跑图提示词 + 多平台 API 密钥管理）**放在一个轻奢面板里,
+另带 **30 个 Agent 工具**,让模型能自己记事、也能按用途安全读取已授权的生图/大模型 API 密钥。
 
 数据只落在本机 `~/.dsh/desk-kit/`(可用 `DSH_HOME` 改根目录)。默认不发网络请求;只有你打开「网页用网站图标」、配置分类模型,或主动粘贴网页图片时,才会访问对应站点。
 
@@ -22,8 +22,8 @@ dsh plugin --profile desktop add github:Tera-Dark/dsh-desk-kit
 |---|---|
 | **左侧主导航栏「随手台」** | DSH 0.4.0+ 独立全屏工作页（`sidebar.panellist` + `main`），柔灰衬底 + 圆角悬浮实色画布 |
 | **原生右侧栏「随手台」标签页** | 聊天时在右侧与会话并排打开（DSH 0.4.0 原生 `sidebarRightTabs`，旧版自动兼容 `dsh-better-sidebar`） |
-| **桌面悬浮球（独立置顶）** | 轻奢黑白透明磨砂玻璃悬浮球，两阶段秒开、拖哪停哪、双层滞回判定区；`Ctrl+Alt+K` 唤日常、`Ctrl+Alt+P` 或中键直达 **AI 跑图提示词工作台** |
-| 会话顶栏图标 | 正聊着天,顺手记一句（右键直达跑图工作台） |
+| **桌面悬浮球（独立置顶）** | 轻奢黑白透明磨砂玻璃悬浮球，两阶段秒开、拖哪停哪、双层滞回判定区；`Ctrl+Alt+K` 唤日常、`Ctrl+Alt+P` 或中键直达 **工作台（跑图 / API 密钥）** |
+| 会话顶栏图标 | 正聊着天,顺手记一句（右键直达工作台） |
 | `Ctrl/Cmd + Shift + K` | 手已经在键盘上 |
 | 输入框敲 `/desk-kit` | 同上,不用记快捷键 |
 | 插件页 → `dsh-desk-kit` → 设置 | 一键开关桌面悬浮球/提示音/网站图标、导出备份与直达随手台 |
@@ -141,7 +141,7 @@ https://你的DSH地址/?dk=capture&text=记一下周末修耳机
 ## 搜索与清理
 
 **首页快搜**:一个输入框搜全库 —— 便签(正文/标签)、提醒(标题/备注)、网页(标题/网址/备注/分类)、
-附件(文件名)、保险库(标题)。中英别名互通:搜「脸书」也能命中写着 `Facebook` 的条目。
+附件(文件名)、保险库(标题)、工作台提示词与 **API 密钥平台(平台名/Base URL/用途/已缓存与补录模型名)**。中英别名互通:搜「脸书」也能命中写着 `Facebook` 的条目。
 
 - 结果只给「哪一类 + 命中字段 + 一小段摘要」,不会拼出第二份正文。
 - 保险库默认只搜标题;标题没命中时可以点「在内容里再找一次」,显式解密后在内存里比对,
@@ -186,7 +186,7 @@ https://你的DSH地址/?dk=capture&text=记一下周末修耳机
 
 ---
 
-## Agent 工具(27 个)
+## Agent 工具(30 个)
 
 | 分组 | 工具 |
 |---|---|
@@ -194,6 +194,7 @@ https://你的DSH地址/?dk=capture&text=记一下周末修耳机
 | 便签 | `desk_note_add` `desk_note_list` `desk_note_update` `desk_note_delete` `desk_note_restore` `desk_note_purge` `desk_note_complete` |
 | 提醒 | `desk_reminder_add` `desk_reminder_list` `desk_reminder_checkin` `desk_reminder_delete` `desk_reminder_restore` `desk_reminder_purge` `desk_due` |
 | 保险库 | `desk_secret_add` `desk_secret_list` `desk_secret_get` `desk_secret_delete` |
+| API 密钥（工作台） | `desk_apikey_list` `desk_apikey_get` `desk_apikey_test`（支持按用途/协议/模型名挑站，附带标星常用模型、额度与自定义请求头） |
 | 网页 | `desk_link_add` `desk_link_list` `desk_link_delete` |
 | 附件 | `desk_file_add` `desk_file_list` |
 | 查找 / 维护 | `desk_search` `desk_cleanup` `desk_item_move` |
@@ -207,10 +208,11 @@ https://你的DSH地址/?dk=capture&text=记一下周末修耳机
 
 ```
 ~/.dsh/desk-kit/        # 默认;DSH_HOME 可改根目录
-├── data.json   便签 + 提醒 + 网页 + 附件元信息 + 告警(明文,可 cat/diff)
-├── vault.json  保险库条目(每条独立 AES-256-GCM 密文)
-├── vault.key   主密钥材料(0600;丢了 vault.json 就解不开)
-└── blobs/      附件原件(普通 .bin,保险库名下 .enc)
+├── data.json    便签 + 提醒 + 网页 + 提示词 + 附件元信息 + 告警(明文,可 cat/diff)
+├── vault.json   保险库条目(每条独立 AES-256-GCM 密文)
+├── apikeys.json 工作台 API 平台配置(每条 API Key 独立 AES-256-GCM 密文)
+├── vault.key    主密钥材料(0600;丢了 vault.json 与 apikeys.json 都解不开)
+└── blobs/       附件原件(普通 .bin,保险库名下 .enc)
 ```
 
 设置页可以「导出为 JSON」;提醒和便签是明文,保险库导出的是密文。
@@ -223,7 +225,7 @@ https://你的DSH地址/?dk=capture&text=记一下周末修耳机
 ```bash
 npm test            # 文档一致性 / 存储 / 分拣 / 农历 / 粘贴图片 / 客户端渲染 / 归属 / AI 分类 / 入口
 npm run check:docs  # 只查文档:版本号三处一致、docs 齐全、本地链接不断、测试文件都已纳入 test
-npm run test:host   # 桩掉 webServer,真起 HTTP:API、27 个工具、附件、转存、清理、导入
+npm run test:host   # 桩掉 webServer,真起 HTTP:API、30 个工具、附件、转存、清理、导入
 npm run test:installed  # 按装好的样子加载一遍
 npm run test:ui     # 真浏览器里点一遍:粘贴截图 → 缩略图 → 大图 → Esc → 搜索 → 提醒 Enter → 深链录入 → 分类提示自动消失
 ```
@@ -244,5 +246,5 @@ npm run build:check  # 只看「产物是否与源码一致」,npm test 会自�
 
 ## 变更历史
 
-逐版本的「为什么 + 验收」都在 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.37.1**。
+逐版本的「为什么 + 验收」都在 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.38.0**。
 改过哪些问题、还剩哪些没修，看 [docs/ISSUES.md](docs/ISSUES.md)；界面基线与 token 约定见 [docs/DESIGN.md](docs/DESIGN.md)。

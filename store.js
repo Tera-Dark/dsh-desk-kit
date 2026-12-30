@@ -15,6 +15,7 @@ import { notes, inferShelf } from './domains/notes.js'
 import { reminders } from './domains/reminders.js'
 import { links, normalizeUrl, normalizeGroup, normalizeCollection } from './domains/links.js'
 import { prompts } from './domains/prompts.js'
+import { apikeys } from './domains/apikeys.js'
 import { vault } from './domains/vault.js'
 import { files } from './domains/files.js'
 import { backup } from './backup.js'
@@ -157,6 +158,7 @@ export class DeskStore {
     this.root = root
     this.dataFile = join(root, 'data.json')
     this.vaultFile = join(root, 'vault.json')
+    this.apikeysFile = join(root, 'apikeys.json')
     this.keyFile = join(root, 'vault.key')
     this.blobDir = join(root, 'blobs')
     this.data = this.loadData()
@@ -252,7 +254,7 @@ export class DeskStore {
 // ---------------- 域方法挂载 ----------------
 // 用 mixin 而不是重写:方法还是那些方法,this.data / this.save() 一个字没变,
 // 只是搬家到 domains/ 与各功能模块。store.js 只剩装配、持久化和数据模型。
-Object.assign(DeskStore.prototype, notes, reminders, links, prompts, vault, files, backup, search, maintenance, snapshotDomain)
+Object.assign(DeskStore.prototype, notes, reminders, links, prompts, apikeys, vault, files, backup, search, maintenance, snapshotDomain)
 // 静态方法的搬家:字节格式化给 index.js 的回执用;分拣规则保持 DeskStore.inferShelf。
 DeskStore.humanBytes = humanBytes
 DeskStore.inferShelf = inferShelf

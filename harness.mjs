@@ -149,7 +149,7 @@ assert.equal(noteRes.data.text, '周末去修耳机')
 const listRes = await tools.get('desk_note_list').execute({})
 assert.ok(listRes.text.includes('修耳机'))
 console.log('✓ 便签工具:', listRes.text.split('\n')[0])
-assert.equal(tools.size, 27, '应注册 27 个工具,实际 ' + tools.size)
+assert.equal(tools.size, 30, '应注册 30 个工具,实际 ' + tools.size)
 
 // 一句话入口:模型侧工具
 const cap = await tools.get('desk_capture').execute({ text: '明天10点提醒我交电费' })
@@ -495,6 +495,46 @@ console.log('✓ 网页收藏:', snap.state.links.length, '个 ·', snap.state.l
   assert.equal(await post2('evil.example'), 403, 'Host 不是本机名字要拒(DNS rebinding)')
   assert.equal(await post2('127.0.0.1:' + port), 200, '本机 Host 要放行')
   console.log('✓ 请求围栏:Host 头必须本机(挡 DNS rebinding)')
+}
+
+// 9) API 密钥平台 HTTP 动作 + 3 个 Agent 工具（desk_apikey_list / get / test）
+{
+  const addRes = await post('apikey.provider.add', {
+    name: '生图中转',
+    endpoints: [
+      { id: 'ep-oa', protocol: 'openai', baseUrl: 'https://img-relay.example.com/v1' },
+      { id: 'ep-gm', protocol: 'gemini', baseUrl: 'https://img-relay.example.com/v1beta' },
+    ],
+    keys: [
+      { id: 'ak-img-ok', name: '主力生图', category: '生图', secret: 'sk-img-live-88990011', allowAI: true },
+      { id: 'ak-img-no', name: '隐私生图', category: '生图', secret: 'sk-img-priv-55667788', allowAI: false },
+    ],
+  })
+  assert.equal(addRes.ok, true)
+  assert.ok(!JSON.stringify(addRes.state).includes('sk-img-live-88990011'), 'POST 回传快照不得带明文 Key')
+
+  const rev = await post('apikey.reveal', { scope: 'provider', providerId: addRes.result.id })
+  assert.equal(rev.result.secrets['ak-img-ok'], 'sk-img-live-88990011')
+
+  const listTool = tools.get('desk_apikey_list')
+  const getTool = tools.get('desk_apikey_get')
+  const testTool = tools.get('desk_apikey_test')
+  assert.ok(listTool && getTool && testTool, '3 个 API 密钥工具必须注册')
+
+  const listed = await listTool.execute({ category: '生图' })
+  assert.ok(!JSON.stringify(listed).includes('sk-img-live-88990011'), 'desk_apikey_list 不得吐明文')
+  assert.equal(listed.data.items.length, 1)
+  assert.equal(listed.data.disallowedCount, 1)
+
+  const got = await getTool.execute({ category: '生图', protocol: 'gemini' })
+  assert.equal(got.data.apiKey, 'sk-img-live-88990011')
+  assert.equal(got.data.baseUrl, 'https://img-relay.example.com/v1beta')
+
+  await assert.rejects(() => getTool.execute({ keyId: 'ak-img-no' }), /允许 AI 读取/)
+  await assert.rejects(() => testTool.execute({ keyId: 'ak-img-no' }), /允许 AI 读取/)
+
+  await post('apikey.provider.delete', { id: addRes.result.id })
+  console.log('✓ API 密钥平台:HTTP 加密/reveal + desk_apikey_list/get/test 与 allowAI 边界')
 }
 
 server.close()

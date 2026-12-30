@@ -712,6 +712,21 @@ async function act(ctx, s, action, payload) {
     case 'prompt.seed': return s.seedStarterPrompts()
     case 'prompt.export': return s.exportPromptPack()
     case 'prompt.import': return s.importPromptPack(payload.pack || payload)
+    // API 密钥平台管理(工作模式)
+    case 'apikey.provider.add': return s.addApiProvider(payload)
+    case 'apikey.provider.update': return s.updateApiProvider(payload.id, payload)
+    case 'apikey.provider.delete': return s.deleteApiProvider(payload.id)
+    case 'apikey.bulkImport': return s.bulkImportApiProviders(payload)
+    case 'apikey.key.models': return s.updateApiKeyModels(payload)
+    case 'apikey.pingModel': return await s.pingApiModel(payload)
+    case 'apikey.reveal': return s.revealApiKeys(payload)
+    case 'apikey.probe': return await s.probeApiKeys({
+      scope: payload.scope,
+      providerId: payload.providerId,
+      keyId: payload.keyId,
+      category: payload.category,
+      forAI: false,
+    })
     // 分错了自己挪:便签 ⇄ 网页 ⇄ 保险库 ⇄ 提醒
     case 'item.convert': {
       const r = s.convertItem(payload.kind, payload.id, payload.to)
@@ -1348,6 +1363,99 @@ export function apply(ctx) {
     async execute(args) {
       const r = s.deleteSecret(args.query)
       return out('已删除「' + r.title + '」。', r)
+    },
+  })))
+
+  reg('desk_apikey_list', () => ctx.tools.register(defineTool({
+    name: 'desk_apikey_list',
+    description: '列出随手台「工作 → API 密钥」里可用的 AI 平台、Base URL（含协议规范与自定义请求头）、密钥用途分类（如 大模型/生图/通用）、脱敏尾号、最近测活状态、剩余额度与标星常用模型；支持按模型名反查平台；永不返回明文 Key。',
+    parameters: {
+      category: { type: 'string', description: '按用途精确筛选，如「生图」「大模型」「通用」「视频」「语音」；不传 = 全部' },
+      protocol: { type: 'string', description: '按接口协议筛选: openai / anthropic / gemini / image / custom' },
+      model: { type: 'string', description: '按模型名关键词反查包含该模型的平台（如 flux、claude、deepseek-v4）' },
+      query: { type: 'string', description: '按平台名、URL、模型或密钥名称关键词过滤' },
+      onlyActive: { type: 'boolean', description: '仅返回最近测活为活跃(ok)的密钥' },
+      includeDisallowed: { type: 'boolean', description: '是否包含已关闭「允许 AI 读取」的条目（默认 false）' },
+    },
+    output: outputSpec,
+    async execute(args = {}) {
+      s.refresh()
+      const res = s.listApiKeysForAI(args || {})
+      const lines = res.items.map((x) => {
+        const st = x.probe ? (x.probe.status === 'ok' ? '活跃 ' + x.probe.latencyMs + 'ms' : x.probe.status === 'limited' ? '限流429' : '失效') : '未测'
+        const qTxt = x.quota && x.quota.label ? (' · ' + x.quota.label) : ''
+        const favTxt = x.favoriteModels && x.favoriteModels.length ? (' | 常用: ' + x.favoriteModels.slice(0, 4).join(', ')) : ''
+        const mTxt = x.matchedModels && x.matchedModels.length ? (' | 命中模型: ' + x.matchedModels.slice(0, 5).join(', ')) : ''
+        return '- [' + x.category + '] ' + x.providerName + ' / ' + x.keyName + ' (' + x.mask + ', ' + st + qTxt + ') | ' + (x.protocol || '-') + ' ' + (x.baseUrl || '-') + favTxt + mTxt + ' | keyId=' + x.keyId
+      })
+      const head = lines.length
+        ? lines.join('\n')
+        : '没有找到符合条件的可用 API 密钥。'
+      const tail = res.disallowedCount > 0
+        ? '\n（另有 ' + res.disallowedCount + ' 条匹配密钥未开启「允许 AI 读取」，如需使用请在随手台工作页手动打开）'
+        : ''
+      return out(head + tail, res)
+    },
+  })))
+
+  reg('desk_apikey_get', () => ctx.tools.register(defineTool({
+    name: 'desk_apikey_get',
+    description: '获取一条已授权 AI 读取的 API Key 明文及其对应的 Base URL、协议规范、自定义请求头与标星常用模型，供调用生图/大模型 API 干活。支持传 model 按模型名自动挑站；优先返回匹配度高、标星且延迟最低的活跃密钥，默认跳过失效密钥。',
+    parameters: {
+      keyId: { type: 'string', description: '指定密钥 id（优先精确查找）' },
+      provider: { type: 'string', description: '按平台名或平台 id 过滤' },
+      category: { type: 'string', description: '按用途精确匹配，如「生图」「大模型」「通用」' },
+      protocol: { type: 'string', description: '指定需要的接口协议: openai / anthropic / gemini / image / custom' },
+      model: { type: 'string', description: '按需要调用的模型名（如 flux、deepseek-v4、claude）自动筛选支持该模型的站点' },
+      preferActive: { type: 'boolean', description: '是否优先选最近测活活跃的密钥（默认 true）' },
+      includeGeneral: { type: 'boolean', description: '精确用途无匹配时是否允许回退到「通用」密钥（默认 false）' },
+      allowFailed: { type: 'boolean', description: '是否允许返回最近测活为失效的密钥（默认 false）' },
+    },
+    output: outputSpec,
+    async execute(args = {}) {
+      s.refresh()
+      const got = s.selectApiKeyForAI(args || {})
+      const favLine = got.favoriteModels && got.favoriteModels.length
+        ? '\n常用标星模型: ' + got.favoriteModels.slice(0, 10).join(', ')
+        : ''
+      const matchedLine = got.matchedModels && got.matchedModels.length
+        ? '\n命中模型: ' + got.matchedModels.slice(0, 10).join(', ')
+        : ''
+      const hdrKeys = got.headers ? Object.keys(got.headers) : []
+      const hdrLine = hdrKeys.length ? '\n自定义请求头: ' + hdrKeys.map((k) => k + ': ' + got.headers[k]).join(' ; ') : ''
+      const quotaLine = got.quota && got.quota.label ? '\n额度: ' + got.quota.label : ''
+      const sampleModels = got.probe && Array.isArray(got.probe.models) && got.probe.models.length
+        ? '\n可选模型(' + (got.probe.modelCount || got.probe.models.length) + '): ' + got.probe.models.slice(0, 20).join(', ') + (got.probe.models.length > 20 ? ' …' : '')
+        : ''
+      const text = '已获取 [' + got.category + '] ' + got.providerName + ' / ' + got.keyName
+        + '\n协议: ' + (got.protocol || '-') + '\nBase URL: ' + (got.baseUrl || '-')
+        + '\nAPI Key: ' + got.apiKey + hdrLine + quotaLine + favLine + matchedLine + sampleModels
+      return out(text, got)
+    },
+  })))
+
+  reg('desk_apikey_test', () => ctx.tools.register(defineTool({
+    name: 'desk_apikey_test',
+    description: '对随手台里的 API Key 发起零消耗只读活跃探测（GET /models 或自定义探测路径），验证哪些生图/大模型 Key 当前可用；仅测试已开启「允许 AI 读取」的密钥。',
+    parameters: {
+      keyId: { type: 'string', description: '测指定单条密钥 id' },
+      providerId: { type: 'string', description: '测指定平台下全部已授权密钥' },
+      category: { type: 'string', description: '按用途批量测活，如「生图」「大模型」' },
+    },
+    output: outputSpec,
+    async execute(args = {}) {
+      s.refresh()
+      const scope = args && args.keyId ? 'key' : (args && args.providerId ? 'provider' : 'all')
+      const outRes = await s.probeApiKeys({
+        scope,
+        providerId: args && args.providerId ? String(args.providerId) : '',
+        keyId: args && args.keyId ? String(args.keyId) : '',
+        category: args && args.category ? String(args.category) : '',
+        forAI: true,
+      })
+      const lines = outRes.results.map((r) => '- [' + r.category + '] ' + r.providerName + ' / ' + r.keyName + ': ' + r.status + ' (' + r.message + ', ' + r.latencyMs + 'ms) | keyId=' + r.keyId)
+      const head = '测活完成：共 ' + outRes.summary.total + ' 条 · 活跃 ' + outRes.summary.ok + ' · 限流 ' + outRes.summary.limited + ' · 失效 ' + outRes.summary.fail
+      return out(lines.length ? head + '\n' + lines.join('\n') : head, outRes)
     },
   })))
 

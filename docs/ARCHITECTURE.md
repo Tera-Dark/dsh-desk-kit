@@ -2,7 +2,7 @@
 
 > 2026-11-17 · 目标：把「能跑但难维护」的插件收拢成有明确所有权边界的结构。
 >
-> 注：本文是当时的记录，行数与工具数会随版本变化；当前口径以 README 和 `package.json` 为准（现为 27 个 Agent 工具）。
+> 注：本文是当时的记录，行数与工具数会随版本变化；当前口径以 README 和 `package.json` 为准（现为 30 个 Agent 工具）。
 > 手机深链、快搜、录入提示、保险库合集、粘贴图片与便签图片编辑见 [CHANGELOG 1.22.0](../CHANGELOG.md)；
 > 录入后的去向（不跳页 + 「去看看」）、只写日期也算提醒、裸域名算网页见 [CHANGELOG 1.23.0](../CHANGELOG.md)；
 > 界面基调（「玻璃与留白」、token 与规矩、审计门）见 [DESIGN.md](DESIGN.md)；产品事实（用户、目的、边界）见 [PRODUCT.md](../PRODUCT.md)。
@@ -38,7 +38,7 @@
 服务端（ESM，可自由拆分）
   index.js        组合根：只做装配 —— 建 store、挂路由、挂工具、挂定时器
   store.js        数据模型 + 持久化（loadData/save/refresh）+ JSON 读写 + 公共工具
-  domains/        便签 / 提醒 / 网页 / 附件 / 保险库 / 跑图提示词（按域，mixin 挂回 DeskStore）
+  domains/        便签 / 提醒 / 网页 / 附件 / 保险库 / 跑图提示词 / 多平台 API 密钥（按域，mixin 挂回 DeskStore）
   desktop/        Electron 独立桌面悬浮球、展开面板与单卡汇总提醒浮窗（bridge-host / main.cjs / geometry.js）
   backup.js       导入归一化 + importBackup / exportAll
   search.js       中英别名 + searchAll
@@ -89,7 +89,7 @@
 
 ```
 npm test             # 语法 + 单元 + 渲染 + 入口 + 所有权 + AI 分类（含 paste.test.mjs）
-npm run test:host    # 真起 HTTP + 桩 ctx，跑全部 27 个工具
+npm run test:host    # 真起 HTTP + 桩 ctx，跑全部 30 个工具
 npm run test:installed
 
 具体条数以实际输出为准，这里不再写死数字：写死的那份总会过期。
@@ -99,7 +99,7 @@ npm run test:installed
 
 1. ~~**store.js 按域拆分**~~ —— 1.26.0 完成：store.js 255 行，便签/提醒/网页/附件/保险库在 `domains/`，导入/搜索/清理/快照各一个根模块。
 2. **`act()` 的 switch 收敛成动作表**：现在同一件事有「工具」和「HTTP action」两个入口，逻辑各写一遍。
-3. **抽公共 presenter**：client.js 已按页拆成 19 个源文件、样式已统一为 Cupertino Craft v5.1 语义 token；浮标壳与侧栏壳仍各自渲染 header/等级/提醒。
+3. **抽公共 presenter**：client.js 已按页拆成 20 个源文件、样式已统一为 Cupertino Craft v5.1 语义 token；浮标壳与侧栏壳仍各自渲染 header/等级/提醒。
    问题台账（改过什么、还剩什么）见 [ISSUES.md](ISSUES.md)。
 4. **剩余源码字符串断言**逐步换成行为断言。
 5. ~~**历史视觉层清理**~~ —— 已于 1.35.0–1.37.0 清理完毕，全量收敛至 `20-style.js` 的 Cupertino Craft v5.1 单一真身 + `docs/tokens.css`（33 组 WCAG 2.1 色对全绿）。
@@ -141,6 +141,7 @@ data.json files[] { id, name, mime, size, w, h, secret, kind, ownerId, createdAt
 | 便签/提醒/网页 | 记录自身的字段(正文/标题/网址/备注/标签) |
 | 附件 | `data.json.files[].name`;归属靠 `kind + ownerId`,一条归一个宿主 |
 | 保险库 | 默认只搜 `title`;显式 `deepVault` 才在内存里解密比对内容,结果仍只回定位 |
+| API 密钥（工作台） | 只搜明文元信息（平台名/备注/Base URL/密钥名与用途/已缓存与补录模型名），绝不碰密文 |
 | 垃圾箱 | 默认不搜,`includeTrash` 才带上 |
 
 1.16.0 起,搜索会展开常见服务的中英别名(脸书/Facebook、微信/WeChat 等),并支持从结果直接定位到保险库条目。

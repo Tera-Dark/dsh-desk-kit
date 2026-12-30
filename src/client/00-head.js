@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
    Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
    const React = require('react')
+   let ReactDOM = null
+   try { ReactDOM = require('react-dom') } catch {}
    const h = React.createElement
    const { useState, useEffect, useCallback, useRef } = React
 

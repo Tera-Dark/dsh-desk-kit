@@ -1259,13 +1259,14 @@ test('跑图提示词工作模式:工作台卡片、用途摘要、动态变量�
   const dupHtml = renderToString(h(T.PromptsPage, { state: stDup, run, notify: () => {} }))
   assert.ok(!dupHtml.includes('__dk_psum'), '与正文首句重复的自动摘要不应在卡片里显示两遍')
 
-  // 侧栏支持切到跑图工作模式
+  // 侧栏支持切到工作模式（日常 | 工作，工作下含 跑图 | API 密钥 子栏）
   const sideHtml = renderToString(h(T.SidebarView, {
     state: stPrompt, mode: 'prompts', page: 'home', seq: 0, reply: '', err: '', run,
     onGo: () => {}, onCaptureDone: () => {}, onLink: () => {},
   }))
-  assert.ok(sideHtml.includes('跑图工作台'))
-  assert.ok(sideHtml.includes('日常') && sideHtml.includes('跑图'))
+  assert.ok(sideHtml.includes('工作台'))
+  assert.ok(sideHtml.includes('日常') && sideHtml.includes('工作'))
+  assert.ok(sideHtml.includes('跑图') && sideHtml.includes('API 密钥'))
   assert.ok(sideHtml.includes('标准像素化转换'))
 
   // 全库快搜命中跑图提示词(中英别名 pixel → 像素化)
@@ -1309,4 +1310,136 @@ test('Cupertino Craft v5.1 深度适配:CraftSelect / 无原生弹窗 / IME 守�
   assert.ok(!/\bwindow\.(prompt|confirm|alert)\s*\(/.test(bundle), 'CX07: 禁止调用原生阻塞弹窗')
   assert.ok(bundle.includes('::-webkit-scrollbar-button{display:none'), '应隐藏 Windows 原生滚动条上下三角箭头')
   assert.ok(bundle.includes('__dk_selmenu') && bundle.includes('__dk_urledit'), '应包含玻璃下拉框与行内网址编辑样式')
+})
+
+test('工作模式 API 密钥管理页:多 Base URL / 多用途 Key / 默认脱敏小眼睛 / 测活态 / 快搜与批量解析', () => {
+  const stApi = {
+    ...state,
+    apiProviders: [{
+      id: 'ap-1',
+      name: '主力中转站',
+      note: '生图与对话统一中转',
+      pinned: true,
+      endpoints: [
+        { id: 'ep-1', label: 'OpenAI 兼容', protocol: 'openai', baseUrl: 'https://relay.example.com/v1', probePath: '' },
+        { id: 'ep-2', label: 'Gemini', protocol: 'gemini', baseUrl: 'https://relay.example.com/v1beta', probePath: '' },
+      ],
+      keys: [
+        {
+          id: 'ak-1', name: '对话主力', category: '大模型', endpointId: 'ep-1', allowAI: true,
+          mask: 'sk-l••••2222', probe: { status: 'ok', latencyMs: 182, modelCount: 3, models: ['claude-3-7-sonnet', 'deepseek-r1', 'gpt-image-1'], message: '活跃 · 3 个模型' },
+        },
+        {
+          id: 'ak-2', name: 'Nano Banana 生图', category: '生图', endpointId: 'ep-2', allowAI: false,
+          mask: 'AIza••••7c1e', probe: { status: 'fail', httpStatus: 401, latencyMs: 95, message: '密钥无效或无权限 (401)' },
+        },
+      ],
+    }],
+    apiKeyStats: { providers: 1, keys: 2, active: 1, limited: 0, fail: 1, categories: [{ name: '大模型', count: 1 }, { name: '生图', count: 1 }] },
+  }
+
+  // 侧栏切到「工作 → API 密钥」（默认缩略态 vs 全屏宽版态）
+  const sideHtml = renderToString(h(T.SidebarView, {
+    state: stApi, mode: 'work', workTab: 'apikeys', page: 'home', seq: 0, reply: '', err: '', run,
+    onGo: () => {}, onCaptureDone: () => {}, onLink: () => {},
+  }))
+  assert.ok(sideHtml.includes('工作台') && sideHtml.includes('日常') && sideHtml.includes('工作'))
+  assert.ok(sideHtml.includes('跑图') && sideHtml.includes('API 密钥'))
+  assert.ok(sideHtml.includes('主力中转站'))
+
+  const wideSideHtml = renderToString(h(T.SidebarView, {
+    state: stApi, mode: 'work', workTab: 'apikeys', expanded: true, page: 'home', seq: 0, reply: '', err: '', run,
+    onGo: () => {}, onCaptureDone: () => {}, onLink: () => {},
+  }))
+  assert.ok(wideSideHtml.includes('__dk_sp--wide'), '全屏放大态应挂宽屏画布类名')
+
+  // 缩略小窗（expanded: false）：精简展示——首条 Base URL + 「+1 条规范」，隐藏备注与「查看模型」按钮
+  const compactHtml = renderToString(h(T.ApiKeysPage, { state: stApi, expanded: false, run, notify: () => {} }))
+  assert.ok(compactHtml.includes('https://relay.example.com/v1'))
+  assert.ok(compactHtml.includes('+1 条规范'), '缩略小窗应折叠多余 Base URL')
+  assert.ok(!compactHtml.includes('生图与对话统一中转'), '缩略小窗隐藏平台长备注')
+  assert.ok(!compactHtml.includes('查看模型'), '缩略小窗不得显示「查看模型」按钮')
+  assert.ok(compactHtml.includes('sk-l••••2222') && compactHtml.includes('AIza••••7c1e'), '默认应只展示脱敏密钥')
+  assert.ok(compactHtml.includes('全部显示') && compactHtml.includes('全部测活'), '应有全局小眼睛与一键测活按钮')
+
+  // 全屏放大态（expanded: true）：展开全部 Base URL、完整备注、AI 权限与全屏专属「查看模型 (3)」
+  const pageHtml = renderToString(h(T.ApiKeysPage, { state: stApi, expanded: true, run, notify: () => {} }))
+  assert.ok(pageHtml.includes('https://relay.example.com/v1') && pageHtml.includes('https://relay.example.com/v1beta'))
+  assert.ok(pageHtml.includes('OpenAI 兼容') && pageHtml.includes('Gemini'))
+  assert.ok(pageHtml.includes('生图与对话统一中转'), '全屏态展示完整备注')
+  assert.ok(pageHtml.includes('对话主力') && pageHtml.includes('Nano Banana 生图'))
+  assert.ok(pageHtml.includes('大模型') && pageHtml.includes('生图'))
+  assert.ok(pageHtml.includes('182ms') && pageHtml.includes('失效'), '应展示测活状态与延迟')
+  assert.ok(pageHtml.includes('查看模型') && pageHtml.includes('(3)'), '全屏态应对已测出模型的 Key 解锁「查看模型」')
+  assert.ok(!EMOJI.test(pageHtml), 'API 密钥页正文不含 emoji')
+
+  // 模型类型智能归类（供全屏模型浏览器筛选）
+  assert.equal(T.classifyModelKindClient('gpt-image-1'), '生图')
+  assert.equal(T.classifyModelKindClient('flux-1.1-pro'), '生图')
+  assert.equal(T.classifyModelKindClient('deepseek-r1'), '推理')
+  assert.equal(T.classifyModelKindClient('text-embedding-3-large'), '嵌入')
+  assert.equal(T.classifyModelKindClient('claude-3-7-sonnet'), '对话')
+
+  // 全库快搜命中 API 密钥平台
+  const found = T.searchSnapshot(stApi, 'relay.example.com')
+  assert.ok(found.hits.some((x) => x.kind === 'apikey' && x.id === 'ap-1'))
+  const foundCat = T.searchSnapshot(stApi, '生图')
+  assert.ok(foundCat.hits.some((x) => x.kind === 'apikey' && x.id === 'ap-1'))
+
+  // 批量粘贴识别（前端纯函数：含 ms- / gy-sk- 多前缀 + 多平台整段拆解）
+  const bulk = T.parseBulkApiInputClient('https://api.foo.test/v1\n生图专用 gy-sk-abcdef1234567890\n开源平台 ms-demo0001-1111-2222-3333-444455556666')
+  assert.equal(bulk.endpoints.length, 1)
+  assert.equal(bulk.keys.length, 2)
+  assert.equal(bulk.keys[0].category, '生图')
+  assert.ok(bulk.keys.some((k) => k.secret.startsWith('ms-')))
+
+  const multi = T.parseMultiProviderBulkClient('示例站A\n[https://a.test/v1]\nsk-1234567890abcdef\n\n开源平台\nhttps://b.test/v1\nms-1234567890abcdef')
+  assert.equal(multi.length, 2)
+  assert.equal(multi[0].name, '示例站A')
+  assert.equal(multi[1].name, '开源平台')
+
+  // 一键配置片段生成（.env / curl / Python，含自定义 Header）
+  const epSample = { protocol: 'openai', baseUrl: 'https://relay.example.com/v1', headers: [{ key: 'X-Title', value: 'DeskKit' }] }
+  assert.ok(T.buildConfigSnippetClient('env', { endpoint: epSample, apiKey: 'sk-demo', model: 'deepseek-v4' }).includes('OPENAI_MODEL=deepseek-v4'))
+  const curlSnip = T.buildConfigSnippetClient('curl', { endpoint: epSample, apiKey: 'sk-demo', model: 'deepseek-v4' })
+  assert.ok(curlSnip.includes('X-Title: DeskKit') && curlSnip.includes('/chat/completions'))
+  const pySnip = T.buildConfigSnippetClient('python', { endpoint: epSample, apiKey: 'sk-demo', model: 'deepseek-v4' })
+  assert.ok(pySnip.includes('OpenAI') && pySnip.includes('default_headers'))
+
+  // 全库快搜也能按模型名反查 API 平台
+  const foundByModel = T.searchSnapshot(stApi, 'claude-3-7')
+  assert.ok(foundByModel.hits.some((x) => x.kind === 'apikey' && x.id === 'ap-1' && x.where.includes('模型')))
+
+  // 控制台快捷链接、批量导入按钮、额度与标星常用模型渲染验证
+  const stRich = {
+    ...stApi,
+    apiProviders: [{
+      ...stApi.apiProviders[0],
+      consoleUrl: 'https://console.relay.example.com',
+      endpoints: [
+        { ...stApi.apiProviders[0].endpoints[0], headers: [{ key: 'X-App', value: 'desk' }] },
+        stApi.apiProviders[0].endpoints[1],
+      ],
+      keys: [
+        {
+          ...stApi.apiProviders[0].keys[0],
+          favoriteModels: ['claude-3-7-sonnet'],
+          probe: { ...stApi.apiProviders[0].keys[0].probe, quota: { label: '余 $12.5 / $20' } },
+        },
+      ],
+    }],
+  }
+  const richHtml = renderToString(h(T.ApiKeysPage, { state: stRich, expanded: true, run, notify: () => {} }))
+  assert.ok(richHtml.includes('批量导入'), '应有批量导入多平台入口')
+  assert.ok(richHtml.includes('https://console.relay.example.com'), '应有控制台直达外链')
+  assert.ok(richHtml.includes('余 $12.5 / $20'), '全屏卡片应展示静默探出的剩余额度')
+  assert.ok(richHtml.includes('+1 Header'), '全屏卡片应标示自定义请求头数量')
+  assert.ok(richHtml.includes('claude-3-7-sonnet'), '全屏态应透出标星常用模型快捷胶囊')
+
+  // 回归护栏: .__dk_spbody 不得使用 contain:layout paint(会劫持 position:fixed 浮层导致顶部裁剪与半屏遮罩)
+  const bundle = readFileSync(join(HERE, 'client.js'), 'utf8')
+  const spbodyRule = (bundle.match(/\.__dk_spbody\{[^}]+\}/) || [''])[0]
+  assert.ok(spbodyRule && !spbodyRule.includes('contain:'), '.__dk_spbody 不得设置 contain 属性,防止劫持 fixed 弹窗定位')
+  assert.ok(bundle.includes('.__dk_qf,.__dk_akm_mask{'), 'Portal 到 document.body 的模型查看器必须继承 --dk-* 主题 Token')
+  assert.ok(bundle.includes('createPortal'), '模型查看器应优先通过 ReactDOM.createPortal 挂载到 body')
 })

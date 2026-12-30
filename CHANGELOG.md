@@ -4,6 +4,43 @@
 
 每个版本的「为什么」和「验收」都写在下面,功能和用法看 [README](README.md)。
 
+## 1.38.0 · 「工作」模式升级与多平台 API 密钥管理（多 Base URL / 用途分类 / 小眼睛 / 一键测活 / AI 调用工具）（2026-12-30）
+
+### 为什么
+
+1. 原先顶部 `日常 | 跑图` 模式只放了跑图提示词，无法承载更多高频工作能力；需要升级为 **`日常 | 工作`**，把「跑图」收纳为工作台子分类。
+2. 日常积累了大量杂乱的大模型与生图平台 API Key，且同一平台往往同时存在**多条不同协议规范的 Base URL**（OpenAI 兼容 / Anthropic / Gemini / 生图 / 自定义）与**多条不同用途的 Key**（生图专用 / 大模型对话 / 通用等），急需加密统一收纳、默认脱敏 + 小眼睛展开、一键零消耗测活，并能让后续大模型按用途安全取出活跃的生图 Key 去干活。
+
+### 改成什么样
+
+- **顶栏「工作」模式与双子栏架构**：
+  - [src/client/70-sidebar.js](src/client/70-sidebar.js) 与 [src/client/62-alerts.js](src/client/62-alerts.js) 将顶部双模式从 `日常 | 跑图` 升级为 **`日常 | 工作`**，在工作模式下复用 Cupertino Craft 弹性滑动二级子栏（`跑图` | `API 密钥` + `ResizeObserver`），完整兼容原有 `Alt+P`、悬浮球中键与 `localStorage` 存档；桌面托盘右键同步新增「工作台 · API 密钥」快捷入口。
+- **独立加密域 `domains/apikeys.js` + `apikeys.json`**：
+  - 每条 API Key 真实明文复用本机 `vault.key` 走 **AES-256-GCM** 加密落盘，绝不进 `data.json`、`snapshot()` 或 `localStorage`；编辑平台留空密码框自动保留原密文。
+  - 支持单平台配置多条 Base URL（含协议规范与可选自定义测活路径）与多条带用途标签（`大模型 / 生图 / 通用 / 视频 / 语音 / 自定义`）和「允许 AI 读取」开关的 API Key。
+  - `backup.js` 同步支持 `apikeys.json` 导出/合并/替换（旧版备份替换时完整保留本机既有 `apikeys.json`，新备份替换先写 `apikeys.json.before-import-*` 回滚文件）；`search.js` / `QuickFind` 与 `maintenance.js` 全链路接入。
+- **零消耗一键测活、静默额度探测与多平台批量导入（[src/client/57-apikeys.js](src/client/57-apikeys.js)）**：
+  - 默认全脱敏展示（如 `sk-l••••2222`），支持**单条 Key / 单张平台卡 / 顶部全局**三级小眼睛按需解密全显（60 秒自动重新隐藏，复制明文与配置片段 30 秒自动清剪贴板）。
+  - 走 Node 后端发起零额度消耗只读 `GET /models`（优先试 `/v1/models` 并拒收 SPA `200 text/html` 网页，支持 Anthropic `x-api-key`、Gemini 纯请求头 `x-goog-api-key`、自定义 `probePath` 与端点自定义请求头 `headers`；拒绝跨源 3xx 重定向防密钥头泄露）；测活成功时静默尝试 One API / New API / OpenRouter 只读额度接口，有则展示剩余额度胶囊，不支持则静默忽略。
+  - 新增**「批量导入」**多平台入口（支持空行分段、`.env`、JSON 与 `sk- / ms- / *-sk- / AIza / nvapi-` 等多前缀，导入时自动解密去重跳过已存在 Key）；每张平台卡右上角支持一键直达控制台/充值签到页（显式 `consoleUrl` 或自动推导根域名）。
+  - 每条 Key 行与模型行均提供**一键复制配置片段**（`.env` / `curl` / `Python`，自动带上 Base URL、鉴权头、自定义请求头与模型 ID）。
+- **3 个全新 Agent 工具（总工具 `27 → 30`）**：
+  - `desk_apikey_list`（只回脱敏元信息、活跃状态、额度、标星常用模型与 `disallowedCount`，支持 `model` 参数按模型反查平台，绝不吐明文）、`desk_apikey_get`（支持按用途/协议/平台/**模型名**精准挑站，优先精确匹配、标星模型与低延迟活跃 Key，并附带 `headers`、`favoriteModels` 与 `quota`，严格遵守 `allowAI` 边界）、`desk_apikey_test`（仅允许测试已授权 `allowAI` 的 Key）。
+- **桌面悬浮窗全屏放大、双态内容适配与全屏可选模型浏览器**：
+  - [desktop/geometry.js](desktop/geometry.js)、[desktop/main.cjs](desktop/main.cjs) 与 [desktop/panel.html](desktop/panel.html) 新增一键「全屏放大 / 还原」按钮（支持双击顶栏与 `F11`，`Esc` 优先关闭模型弹窗再还原小窗，全屏时抑制外部点击误收起，始终严格留在当前显示器工作区内不盖任务栏）。
+  - 双态自适应布局：缩略小窗（`368×590`）保持极简速查（仅展示首条 Base URL + `+N 条规范 · 全屏查看`、隐藏备注与模型列表）；全屏放大或左侧宽屏工作页（`>= 720px`）自动切为宽屏多列网格并展开全部 Base URL、自定义 Header 徽标、标星常用模型胶囊与 AI 权限状态。
+  - **全屏专属「查看模型」与全局按模型反查**：测活自动缓存 `probe.models`；顶部搜索框与全库快搜均支持**按模型名反查平台**并在卡片内高亮透出命中模型胶囊；全屏模型弹窗通过 `ReactDOM.createPortal(..., document.body)` 挂载（彻底免受滚动容器裁剪），采用 2 列全名折行排版，支持**常用模型标星置顶、手动补录自定义模型、分类快筛、单模型最小发包实测（`max_tokens=1`，生图/视频按次计费模型自动保护性跳过）与单模型配置片段复制**。
+- **渲染流畅度与残影根治**：
+  - 恢复 Windows 端 Electron **GPU 硬件加速**（移除默认 `app.disableHardwareAcceleration()`，保留 `DSH_DK_SOFTWARE_GL=1` 兜底开关）；将桌面主面板 `panelWin` 切换为不透明原生圆角阴影窗口（`transparent: false` + `roundedCorners: true` + `hasShadow: true`），走 GPU Flip-Model SwapChain 彻底根治透明分层窗口带来的卡帧、文字锯齿彩边与翻页残影。
+  - 移除 `.shell`（`blur(36px)`）与吸顶栏 `.__dk_spchrome`（`blur(20px)`）两层无效重绘模糊，仅在叶卡片保留 `contain: layout style`（绝不在滚动容器 `.__dk_spbody` 使用 `contain: layout/paint`），并将展开态悬浮球光标轮询降频至 `140–200ms`。
+
+### 验证
+
+- 新增 [apikeys.test.mjs](apikeys.test.mjs)（7/7 全绿：含本地模拟 HTTP 服务的全协议测活、SPA HTML 200 拦截、跨源重定向拦截、多前缀多平台批量导入去重、静默额度探测、标星与手动模型、AI 按模型选站、单模型实测与旧备份保护）全部通过。
+- `npm run build` / `npm test`（含 77/77 客户端测试、30 工具所有权测试与 `check-docs`）、`npm run test:host`、`npm run test:installed`、`npm run detect` 全绿。
+- `contrast.mjs docs/tokens.css`（33/33 色对 PASS）、`audit-ui.mjs src --strict`（20 files）与 `desktop --strict`（6 files）均 `P0=0 P1=0 P2=0 · PASS`。
+- Electron 实机截图验收（含全屏滚动后打开模型弹窗、配置复制条、标星与实测态）通过，本机桌面悬浮球已热重启生效。
+
 ## 1.37.1 · Cupertino Craft v5.1 二轮全量深度打磨：CraftSelect 玻璃下拉、零阻塞弹窗与无箭头滚动条（2026-12-29）
 
 ### 为什么
